@@ -376,7 +376,7 @@ Item {
         border { left: 48; right: 48; top: 48; bottom: 48 }
         horizontalTileMode: BorderImage.Stretch
         verticalTileMode: BorderImage.Stretch
-        opacity: Theme.color.shadowSubtle.a
+        opacity: Theme.color.shadowSubtle.a * 0.9
         smooth: true
         visible: !root.widthAnimating
     }
