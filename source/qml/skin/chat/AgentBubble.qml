@@ -198,8 +198,9 @@ Item {
         + (root.showStreamingHint ? 29 : 0)
 
     // 展开态必须外提：Repeater 在 segments 变化时会重建全部 delegate，存在 Collapsible 内部会被
-    // 下一个流式 chunk 冲掉。Collapsible 走受控模式；key 约定为成员 `type:toolName:index`、
-    // 过程组 `group:start`、整轮 `turn`。
+    // 下一个流式 chunk 冲掉。Collapsible 走受控模式；成员 key 用 `type:toolName:index`，
+    // 过程组 key 用 **blocks 下标**：流式只在尾部追加块，已有块下标稳定；若用 segment.start，
+    // 前面插入/合并段时 start 变化，展开态会被重置回圆点。
     property var expandedKeys: ({})
     // 展开/收起前通知列表：先锚定当前视口，避免列表的贴底逻辑把刚展开的内容滚走。
     signal layoutToggled()
@@ -216,12 +217,12 @@ Item {
         root.toggleKey(root.segmentKey(segment, index))
     }
 
-    function isGroupExpanded(start) {
-        return root.expandedKeys["group:" + start] === true
+    function isGroupExpanded(groupIndex) {
+        return root.expandedKeys["groupIndex:" + groupIndex] === true
     }
 
-    function toggleGroup(start) {
-        root.toggleKey("group:" + start)
+    function toggleGroup(groupIndex) {
+        root.toggleKey("groupIndex:" + groupIndex)
     }
 
     function toggleKey(key) {
@@ -442,8 +443,8 @@ Item {
                             && (block.blockData.start + block.blockData.count) === root.segments.length
                         readonly property string activity: root.groupActivity(block.blockData.start, block.blockData.count)
                         controlled: true
-                        expanded: root.isGroupExpanded(block.blockData.start)
-                        onToggled: root.toggleGroup(block.blockData.start)
+                        expanded: root.isGroupExpanded(block.index)
+                        onToggled: root.toggleGroup(block.index)
 
                         iconKind: activity === "tool" ? "tool" : "think"
                         title: isTail   // 进行中与结束后的标题分属两套文案
