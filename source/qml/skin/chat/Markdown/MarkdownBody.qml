@@ -26,9 +26,9 @@ Item {
     // 用组件内的 Timer 而不是 Qt.callLater：后者排在事件循环里，Repeater 重建委托时
     // 组件可能已销毁，回调再访问 root 就会报 "refreshDecorations is not a function"。
     // Timer 是子对象，随组件一起销毁，不会在销毁后触发。
-    // interval 不是 0：取表格线/行内代码矩形要 documentSize() 强制整篇布局，而流式正文
-    // 每 33ms 变一次 —— 表格放到 ~100ms 一拍（10Hz），肉眼无感；行内代码在 renderNow()
-    // 里直接同步刷新，避免背景矩形落后正文导致闪烁。
+    // interval 不是 0：取表格线要 documentSize() 强制整篇布局，而流式正文每 33ms
+    // 变一次 —— 表格放到 ~100ms 一拍（10Hz），肉眼无感；行内代码在 renderNow()/
+    // contentHeight 里同步刷新，不走这个定时器。
     // decorationsRefreshPending 保证上层每 tick 调 start() 也不会把这一拍一直往后推。
     Timer {
         id: decorationsTimer
@@ -36,7 +36,9 @@ Item {
         repeat: false
         onTriggered: {
             root.decorationsRefreshPending = false
-            root.refreshDecorations()
+            // 定时器只补表格线：行内代码由 renderNow/contentHeight 同步刷新，
+            // 不再让 100ms 定时器重复扫一遍 inline-code。
+            root.refreshDecorations(false)
         }
     }
 
@@ -73,15 +75,18 @@ Item {
         }
     }
 
-    function refreshDecorations() {
+    function refreshDecorations(includeInline) {
         if (body.textDocument === null)
             return
-        // 纯正文流式占多数：没有 | 就不要为表格扫整篇 block，没有 ` 就不要扫 inline-code。
+        // 纯正文流式占多数：没有 | 就不要为表格扫整篇 block；
+        // 行内代码只在 includeInline 时扫，定时器路径传 false。
         // 并且空数组不重复赋值，避免 Repeater/绑定在无装饰时也被标脏。
         const table = root.text.indexOf("|") >= 0
             ? Hub.markdownTableLines(body.textDocument) : []
         if (table.length > 0 || root.tableLines.length > 0)
             root.tableLines = table
+        if (includeInline === false)
+            return
         const inline = root.text.indexOf("`") >= 0
             ? Hub.markdownInlineCodeRects(body.textDocument) : []
         if (inline.length > 0 || root.inlineCodeRects.length > 0)
