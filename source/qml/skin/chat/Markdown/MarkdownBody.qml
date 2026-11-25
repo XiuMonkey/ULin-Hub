@@ -120,15 +120,7 @@ Item {
     // 气泡宽度变化会重排表格；C++ 的表格行线坐标是布局结果，必须重新取一次。
     // ⚠️ 宽度动画期间不要每次 width/contentHeight 变化都取：那会强制每个文档全篇布局，
     // 而 TextEdit 本来就已经在按新宽度重排了。动画落定后 contentHeight 的最后一次变化会补上。
-    onWidthChanged: {
-        if (root.text.indexOf("`") >= 0) {
-            decorationsTimer.stop()
-            decorationsRefreshPending = false
-            root.refreshDecorations()
-        } else {
-            root.scheduleRefreshDecorations()
-        }
-    }
+    onWidthChanged: scheduleRefreshDecorations()
 
     // colorTokens 已经依赖 Theme.color；这里不再额外 onColorTokensChanged + Theme.Connection
     // 双份 reattach（旧写法主题切换会整篇重建两次）。
@@ -186,17 +178,7 @@ Item {
         font.pixelSize: Theme.font.markdown || 13
 
         onLinkActivated: root.openLink(link)
-        onContentHeightChanged: {
-            // 行内代码背景依赖当前布局坐标：contentHeight 落定这一拍必须同步重取，
-            // 不能等 100ms 定时器，否则背景会晚于正文一帧以上。
-            if (root.text.indexOf("`") >= 0) {
-                decorationsTimer.stop()
-                decorationsRefreshPending = false
-                root.refreshDecorations()
-            } else {
-                root.scheduleRefreshDecorations()
-            }
-        }
+        onContentHeightChanged: root.scheduleRefreshDecorations()
     }
 
     // QML 的 QTextDocument 不画 table cell 边框；这里只覆盖旧 MarkdownTable 需要的那一条
