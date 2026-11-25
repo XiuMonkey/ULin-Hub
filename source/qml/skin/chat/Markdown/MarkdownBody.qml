@@ -50,7 +50,9 @@ Item {
     readonly property var colorTokens: ({   // 主题 token 一次性交给 C++；主题切换时重挂文档并重渲染
         text: Theme.color.textPrimary,
         secondary: Theme.color.textSecondary,
-        link: Theme.color.textSecondary
+        link: Theme.color.textSecondary,
+        // QTextDocument 内联代码底色：和 QML 圆角覆盖层同色，背景先由文档同步画出。
+        inlineCode: Theme.color.inlineCodeBg || Theme.color.inputBg
     })
 
     width: parent ? parent.width : 0
@@ -120,7 +122,15 @@ Item {
     // 气泡宽度变化会重排表格；C++ 的表格行线坐标是布局结果，必须重新取一次。
     // ⚠️ 宽度动画期间不要每次 width/contentHeight 变化都取：那会强制每个文档全篇布局，
     // 而 TextEdit 本来就已经在按新宽度重排了。动画落定后 contentHeight 的最后一次变化会补上。
-    onWidthChanged: scheduleRefreshDecorations()
+    onWidthChanged: {
+        if (root.text.indexOf("`") >= 0) {
+            decorationsTimer.stop()
+            decorationsRefreshPending = false
+            root.refreshDecorations()
+        } else {
+            root.scheduleRefreshDecorations()
+        }
+    }
 
     // colorTokens 已经依赖 Theme.color；这里不再额外 onColorTokensChanged + Theme.Connection
     // 双份 reattach（旧写法主题切换会整篇重建两次）。
@@ -178,7 +188,17 @@ Item {
         font.pixelSize: Theme.font.markdown || 13
 
         onLinkActivated: root.openLink(link)
-        onContentHeightChanged: root.scheduleRefreshDecorations()
+        onContentHeightChanged: {
+            // 行内代码背景依赖当前布局坐标：contentHeight 落定这一拍必须同步重取，
+            // 不能等 100ms 定时器，否则背景会晚于正文一帧以上。
+            if (root.text.indexOf("`") >= 0) {
+                decorationsTimer.stop()
+                decorationsRefreshPending = false
+                root.refreshDecorations()
+            } else {
+                root.scheduleRefreshDecorations()
+            }
+        }
     }
 
     // QML 的 QTextDocument 不画 table cell 边框；这里只覆盖旧 MarkdownTable 需要的那一条
