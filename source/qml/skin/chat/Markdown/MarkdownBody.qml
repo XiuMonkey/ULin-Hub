@@ -68,9 +68,6 @@ Item {
             decorationsTimer.stop()
             decorationsRefreshPending = false
             root.refreshDecorations()
-            // 本次布局可能还没完全落定；下一轮事件循环补一次，保证圆角矩形
-            // 和正文用的是同一版 line/block 坐标。
-            Qt.callLater(root.refreshDecorations)
         } else {
             root.scheduleRefreshDecorations()
         }
