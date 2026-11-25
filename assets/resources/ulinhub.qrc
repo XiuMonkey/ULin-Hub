@@ -98,6 +98,9 @@
         <file>office-viewer/viewer.js</file>
         <file>office-viewer/pdf.min.js</file>
         <file>office-viewer/pdf.worker.min.js</file>
+        <!-- 共享九宫格阴影：AgentBubble 使用一张 160×160 阴影图，
+             避免每个气泡各自生成 MultiEffect 离屏纹理。中心透明，四角 48px。 -->
+        <file>images/shadow-card.png</file>
         <file alias="server/harness/profiles/web/cordis.patch.yml">../../assets/storage/server/harness/profiles/web/cordis.patch.yml</file>
     </qresource>
 </RCC>

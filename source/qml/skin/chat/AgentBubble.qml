@@ -9,7 +9,6 @@
 
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQuick.Effects
 import ULinHub 1.0
 import "../../widgets"
 import "Markdown"
@@ -364,29 +363,22 @@ Item {
         return args.replace(/\s+/g, " ").trim()
     }
 
-    // 柔和外阴影：同形状实心矩形作为 MultiEffect 的源，气泡本体盖住它，只露出晕开的一圈；
-    // 参数与 Card 同档。
-    Rectangle {
-        id: shadowShape
-        anchors.left: parent.left
-        width: bubble.width
-        height: bubble.implicitHeight
-        radius: bubble.radius
-        // 皮肤可用 agentBubbleBg 让气泡完全融进背景（阴影源同色，阴影一起消失）
-        color: Theme.color.agentBubbleBg || Theme.color.panelBg
-        visible: false   // 只做 MultiEffect 的源（与 widgets/Card.qml 的 surface 同一套写法）
-    }
-
-    MultiEffect {
-        anchors.fill: shadowShape
-        source: shadowShape
-        shadowEnabled: true
-        // 宽度动画期间整层关掉；不能只设 shadowEnabled=false，否则源块会原样画出，底缘多出 2px 色块。
+    // 共享九宫格阴影：只采样一张 160×160 的阴影图，不再给每个气泡建 MultiEffect 离屏纹理。
+    // 图中心透明、四角 48px；BorderImage 只拉伸中间透明区，圆角和模糊边缘保持原样。
+    // 宽度动画期间整层关掉，避免拉伸中的阴影贴图闪烁。
+    BorderImage {
+        id: bubbleShadow
+        x: bubble.x - 48
+        y: bubble.y - 48
+        width: bubble.width + 96
+        height: bubble.implicitHeight + 96
+        source: "qrc:/ULinHub/images/shadow-card.png"
+        border { left: 48; right: 48; top: 48; bottom: 48 }
+        horizontalTileMode: BorderImage.Stretch
+        verticalTileMode: BorderImage.Stretch
+        opacity: Theme.color.shadowSubtle.a
+        smooth: true
         visible: !root.widthAnimating
-        shadowColor: Theme.color.shadowSubtle
-        shadowBlur: Math.min(1.0, Theme.shadow.cardBlur / 32)   // shadowBlur 是 0..1，按 32px 满值线性映射
-        shadowVerticalOffset: Theme.shadow.cardDy
-        autoPaddingEnabled: true
     }
 
     Rectangle {
