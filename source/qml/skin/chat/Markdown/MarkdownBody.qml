@@ -50,9 +50,7 @@ Item {
     readonly property var colorTokens: ({   // 主题 token 一次性交给 C++；主题切换时重挂文档并重渲染
         text: Theme.color.textPrimary,
         secondary: Theme.color.textSecondary,
-        link: Theme.color.textSecondary,
-        // QTextDocument 内联代码底色：和 QML 圆角覆盖层同色，背景先由文档同步画出。
-        inlineCode: Theme.color.inlineCodeBg || Theme.color.inputBg
+        link: Theme.color.textSecondary
     })
 
     width: parent ? parent.width : 0
@@ -70,6 +68,9 @@ Item {
             decorationsTimer.stop()
             decorationsRefreshPending = false
             root.refreshDecorations()
+            // 本次布局可能还没完全落定；下一轮事件循环补一次，保证圆角矩形
+            // 和正文用的是同一版 line/block 坐标。
+            Qt.callLater(root.refreshDecorations)
         } else {
             root.scheduleRefreshDecorations()
         }

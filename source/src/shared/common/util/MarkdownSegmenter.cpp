@@ -163,9 +163,6 @@ namespace
 		const QColor text = colorOf(colors, "text", QColor("#E5E5E5"));
 		const QColor secondary = colorOf(colors, "secondary", QColor("#B8B8B8"));
 		const QColor link = colorOf(colors, "link", QColor("#B8B8B8"));
-		// 行内代码先由 QTextDocument 自己画一层底色：背景随字形同步布局，不会像
-		// QML 覆盖矩形那样落后正文；QML 的圆角层只负责补圆角和内边距。
-		const QColor inlineCode = colorOf(colors, "inlineCode", QColor(0, 0, 0, int(255 * 0.06)));
 
 		QFont base(QStringLiteral("Microsoft YaHei UI"));
 		base.setPixelSize(13);
@@ -227,7 +224,7 @@ namespace
 					patch.setFontFamily(QStringLiteral("Consolas"));
 					patch.setFontFixedPitch(true);
 					patch.setProperty(QTextFormat::FontPixelSize, 11);
-					patch.setBackground(inlineCode);
+					patch.setBackground(Qt::transparent);
 					patch.setForeground(text);
 					changed = true;
 				}
