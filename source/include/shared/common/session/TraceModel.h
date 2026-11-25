@@ -67,6 +67,10 @@ public:
 	void setPaused(bool paused);
 	bool paused() const { return m_paused; }
 
+	// 延迟模式：轨迹页不可见时只记账、不建行；打开轨迹页时再一次性 rebuild。
+	void setDeferred(bool deferred);
+	bool deferred() const { return m_deferred; }
+
 signals:
 	void countChanged();
 	void summaryChanged();
@@ -112,6 +116,7 @@ private:
 	QSet<int> m_touchedRows;         // 本次投影回填过的旧行号
 	QVariantMap m_summary;
 	bool m_paused = false;           // 暂停期间只收事件、不投影成行
+	bool m_deferred = true;          // 轨迹页不可见时只记账不建行（启动默认延迟）
 	int m_projectedCount = 0;        // 已投影到 m_events 的哪一条（增量投影的游标）
 
 	// 投影过程中的"当前位置"（跨事件保留，rebuild 前重置）

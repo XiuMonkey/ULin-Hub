@@ -80,20 +80,21 @@ void ChatController::updateTurnElapsed()
 		return;
 	}
 	m_turnElapsedMs = qMax<qint64>(1, QDateTime::currentMSecsSinceEpoch() - m_turnStartedAtMs);
-	m_turnElapsedText = formatDuration(m_turnElapsedMs);
+	m_turnElapsedText = formatDurationInteger(m_turnElapsedMs);
 	emit turnElapsedChanged();
 }
 
 void ChatController::beginTurn()
 {
 	m_turnRow = -1;   // 新一轮 = 新气泡（上一轮那行不再被续写）
+	m_turnIsGoalRound = false;   // goal 轮会在收到 goal 来源的 user/message 后再打开组
 	m_pendingDeliverables.clear();
 	m_pendingDeliverablesRow = -1;
 	m_turnHadOutput = false;
 	m_turnActive = true;
 	m_turnStartedAtMs = QDateTime::currentMSecsSinceEpoch();
 	m_turnElapsedMs = 1;
-	m_turnElapsedText = formatDuration(m_turnElapsedMs);
+	m_turnElapsedText = formatDurationInteger(m_turnElapsedMs);
 	m_turnElapsedTimer->start();
 	emit turnElapsedChanged();
 	clearCancelPending();   // 新一轮开始 ⇒ 上一轮的中止状态作废（否则按钮一直停在"停止中"）
@@ -107,6 +108,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 	if (type == QStringLiteral("turn/start")) {
 		// 新的一轮：下一条内容开新气泡，上一轮那行不再被续写。
 		m_turnRow = -1;
+		m_turnIsGoalRound = false;
 		// 回合可能已被看门狗/中止在本地提前收尾，而服务端又开了一轮（取消没生效、或工具调用后接续）：
 		// 必须重新激活，否则这一轮的输出点不亮按钮（setStreaming 的守卫会挡掉）也永远不会收尾。
 		if (!m_turnActive)
@@ -119,7 +121,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 		// 刻意不在这里清 m_turnRow：服务端有时在 turn/end 之后才补最后一条
 		// assistant/message 快照；清掉后再来会新建一个气泡，整段回复重复。
 		// 下一轮 turn/start / user/message / beginTurn 会重置它。
-		qInfo().noquote() << "[ChatRecv] turn/end"
+		qDebug().noquote() << "[ChatRecv] turn/end"
 			<< "seq=" << event.value(QStringLiteral("seq")).toInt()
 			<< "streaming=" << m_streaming
 			<< "turnRow=" << m_turnRow
@@ -147,7 +149,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 		const QString thinking = extractThinking(event);
 		const QString reply = extractReply(event);
 		const int seq = event.value(QStringLiteral("seq")).toInt();
-		qInfo().noquote() << "[ChatRecv] assistant/message"
+		qDebug().noquote() << "[ChatRecv] assistant/message"
 			<< "seq=" << seq
 			<< "streaming=" << m_streaming
 			<< "turnRow=" << m_turnRow
@@ -185,7 +187,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 		if (chunk.isEmpty())
 			return;
 		if (chatTraceEnabled())
-			qInfo().noquote() << "[ChatRecv] assistant/chunk"
+			qDebug().noquote() << "[ChatRecv] assistant/chunk"
 			<< "seq=" << event.value(QStringLiteral("seq")).toInt()
 			<< "type=" << chunkType
 			<< "len=" << chunk.size() << textDigest(chunk)
@@ -283,6 +285,22 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 	// 实时流里的用户态消息：自己发的那条发送时已上屏（见 sendPrompt），这里只关心子代理回传/结束通知
 	// —— 它们不画，但到达就意味着运行态变了。
 	if (type == QStringLiteral("user/message")) {
+		// goal round 的 user 角色 prompt 不画；它同时把本轮标记为 goal 续轮，
+		// 后续 assistant 输出复用同一气泡，而不是每轮新开一个。
+		if (isGoalRoundUserMessage(event)) {
+			const QString goalId = userMessageSource(event).value(QStringLiteral("goalId")).toString();
+			if (m_goalRoundId != goalId) {
+				m_goalRoundId = goalId;
+				m_goalRunRow = -1;
+			}
+			m_turnIsGoalRound = true;
+			// 第一轮 goal 之前那一行是"创建 goal"的正常回复：把它并进同一个 goal 气泡。
+			if (m_goalRunRow < 0)
+				m_goalRunRow = m_messages->lastAgentRow();
+			if (m_goalRunRow >= 0 && m_goalRunRow < m_messages->rowCount())
+				m_turnRow = m_goalRunRow;
+			return;
+		}
 		if (isHiddenContextUserMessage(event))
 			return;
 		// 服务端回显了本地消息 ⇒ 不再需要重建补回。
@@ -300,6 +318,10 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 			}
 			return;
 		}
+		// 真正的用户输入打断 goal 组：下一次 goal 轮重新开气泡。
+		m_goalRoundId.clear();
+		m_goalRunRow = -1;
+		m_turnIsGoalRound = false;
 		return;
 	}
 
@@ -314,7 +336,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 	// 其余事件类型不参与渲染。每类只记一次（commands/change、投影类事件量大，逐帧打日志会淹掉排障通道）
 	if (!m_loggedEventTypes.contains(type)) {
 		m_loggedEventTypes.insert(type);
-		qInfo().noquote() << "[Chat] 忽略的事件类型（每类只记一次）:" << type;
+		qDebug().noquote() << "[Chat] 忽略的事件类型（每类只记一次）:" << type;
 	}
 }
 
@@ -325,12 +347,15 @@ void ChatController::finishTurn()
 	m_turnElapsedTimer->stop();
 	if (m_turnStartedAtMs > 0)
 		m_turnElapsedMs = qMax<qint64>(0, QDateTime::currentMSecsSinceEpoch() - m_turnStartedAtMs);
-	m_turnElapsedText = formatDuration(m_turnElapsedMs);
+	m_turnElapsedText = formatDurationInteger(m_turnElapsedMs);
 	if (m_messages && m_turnElapsedMs > 0) {
 		const int row = (m_turnRow >= 0 && m_turnRow < m_messages->rowCount())
 			? m_turnRow : m_messages->lastAgentRow();
-		if (row >= 0)
-			m_messages->setDurationText(row, m_turnElapsedText);
+		if (row >= 0) {
+			m_messages->addDurationMs(row, m_turnElapsedMs);
+			if (m_turnIsGoalRound)
+				m_goalRunRow = row;
+		}
 	}
 	m_turnStartedAtMs = 0;
 	m_turnElapsedMs = 0;
@@ -351,7 +376,7 @@ void ChatController::finishTurn()
 	// 回合收尾仍无可见输出时补一条系统提示
 	if (!m_turnHadOutput) {
 		m_messages->appendSystem(qtTrId("chat_empty_reply_hint"));
-		qInfo().noquote() << "[Chat] turn finished without visible output -> hint shown";
+		qDebug().noquote() << "[Chat] turn finished without visible output -> hint shown";
 	}
 
 	m_turnHadOutput = false;
@@ -360,6 +385,11 @@ void ChatController::finishTurn()
 
 int ChatController::agentRowForTurn()
 {
+	// goal 自动轮复用同一个气泡：上一轮收尾时记下的行号，这里直接续写。
+	if (m_turnIsGoalRound && m_goalRunRow >= 0 && m_goalRunRow < m_messages->rowCount()) {
+		m_turnRow = m_goalRunRow;
+		return m_turnRow;
+	}
 	if (m_turnRow >= 0 && m_turnRow < m_messages->rowCount())
 		return m_turnRow;
 
@@ -403,11 +433,11 @@ void ChatController::flushPending()
 	const QVector<Pending> pending = m_pending;
 	m_pending.clear();
 	if (chatTraceEnabled())
-		qInfo().noquote() << "[ChatFlush] entries=" << pending.size();
+		qDebug().noquote() << "[ChatFlush] entries=" << pending.size();
 	// 同一批里可能按顺序含 reply / thinking / toolCall；模型按到达顺序落段，缓冲不能重排它们。
 	for (const Pending& entry : pending) {
 		if (chatTraceEnabled())
-			qInfo().noquote() << "[ChatFlush]"
+			qDebug().noquote() << "[ChatFlush]"
 			<< "row=" << entry.row
 			<< "type=" << entry.type
 			<< "len=" << entry.text.size() << textDigest(entry.text)

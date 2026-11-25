@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 // QML 暴露面：组合 common 服务，不继承、不持有 Hub。
 #include "qmlbridge/BridgeCommon.h"
 
@@ -42,9 +42,14 @@ private:
 class HostUiBridge : public QObject
 {
 	Q_OBJECT
+	// QML 侧判断"账户入口是否已被扩展接管"：没有这个属性时 SessionBar 永远读成空串，
+	// 头像点击会同时开扩展账号窗和宿主 DSH 账户页。
+	Q_PROPERTY(QString accountEntryOwner READ accountEntryOwner NOTIFY accountEntryOwnerChanged)
 
 public:
 	static HostUiBridge& instance();
+
+	QString accountEntryOwner() const { return HostUi::instance().accountEntryOwner(); }
 
 	Q_INVOKABLE bool claimAccountEntry(const QString& owner)
 	{
@@ -81,6 +86,9 @@ public:
 		return HostUi::instance().releaseBlockBackends(owner);
 	}
 
+signals:
+	void accountEntryOwnerChanged();
+
 private:
-	explicit HostUiBridge(QObject* parent = nullptr) : QObject(parent) {}
+	explicit HostUiBridge(QObject* parent = nullptr);
 };

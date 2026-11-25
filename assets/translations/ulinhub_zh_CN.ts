@@ -1257,5 +1257,23 @@
     <message id="chat_goal_rounds_fmt">
         <translation>第 %1/%2 轮</translation>
     </message>
+    <message id="chat_goal_pause">
+        <translation>暂停目标</translation>
+    </message>
+    <message id="chat_goal_resume">
+        <translation>继续目标</translation>
+    </message>
+    <message id="chat_goal_edit">
+        <translation>编辑目标</translation>
+    </message>
+    <message id="chat_goal_clear">
+        <translation>删除目标</translation>
+    </message>
+    <message id="chat_goal_edit_placeholder">
+        <translation>输入目标内容</translation>
+    </message>
+    <message id="chat_goal_action_failed_fmt">
+        <translation>目标操作失败（%1）：%2</translation>
+    </message>
 </context>
 </TS>

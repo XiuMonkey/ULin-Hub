@@ -119,6 +119,10 @@ public:
 	int jobCount() const { return m_jobs.size(); }
 	QVariantList todos() const { return m_todos; }
 	QVariantMap goal() const { return m_goal; }
+	// QML 目标条：pause / resume / edit / clear（edit 需要 objective）
+	void actOnGoal(const QString& action, const QString& objective = QString());
+	// 轨迹页可见性：不可见时只记账不建轨迹行，打开时再重建
+	void setTraceDeferred(bool deferred);
 	// 有没有在跑（running / stopping）的任务：顶栏那颗状态点用它
 	bool jobRunning() const;
 
@@ -190,6 +194,8 @@ public slots:
 	void onMuxFrame(const QJsonObject& frame);
 	// 引擎 job/list 流的一帧（整份名册，服务端每次给全量）：见 DshApiClient::jobRosterReady
 	void onJobRoster(const QJsonArray& jobs);
+	// session/control 的单键投影推送（goal/todos 等实时变更）
+	void onProjectionChanged(const QString& sessionId, const QString& key, const QJsonValue& value, int seq);
 
 signals:
 	void promptRequested(const QString& sessionId, const QString& text);
@@ -288,6 +294,10 @@ private:
 	// 本轮 Agent 行号（-1 = 本轮还没建）：一轮的所有内容都落这一行 ⇒ 一个气泡。
 	// 不能只靠 lastAgentRow：它只看"最后一行是不是 agent"，中间插进系统提示（command/done）就会断。
 	int m_turnRow = -1;
+	// goal 连续自动轮落到同一个气泡：goal id + 该气泡行号；普通用户消息会断开组。
+	QString m_goalRoundId;
+	int m_goalRunRow = -1;
+	bool m_turnIsGoalRound = false;
 	// 本地刚发送、但服务端快照/压缩重建可能暂时还没带回来的用户消息；重建时补回。
 	QString m_pendingUserText;
 	QVector<MessageListModel::ImageRef> m_pendingUserImages;

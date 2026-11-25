@@ -90,7 +90,7 @@ bool HostUi::registerItem(const QString& name, QObject* item)
 	if (m_items.value(name).data() == item)
 		return true;   // 幂等
 	m_items.insert(name, item);
-	qInfo().noquote() << QStringLiteral("[HostUi] 可挂对象已登记:") << name;
+	qDebug().noquote() << QStringLiteral("[HostUi] 可挂对象已登记:") << name;
 	emit namesChanged();
 	return true;
 }
@@ -182,7 +182,7 @@ QString HostUi::mountIntoImpl(const QString& owner, const QString& hostItem, con
 	entry.context = qmlContext;
 	m_mounted.append(entry);
 
-	qInfo().noquote() << QStringLiteral("[HostUi] %1: 已把 %2 注入到 %3（id=%4）")
+	qDebug().noquote() << QStringLiteral("[HostUi] %1: 已把 %2 注入到 %3（id=%4）")
 		.arg(owner, source.fileName(), hostItem, entry.id);
 	return entry.id;
 }
@@ -216,7 +216,7 @@ int HostUi::unmountOwner(const QString& owner)
 		++removed;
 	}
 	if (removed > 0)
-		qInfo().noquote() << QStringLiteral("[HostUi] %1: 摘下 %2 个注入项").arg(owner).arg(removed);
+		qDebug().noquote() << QStringLiteral("[HostUi] %1: 摘下 %2 个注入项").arg(owner).arg(removed);
 	return removed;
 }
 
@@ -227,7 +227,7 @@ int HostUi::unmountAll()
 	while (!m_mounted.isEmpty())
 		dropAt(m_mounted.size() - 1);
 	if (total > 0)
-		qInfo().noquote() << QStringLiteral("[HostUi] 退出清理：摘下 %1 个注入项").arg(total);
+		qDebug().noquote() << QStringLiteral("[HostUi] 退出清理：摘下 %1 个注入项").arg(total);
 	return total;
 }
 

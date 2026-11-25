@@ -24,7 +24,42 @@ ListView {
 
     // 首屏/换会话先隐藏，首次贴底完成后显示；用 opacity 而非 visible，避免 ListView 停止布局。
     property bool awaitingFirstPin: false
+    // 首次贴底前多等一个真实渲染帧：最后一条 Agent delegate 的 Markdown 高度
+    // 往往在 pinStep 之后才落定，直接贴会把更早的一屏先画出来。
+    property bool firstPinSettled: false
+    property real firstPinStableHeight: -1
+    property int firstPinWaits: 0
+    onAwaitingFirstPinChanged: {
+        if (awaitingFirstPin) {
+            firstPinSettled = false
+            firstPinStableHeight = -1
+            firstPinWaits = 0
+        }
+    }
+    Timer {
+        id: firstPinSettleTimer
+        interval: 16
+        repeat: false
+        onTriggered: list.pinStep()
+    }
     property int lastCount: 0
+
+    // 文本选区仲裁：气泡用 persistentSelection 保留选区（右键「复制/引用」要用），
+    // 但同一时刻只允许一个 TextEdit 持有选区；否则多个气泡会同时留下选中条，
+    // 且点外部不会消失（失焦保留是 persistentSelection 的本意）。
+    property var selectionOwner: null
+    function claimSelection(item) {
+        if (selectionOwner && selectionOwner !== item) {
+            try { selectionOwner.deselect() } catch (e) {}
+        }
+        selectionOwner = item
+    }
+    function clearSelection() {
+        if (selectionOwner) {
+            try { selectionOwner.deselect() } catch (e) {}
+            selectionOwner = null
+        }
+    }
     opacity: awaitingFirstPin ? 0 : 1
 
     model: Hub.messages
@@ -321,6 +356,23 @@ ListView {
         }
 
         // 4) 最后一条已建，用真实几何钉死。
+        // 首次贴底等真实渲染帧，并在连续两帧高度稳定后才揭幕；否则会先显示上一帧的旧内容。
+        if (awaitingFirstPin) {
+            if (!firstPinSettled) {
+                firstPinSettled = true
+                firstPinStableHeight = contentHeight
+                contentY = maxContentY
+                firstPinSettleTimer.start()
+                return
+            }
+            if (firstPinWaits < 1 || (Math.abs(contentHeight - firstPinStableHeight) > 0.5 && firstPinWaits < 3)) {
+                firstPinStableHeight = contentHeight
+                ++firstPinWaits
+                contentY = maxContentY
+                firstPinSettleTimer.start()
+                return
+            }
+        }
         var target = maxContentY
         if (Math.abs(contentY - target) > 0.5)
             contentY = target
@@ -666,6 +718,13 @@ ListView {
             ? userBubble.implicitHeight
             : ((rowRoot.kind === "system") ? systemNotice.contentHeight : agentBubble.implicitHeight)
 
+        // 点整行任意位置（气泡内空白、气泡外行内留白）都收起选中的文字。
+        // 拖选文字时超过拖动阈值，TapHandler 不会触发，不会误清。
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            onTapped: list.clearSelection()
+        }
+
         UserBubble {
             id: userBubble
             visible: rowRoot.kind === "user"
@@ -673,6 +732,7 @@ ListView {
             anchors.right: parent.right
             text: rowRoot.text
             images: rowRoot.images
+            selectionHub: list
         }
         SystemNotice {
             id: systemNotice
@@ -680,6 +740,7 @@ ListView {
             anchors.left: parent.left
             anchors.right: parent.right
             text: rowRoot.text
+            selectionHub: list
         }
         AgentBubble {
             id: agentBubble
@@ -692,6 +753,7 @@ ListView {
             deliverables: rowRoot.deliverables
             usage: rowRoot.usage
             durationText: rowRoot.durationText
+            selectionHub: list
             liveElapsedText: (rowRoot.streaming || (Hub.streaming && rowRoot.index === list.count - 1))
                 ? Hub.turnElapsedText : ""
             // 行级标志优先；控制器仍在跑且这是最后一条 agent 时也视为流式。

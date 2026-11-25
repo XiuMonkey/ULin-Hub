@@ -13,6 +13,9 @@ import ULinHub 1.0
 Item {
     id: root
 
+    // 选区仲裁由 MessageListView 注入：同一时刻只允许一个 TextEdit 持有选区。
+    property var selectionHub: null
+
     objectName: "mdBody"
 
     property string text: ""
@@ -154,6 +157,8 @@ Item {
         selectByMouse: true
         persistentSelection: true
         activeFocusOnPress: true
+        onSelectionStartChanged: if (selectionStart !== selectionEnd && selectionHub) selectionHub.claimSelection(body)
+        onSelectionEndChanged: if (selectionStart !== selectionEnd && selectionHub) selectionHub.claimSelection(body)
 
         color: Theme.color.textPrimary
         selectionColor: Qt.rgba(Theme.color.accent.r, Theme.color.accent.g,   // 选区是一整块半透明底色 + selectedTextColor；默认 #BFDBFE 太实

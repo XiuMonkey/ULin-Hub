@@ -6,27 +6,38 @@
 //   - 路径：data/ulincore/intents.json
 //
 // 当前模型：
-//   Intent = name + description + parameters + prompt + skill + steps + executor
+//   Intent = name + description + parameters + prompt + skill + chain + executor
+//   chain  = constants + variables + steps
+//   step   = id + intent + arguments + constraints
 //
 // 执行优先级：
 //   executor 非空 -> Native
-//   steps 非空    -> Chain
+//   chain.steps 非空 -> Chain
 //   prompt 非空   -> Prompt
 //
 // 调用期标签（不要写进本文件）：
-//   asPrompt / asSkill / withSkill / save / defineOnly / generateOnly /
-//   agentEngaged / skillRequired
+//   asPrompt / asSkill / withSkill / save / defineOnly / generateOnly / genSkill
+//
+// 调用期元数据（不要写进本文件）：
+//   generationMode: seed | agentDependent
+//   generationFidelity: snapshot | ruleDependent | agentDependent
+//     seed 默认 ruleDependent；generationFidelity=snapshot 请求快照链
 //
 // 规则：
 //   - name 是唯一键；内置 Intent 与用户 Intent 同名时以内置为准。
-//   - parameters 里没有 default 的参数为必填。
-//   - prompt 支持 [name] 和 {{name}} 占位符。
+//   - parameters 是调用方输入；没有 default 的参数为必填。
+//     生成路径不保留默认值，调用时必须写齐。
+//   - prompt / skill 使用结构化模板：字符串，或数组（字符串 / $ref）。
+//     不再使用 [name] / {{name}} 插值。
 //   - skill 是方法（how）；不能单独执行。
-//   - steps 的 intent 必须是已存在的 Intent 名（内置或用户）。
-//   - steps[].arguments 可用 { "$param": "参数名" } 引用本次参数。
+//   - chain 是 Intent 的一个字段，替换旧的顶层 steps 数组。
+//   - chain.steps[].intent 必须是已存在的 Intent 名（内置或用户）。
+//   - 引用统一使用 { "$ref": "..." }，不再使用 $param。
+//   - 池命名空间：inputs / constants / variables / steps。
+//   - chain.steps[].constraints 默认无；when 是前置条件，because 是模型理由。
 //   - executor 必须是完整执行器 ID，例如 builtin.read_file；
 //     当前不自动去掉 builtin. 前缀。
-//   - steps 只保存调用名和参数，不保存 id / result / 执行日志。
+//   - chain.steps 只保存调用名、参数和约束，不保存 result / 执行日志。
 //
 // 三种语义类型由调用现场决定，不写在这里：
 //   Intent 元数据 -> 定义型
@@ -44,13 +55,22 @@
     description: '把主题扩写成一段说明',
     parameters: [
       { name: 'topic', type: 'string' },                    // 必填
-      { name: 'style', type: 'string', default: '简洁' },   // 可选
-      { name: 'max_items', type: 'number', default: 5 },
-      { name: 'include_examples', type: 'boolean', default: true },
+      { name: 'style', type: 'string' },                    // 必填；固定值用 constants
+      { name: 'max_items', type: 'number' },
+      { name: 'include_examples', type: 'boolean' },
     ],
-    prompt: '请用 [style] 风格介绍 {{topic}}。\n最多列出 [max_items] 个要点。\ninclude_examples = {{include_examples}}。',
+    prompt: [
+      '请用 ',
+      { '$ref': 'inputs.style' },
+      ' 风格介绍 ',
+      { '$ref': 'inputs.topic' },
+      '。\n最多列出 ',
+      { '$ref': 'inputs.max_items' },
+      ' 个要点。\ninclude_examples = ',
+      { '$ref': 'inputs.include_examples' },
+      '。',
+    ],
     skill: '',
-    steps: [],
     executor: '',
   },
 
@@ -63,49 +83,93 @@
     parameters: [
       { name: 'path', type: 'string' },
       { name: 'keyword', type: 'string' },
-      { name: 'maxResults', type: 'number', default: 20 },
     ],
     prompt: '',
     skill: '',
-    steps: [
-      {
-        intent: 'read_file',
-        arguments: {
-          path: { '$param': 'path' },
-        },
+    chain: {
+      constants: {
+        maxResults: 20,
       },
-      {
-        intent: 'search_text',
-        arguments: {
-          path: { '$param': 'path' },
-          query: { '$param': 'keyword' },
-          maxResults: { '$param': 'maxResults' },
+      variables: [],
+      steps: [
+        {
+          id: 'read',
+          intent: 'read_file',
+          arguments: {
+            path: { '$ref': 'inputs.path' },
+          },
+          constraints: {
+            because: '先读取用户指定的文件',
+          },
         },
-      },
-    ],
+        {
+          id: 'search',
+          intent: 'search_text',
+          arguments: {
+            path: { '$ref': 'inputs.path' },
+            query: { '$ref': 'inputs.keyword' },
+            maxResults: { '$ref': 'constants.maxResults' },
+          },
+          constraints: {
+            when: [
+              {
+                left: { '$ref': 'steps.read.ok' },
+                op: '==',
+                right: true,
+              },
+            ],
+            because: '读取成功后再搜索关键词',
+          },
+        },
+      ],
+    },
     executor: '',
+    generationFidelity: 'ruleDependent',
   },
 
   // ---------------------------------------------------------------------------
-  // 3. Prompt + Chain
+  // 3. Prompt + Chain + Variable
   // ---------------------------------------------------------------------------
   {
     name: 'example.prompt_or_chain',
     description: '既能按 Prompt 执行，也能按 Chain 执行',
     parameters: [
       { name: 'path', type: 'string' },
-      { name: 'question', type: 'string', default: '总结这个文件' },
+      { name: 'question', type: 'string' },
     ],
-    prompt: '请阅读 {{path}}，然后回答：[question]',
-    skill: '先读取文件，再回答用户问题。',
-    steps: [
-      {
-        intent: 'read_file',
-        arguments: {
-          path: { '$param': 'path' },
+    prompt: [
+      '请阅读 ',
+      { '$ref': 'inputs.path' },
+      '，然后回答：',
+      { '$ref': 'inputs.question' },
+    ],
+    skill: [
+      '先读取文件，再回答用户问题。\n',
+      '表达语气：',
+      { '$ref': 'variables.tone' },
+    ],
+    chain: {
+      constants: {},
+      variables: [
+        {
+          name: 'tone',
+          type: 'string',
+          description: '回答语气，由人或 Agent 在复用时推断',
         },
-      },
-    ],
+      ],
+      steps: [
+        {
+          id: 'read',
+          intent: 'read_file',
+          arguments: {
+            path: { '$ref': 'inputs.path' },
+          },
+          constraints: {
+            because: '先读取用户指定的文件',
+          },
+        },
+      ],
+    },
     executor: '',
   },
 
@@ -117,12 +181,11 @@
     description: '客户端原生执行器',
     parameters: [
       { name: 'path', type: 'string' },
-      { name: 'maxBytes', type: 'number', default: 65536 },
+      { name: 'maxBytes', type: 'number' },
     ],
     prompt: '',
     skill: '',
-    steps: [],
-    // 必须是完整执行器 ID；内置执行器统一使用 builtin.*
+    // Native 不写 chain；executor 必须是完整执行器 ID。
     executor: 'builtin.read_file',
   },
 ]

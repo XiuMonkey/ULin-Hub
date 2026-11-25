@@ -1257,5 +1257,23 @@ Click “New chat” above to start</translation>
     <message id="chat_goal_rounds_fmt">
         <translation>Round %1/%2</translation>
     </message>
+    <message id="chat_goal_pause">
+        <translation>Pause goal</translation>
+    </message>
+    <message id="chat_goal_resume">
+        <translation>Resume goal</translation>
+    </message>
+    <message id="chat_goal_edit">
+        <translation>Edit goal</translation>
+    </message>
+    <message id="chat_goal_clear">
+        <translation>Delete goal</translation>
+    </message>
+    <message id="chat_goal_edit_placeholder">
+        <translation>Enter goal objective</translation>
+    </message>
+    <message id="chat_goal_action_failed_fmt">
+        <translation>Goal action failed (%1): %2</translation>
+    </message>
 </context>
 </TS>

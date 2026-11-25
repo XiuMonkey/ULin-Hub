@@ -15,8 +15,32 @@
 
 - 英文：Intent
 - 定义：一个可执行能力的声明。
-- 组成：`name`、`description`、`parameters`、`prompt`、`skill`、`steps`、`executor`。
+- 组成：`name`、`description`、`parameters`、`prompt`、`skill`、`chain`、`executor`、`generationFidelity`。
 - 边界：Intent 是“能力声明”，不是一次调用，也不是执行结果。
+- `chain` 是 Intent 的字段，替换旧的顶层 `steps` 数组。
+- `generationFidelity` 可选：`snapshot` / `ruleDependent` / `agentDependent`。
+
+### IntentChain
+
+- 英文：IntentChain
+- 定义：Intent 内部的调用链声明。
+- 组成：`constants`、`variables`、`steps`。
+- 边界：`chain` 是 Intent 的字段，不是独立 Intent；`chain.steps` 才是步骤序列。
+
+### IntentStep
+
+- 英文：IntentStep
+- 定义：`chain.steps` 中的一个调用节点。
+- 组成：`id`、`intent`、`arguments`、`constraints`。
+- `constraints`：`when`（前置条件）与 `because`（模型理由）；默认无。
+- 边界：不保存调用 id/result/执行日志；`intent` 必须是已存在的 Intent 名。
+
+### IntentVariable
+
+- 英文：IntentVariable
+- 定义：`chain.variables` 中声明、需要人或 Agent 推断的值。
+- 组成：`name`、`type`、`description`。
+- 边界：不是调用方必填参数；未解析时执行应明确失败或请求协助。
 
 ### IntentCall
 
@@ -58,9 +82,10 @@
 ### Chain Intent
 
 - 中文：调用链 Intent
-- 定义：`steps` 非空的 Intent。
-- 执行：按顺序调用其他 Intent，可递归。
-- 边界：`steps` 只保存 `intent` 和 `arguments`，不保存调用 id/result/日志。
+- 定义：`chain.steps` 非空的 Intent。
+- 执行：按顺序调用其他 Intent，可递归；子链只向父级返回最后一个 step 的结果。
+- 边界：`chain.steps` 保存 `id`、`intent`、`arguments`、`constraints`，不保存 result/执行日志。
+- 中间步骤结果只进入子链内部值池，不作为父链或模型上下文中的拼接文本。
 
 ### IntentStore
 
@@ -144,14 +169,32 @@
 ### 参数绑定
 
 - 中文：binding
-- 定义：按 Intent.parameters 对 arguments 做默认值填充和类型转换。
-- 边界：不做字段重命名；executor 读取的 key 必须与声明一致。
+- 定义：按 Intent.parameters 填充显式声明的默认值，并检查必填参数。
+- 边界：不做字段重命名；类型严格性下沉到 executor；生成型参数不保留自动推断的默认值。
 
-### `$param`
+### `$ref`
 
-- 定义：Chain step 中引用父调用参数的占位符。
-- 示例：`{ "$param": "path" }`。
-- 边界：只在 steps.arguments 中解析。
+- 定义：从本次 Intent 调用的值池中取值。
+- 示例：`{ "$ref": "inputs.path" }`。
+- 命名空间：`inputs`、`constants`、`variables`、`steps`。
+- 步骤返回值示例：`{ "$ref": "steps.read.data.text" }`。
+- 边界：只在 `chain.steps[].arguments`、`when` 和 `prompt` / `skill` 模板中解析；不再支持 `$param`。
+
+### 模板
+
+- 定义：`prompt` / `skill` 的结构化模板。
+- 形式：字符串，或数组（元素为字符串或 `$ref`）。
+- 示例：
+
+```json
+[
+  "读取 ",
+  { "$ref": "inputs.path" },
+  " 并总结"
+]
+```
+
+- 边界：不支持 `[name]` / `{{name}}` 插值；不再为字符串插值保留第二套语法。
 
 ---
 
@@ -201,7 +244,7 @@ Execution    执行型
 
 - 英文：Generation
 - 定义：无 `Intent` 元数据、无同名 Intent，由元数据 + Agent 行为链生成 Intent。
-- 来源：`prompt`、`skill`、Agent 的 IntentCall 行为链、可选的 Agent 参与。
+- 来源：`prompt`、`skill`、Agent 的 IntentCall 行为链、可选的 `generationMode=agentDependent`。
 - 边界：生成完成前不能作为执行型使用。
 
 ### 执行型
@@ -224,7 +267,7 @@ Execution    执行型
 
 - 中文：元数据
 - 定义：调用期附加信息，不属于 Intent 持久化字段。
-- 键：`prompt`、`skill`、`Intent`、`tags`。
+- 键：`prompt`、`skill`、`Intent`、`tags`、`generationMode`。
 - 边界：metadata 不写进 `intents.json`，除非它被用于定义/生成 Intent。
 
 ### tags
@@ -252,27 +295,40 @@ Execution    执行型
 - 禁止：外部 `prompt`。
 - 约束：Native/Chain Intent 使用时必须叠加 `asPrompt`；Prompt-only 可省略。
 
-### skillRequired
+### genSkill
 
 - 定义：生成型标签；要求 Agent 生成 `skill`。
-- 必需：`prompt` + `agentEngaged`。
+- 必需：`prompt` + `generationMode=agentDependent`。
 - 禁止：外部 `skill`。
 - 保存：只有叠加 `generateOnly` 时才必须 `save`。
 - 边界：属于生成型，不能与执行型标签混用。
+- 命名：后续同类标签使用 `genChain` / `genPrompt`。
 
-### agentEngaged
+### generationMode
 
-- 定义：生成型标签；由 Agent 制定 Intent，然后执行生成的 Intent。
-- 必需：`prompt`。
-- 保存：`save` 可选；与执行无关。
-- 叠加：`agentEngaged + generateOnly` 时只生成，不执行。
+- 定义：生成方式元数据，不是标签。
+- 取值：`seed`（默认）/ `agentDependent`。
+- `seed`：执行 seed，按行为链生成。
+- `agentDependent`：Agent 制定完整 Intent，不捕获 seed steps。
+- 必需：`agentDependent` 需要 `prompt`。
+- 叠加：`agentDependent + generateOnly` 只生成，不执行。
 - 边界：不是“执行后泛化”；它不先执行 seed。
+
+### generationFidelity
+
+- 定义：生成严谨度元数据，不是标签。
+- 取值：
+  - `snapshot`：快照链，复用性最低。
+  - `ruleDependent`：规则依赖，池 + 符号引用 + 约束。
+  - `agentDependent`：Agent 依赖，Agent 作者化完整 Intent。
+- 选择：seed 默认生成 `ruleDependent`；`generationFidelity=snapshot` 请求 `snapshot`；`generationMode=agentDependent` 生成 `agentDependent`。
+- 边界：只描述生成结果，不决定是否执行。
 
 ### generateOnly
 
 - 定义：生成型标签；只生成 Intent，不执行 seed。
 - 必需：`prompt` + `save`。
-- 边界：可以与 `agentEngaged` 共存。
+- 边界：可以与 `generationMode=agentDependent` 共存。
 
 ### save
 
@@ -280,12 +336,12 @@ Execution    执行型
 - 规则：
 
 ```text
-定义并执行       可选
-默认生成         可选
-agentEngaged     可选
-defineOnly       必需
-generateOnly     必需
-执行已有 Intent  禁止
+定义并执行             可选
+默认生成               可选
+generationMode=agentDependent 可选
+defineOnly             必需
+generateOnly           必需
+执行已有 Intent        禁止
 ```
 
 - 边界：`save` 不决定 IntentMode，也不决定是否执行；只决定是否落盘。
@@ -409,7 +465,7 @@ generateOnly     必需
 
 - 状态：不推荐。
 - 原因：容易被理解成独立于 Intent 的第二种能力。
-- 替代：Chain Intent / steps。
+- 替代：Chain Intent / `chain.steps`。
 
 ### 命令
 
@@ -432,22 +488,22 @@ generateOnly     必需
 —      自身/不适用
 ↔      与上三角对称
 必      该元数据/标签是此组合的必需项
-AE      agentEngaged
+GM      generationMode=agentDependent
 ```
 
-| 行 \ 列 | prompt | skill | Intent | asPrompt | asSkill | withSkill | save | defineOnly | generateOnly | agentEngaged | skillRequired |
+| 行 \ 列 | prompt | skill | Intent | asPrompt | asSkill | withSkill | save | defineOnly | generateOnly | generationMode | genSkill |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **prompt** | — | ✓ 生/执<br>生需 save | ✗ 定义禁 prompt | ✗ 禁外置 | ✓ 执<br>prompt 必 | ✗ 禁外置<br>仅 prompt-only 可省略 asPrompt | ✓ 生<br>save 必 | ✗ 需 Intent | ✓ 生<br>prompt 必 / save 必 | ✓ 生<br>save 可 | ✓ 生<br>AE 必 |
+| **prompt** | — | ✓ 生/执<br>生需 save | ✗ 定义禁 prompt | ✗ 禁外置 | ✓ 执<br>prompt 必 | ✗ 禁外置<br>仅 prompt-only 可省略 asPrompt | ✓ 生<br>save 必 | ✗ 需 Intent | ✓ 生<br>prompt 必 / save 必 | ✓ 生<br>save 可 | ✓ 生<br>GM 必 |
 | **skill** | ↔ | — | ✗ 定义禁 skill | ✗ 单用禁<br>+withSkill 可 | ✓ 执<br>skill 可 | ✓ 执<br>skill 可 | △ 无<br>需 prompt | ✗ 需 Intent | ✓ 生<br>需 prompt/save 必 | ✓ 生<br>需 prompt | ✗ 禁 skill |
 | **Intent** | ↔ | ↔ | — | ✗ 定义 + 执行冲突 | ✗ 定义 + 执行冲突 | ✗ 定义 + 执行冲突 | ✓ 定<br>save 可 | ✓ 定<br>save 必 | ✗ 定义 + 生成冲突 | ✗ 定义 + 生成冲突 | ✗ 定义 + 生成冲突 |
 | **asPrompt** | ↔ | ↔ | ↔ | — | ✗ 与 asSkill 冲突 | ✓ 执<br>skill 可覆盖 | ✗ save 冲突 | ✗ defineOnly 冲突 | ✗ 生成 + 执行冲突 | ✗ 生成 + 执行冲突 | ✗ 生成 + 执行冲突 |
 | **asSkill** | ↔ | ↔ | ↔ | ↔ | — | ✗ 与 withSkill 冲突 | ✗ save 冲突 | ✗ defineOnly 冲突 | ✗ 生成 + 执行冲突 | ✗ 生成 + 执行冲突 | ✗ 生成 + 执行冲突 |
 | **withSkill** | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✗ save 冲突 | ✗ defineOnly 冲突 | ✗ 生成 + 执行冲突 | ✗ 生成 + 执行冲突 | ✗ 生成 + 执行冲突 |
-| **save** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✓ 定<br>save 必 | ✓ 生<br>save 必 | ✓ 生<br>save 可 | ✓ 生<br>AE 必 |
+| **save** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✓ 定<br>save 必 | ✓ 生<br>save 必 | ✓ 生<br>save 可 | ✓ 生<br>GM 必 |
 | **defineOnly** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✗ 定义 + 生成冲突 | ✗ 定义 + 生成冲突 | ✗ 定义 + 生成冲突 |
-| **generateOnly** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✓ 生<br>save 必 | ✓ 生<br>save 必 / AE 必 |
-| **agentEngaged** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✓ 生<br>prompt 必 |
-| **skillRequired** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — |
+| **generateOnly** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✓ 生<br>save 必 | ✓ 生<br>save 必 / GM 必 |
+| **generationMode=agentDependent** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — | ✓ 生<br>prompt 必 |
+| **genSkill** | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | ↔ | — |
 
 矩阵说明：
 
@@ -475,19 +531,19 @@ save
   只控制落盘：
     defineOnly    必须
     generateOnly  必须
-    agentEngaged  可选
+    generationMode=agentDependent  可选
     其他生成      可选
     执行          禁止
 
-agentEngaged
+generationMode=agentDependent
   生成后执行；叠加 generateOnly 才只生成
   save 与执行无关
 
 generateOnly
   只生成，不执行；必须 save
 
-skillRequired
-  必须 prompt + agentEngaged
+genSkill
+  必须 prompt + generationMode=agentDependent
   禁止外部 skill；由 Agent 生成
   只有叠加 generateOnly 时才必须 save
 ```

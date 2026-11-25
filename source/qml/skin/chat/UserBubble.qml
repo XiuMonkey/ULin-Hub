@@ -120,6 +120,13 @@ Item {
     // 一条消息可能拆成多个 TextEdit，这里取第一个有选区的，跨控件拖选的代价照旧接受。
     property string capturedSelection: ""
 
+    // 选区仲裁由 MessageListView 注入：同一时刻只允许一个 TextEdit 持有选区。
+    property var selectionHub: null
+    function syncSelection(item) {
+        if (selectionHub && item && item.selectionStart !== item.selectionEnd)
+            selectionHub.claimSelection(item)
+    }
+
     function findSelectedText(item) {
         if (!item)
             return ""
@@ -402,6 +409,8 @@ Item {
             selectByMouse: true
             persistentSelection: true
             activeFocusOnPress: true
+            onSelectionStartChanged: if (selectionStart !== selectionEnd) root.syncSelection(content)
+            onSelectionEndChanged: if (selectionStart !== selectionEnd) root.syncSelection(content)
             color: Theme.color.userBubbleText
             selectionColor: Theme.color.selectionBg
             selectedTextColor: content.color

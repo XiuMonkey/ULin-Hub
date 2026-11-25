@@ -36,6 +36,22 @@ namespace {
 		return LogInfo;
 	}
 
+	// 全局 debug 总开关：没设 ULINHUB_DEBUG 时，任何 qDebug 都不落盘。
+	// 细分探针（ULIN_CHAT_TRACE / ULINHUB_UI_PROBE / DSH_ULIN_ATTACH_PROBE）只决定“要不要产生”，
+	// 这里决定“允许不允许记”；两者都开才会有 debug.log。
+	bool debugLoggingEnabled()
+	{
+		static const bool enabled = []() {
+			const QString value = qEnvironmentVariable("ULINHUB_DEBUG").trimmed();
+			if (value.isEmpty())
+				return false;
+			if (value == QLatin1String("0") || value.compare(QLatin1String("false"), Qt::CaseInsensitive) == 0)
+				return false;
+			return true;
+		}();
+		return enabled;
+	}
+
 	struct ModuleRule   // 消息开头 [Tag]（或 Qt category）到模块文件夹名的映射
 	{
 		const char* tag;
@@ -237,6 +253,9 @@ namespace {
 
 static void messageHandler(QtMsgType type, const QMessageLogContext& context, const QString& message)
 {
+	if (type == QtDebugMsg && !debugLoggingEnabled())
+		return;   // 总开关关闭：debug 不写文件，也不进任何模块日志
+
 	QMutexLocker locker(&g_logMutex);
 
 	const LogType level = toLogType(type);

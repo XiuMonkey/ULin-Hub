@@ -150,6 +150,13 @@ Item {
     // 原生拖选不能跨控件的代价照旧接受。
     property string capturedSelection: ""
 
+    // 选区仲裁由 MessageListView 注入：同一时刻只允许一个 TextEdit 持有选区。
+    property var selectionHub: null
+    function syncSelection(item) {
+        if (selectionHub && item && item.selectionStart !== item.selectionEnd)
+            selectionHub.claimSelection(item)
+    }
+
     function findSelectedText(item) {
         if (!item)
             return ""
@@ -500,6 +507,7 @@ Item {
 
                                     // 折叠时不塞正文：TextEdit 即使不可见，宽度变化仍会重排 MarkdownText。
                                     TextEdit {
+                                        id: memberText
                                         objectName: "bubbleText"
                                         width: parent.width
                                         height: Math.ceil(contentHeight)
@@ -515,6 +523,8 @@ Item {
                                         selectByMouse: true
                                         persistentSelection: true
                                         activeFocusOnPress: true
+                                        onSelectionStartChanged: if (selectionStart !== selectionEnd) root.syncSelection(memberText)
+                                        onSelectionEndChanged: if (selectionStart !== selectionEnd) root.syncSelection(memberText)
                                         color: Theme.color.textSecondary
                                         selectionColor: Theme.color.selectionBg
                                         selectedTextColor: Theme.color.textPrimary
@@ -549,6 +559,7 @@ Item {
                             // 正文交给 MarkdownBody 做块级排版；整段 TextEdit 无法正确呈现表格、列表等结构。
                             MarkdownBody {
                                 id: proseText
+                                selectionHub: root.selectionHub
                                 visible: part.partData.kind !== "code"
                                 width: parent.width
                                 text: visible ? part.partData.text : ""
@@ -556,6 +567,7 @@ Item {
 
                             CodeBlock {
                                 id: codeUnit
+                                selectionHub: root.selectionHub
                                 visible: part.partData.kind === "code"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -571,6 +583,7 @@ Item {
                         visible: block.replyTailActive && block.replyParts.length === 0
                         width: block.width
                         text: block.replyTailActive ? root.replyTail : ""
+                        selectionHub: root.selectionHub
                     }
                 }
             }

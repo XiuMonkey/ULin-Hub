@@ -36,21 +36,23 @@ struct UlinCoreInvocation
 	QJsonObject args;
 
 	QStringList tags;         // 单数组标签
+	QString generationMode = QStringLiteral("seed"); // seed / agentDependent
+	QString generationFidelity; // 请求的输出严谨度；空 = 默认
 	bool hasDefinition = false;
 	Intent definition;        // Intent:{...}
 	bool execute = true;      // defineOnly -> false
 
-	QString promptOverride;   // 元数据里的 prompt，可覆盖本次 Intent.prompt
+	QJsonValue promptOverride;   // 元数据里的 prompt 模板，可覆盖本次 Intent.prompt
 	bool hasPromptOverride = false;
-	QString skillOverride;    // 元数据里的 skill，可覆盖本次 Intent.skill
+	QJsonValue skillOverride;    // 元数据里的 skill 模板，可覆盖本次 Intent.skill
 	bool hasSkillOverride = false;
 
 	bool hasTag(const QString& tag) const { return tags.contains(tag); }
 	bool asPrompt() const { return hasTag(QStringLiteral("asPrompt")); }
 	bool asSkill() const { return hasTag(QStringLiteral("asSkill")); }
 	bool save() const { return hasTag(QStringLiteral("save")); }
-	bool agentEngaged() const { return hasTag(QStringLiteral("agentEngaged")); }
-	bool skillRequired() const { return hasTag(QStringLiteral("skillRequired")); }
+	bool agentDependent() const { return generationMode == QStringLiteral("agentDependent"); }
+	bool genSkill() const { return hasTag(QStringLiteral("genSkill")); }
 	bool withSkill() const { return hasTag(QStringLiteral("withSkill")); }
 	bool generateOnly() const { return hasTag(QStringLiteral("generateOnly")); }
 	bool defineOnly() const { return hasTag(QStringLiteral("defineOnly")); }

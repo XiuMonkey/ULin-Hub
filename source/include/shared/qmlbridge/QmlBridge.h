@@ -148,6 +148,7 @@ public:
 	Q_INVOKABLE void loadOlder();
 	// 轨迹视图：用户往回翻时暂停记录表追加（恢复时补一次重建）
 	Q_INVOKABLE void setTracePaused(bool paused);
+	Q_INVOKABLE void setTraceDeferred(bool deferred);
 	QAbstractItemModel* messages() const;
 	QAbstractItemModel* trace() const;
 	QVariantMap traceSummary() const;
@@ -253,6 +254,7 @@ public:
 	bool jobRunning() const;
 	QVariantList todos() const;
 	QVariantMap goal() const;
+	Q_INVOKABLE void actOnGoal(const QString& action, const QString& objective = QString());
 	// 自动化任务（自动化任务页）：catalog 列出全部任务，delete 删除，open 到原会话。
 	Q_INVOKABLE void openSchedulePage();
 	Q_INVOKABLE void closeSchedulePage();

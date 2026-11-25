@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // 自研 Agent 内核的基础数据类型。
 //
@@ -85,6 +85,11 @@ struct IntentResult
 
 	static IntentResult success(const QString& content, const QJsonObject& data = {});
 	static IntentResult failure(const QString& error);
+
+	// 给模型/值池使用的结构化结果：{ ok, data, error }。
+	// data 为空时把 content 放进 data.text，避免文本结果丢失。
+	QJsonObject toJson() const;
+	QJsonObject toJson(int maxChars) const;
 };
 
 struct TurnResult

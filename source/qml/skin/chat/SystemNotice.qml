@@ -10,6 +10,9 @@ import ULinHub 1.0
 TextEdit {
     id: root
 
+    // 选区仲裁由 MessageListView 注入：同一时刻只允许一个 TextEdit 持有选区。
+    property var selectionHub: null
+
     objectName: "bubbleText"
     textFormat: TextEdit.MarkdownText
     wrapMode: TextEdit.Wrap
@@ -18,6 +21,8 @@ TextEdit {
     selectByMouse: true
     persistentSelection: true
     activeFocusOnPress: false
+    onSelectionStartChanged: if (selectionStart !== selectionEnd && selectionHub) selectionHub.claimSelection(root)
+    onSelectionEndChanged: if (selectionStart !== selectionEnd && selectionHub) selectionHub.claimSelection(root)
     height: contentHeight
     color: Theme.color.systemMessageText
     selectionColor: Theme.color.selectionBg

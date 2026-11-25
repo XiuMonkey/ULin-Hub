@@ -38,5 +38,5 @@ bool Debugger::attachProbeEnabled()
 // 统一输出 "[tag] detail"，Logger 按 tag 前缀把日志归入模块文件。
 void Debugger::log(const QString& tag, const QString& detail)
 {
-	qInfo().noquote() << QStringLiteral("[") + tag + QStringLiteral("]") << detail;
+	qDebug().noquote() << QStringLiteral("[") + tag + QStringLiteral("]") << detail;
 }

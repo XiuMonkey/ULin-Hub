@@ -341,6 +341,12 @@ void ChatController::cancel()
 }
 
 // 换会话：清空消息区并记住当前会话（其它会话的事件一律丢弃）
+void ChatController::setTraceDeferred(bool deferred)
+{
+	if (m_trace)
+		m_trace->setDeferred(deferred);
+}
+
 void ChatController::setSession(const QString& sessionId)
 {
 	if (m_sessionId == sessionId)
@@ -357,6 +363,9 @@ void ChatController::setSession(const QString& sessionId)
 	m_streaming = false;
 	m_turnActive = false;
 	m_turnRow = -1;   // 行号属于旧会话，必须作废
+	m_goalRoundId.clear();
+	m_goalRunRow = -1;
+	m_turnIsGoalRound = false;
 	clearCancelPending();   // 中止状态也是会话级的：旧会话的"停止中"不能跟着进新会话
 	// 本轮输出标志与统计行（用量小灰字）也是会话级的：前者不清会污染下一轮"空回复"判定；
 	// 后者必须从头算 —— 新会话的投影 seq 从低位重新开始，不重置的话 applyProjections 的
@@ -417,6 +426,8 @@ void ChatController::connectApi()
 	connect(m_agentSession, &AgentSessionClient::muxFrameReceived, this, &ChatController::onMuxFrame);
 	// 后台任务名册（job/list 流，随 follow 会话开关；见 AgentSessionClient）
 	connect(m_agentSession, &AgentSessionClient::jobRosterReady, this, &ChatController::onJobRoster);
+	// session/control 的实时投影：goal/todos 变化不必等下一次 follow 快照
+	connect(m_api, &DshApiClient::sessionProjectionChanged, this, &ChatController::onProjectionChanged);
 
 	// 快照里带一份全量投影（含 sessionStats / tokenUsage）——小灰字统计行的数据源；
 	// 只认当前会话（迟到的帧直接丢）。

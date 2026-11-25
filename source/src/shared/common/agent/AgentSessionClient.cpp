@@ -40,7 +40,7 @@ void AgentSessionClient::followSession(const QString& sessionId, const QString& 
 	m_resumeFollowParent = parentSessionId;
 	m_resumeFollowMode = mode;
 
-	qInfo().noquote() << "[AgentSession] follow target =" << sessionId
+	qDebug().noquote() << "[AgentSession] follow target =" << sessionId
 		<< (parentSessionId.isEmpty() ? QStringLiteral("(session)")
 			: QStringLiteral("(subagent of %1, mode=%2)").arg(parentSessionId, mode.isEmpty() ? QStringLiteral("unknown") : mode));
 	openSessionStreams();
@@ -131,7 +131,7 @@ void AgentSessionClient::handleSessionItem(const QJsonObject& frame)
 		const QJsonArray records = SessionCommands::legacyRecords(frame.value(QStringLiteral("records")).toArray());
 		const bool hasMore = frame.value(QStringLiteral("hasMore")).toBool();
 
-		qInfo().noquote() << "[AgentSession] session snapshot sessionId=" << sessionId
+		qDebug().noquote() << "[AgentSession] session snapshot sessionId=" << sessionId
 			<< "cursor=" << cursor << "records=" << records.size() << "hasMore=" << hasMore;
 
 		const QJsonObject projections = frame.value(QStringLiteral("projections")).toObject();

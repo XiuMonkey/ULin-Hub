@@ -880,6 +880,12 @@ QVariantMap QmlBridge::goal() const
 	return m_chat ? m_chat->goal() : QVariantMap();
 }
 
+void QmlBridge::actOnGoal(const QString& action, const QString& objective)
+{
+	if (m_chat)
+		m_chat->actOnGoal(action, objective);
+}
+
 QString QmlBridge::currentSessionTitle() const
 {
 	if (m_currentSessionId.isEmpty() || !m_sessions)
@@ -1117,6 +1123,12 @@ void QmlBridge::setTracePaused(bool paused)
 	// 轨迹视图在用户往回翻记录时调它：暂停追加，避免每次新事件都整表重建把滚动位置打回去
 	if (m_chat && m_chat->trace())
 		m_chat->trace()->setPaused(paused);
+}
+
+void QmlBridge::setTraceDeferred(bool deferred)
+{
+	if (m_chat)
+		m_chat->setTraceDeferred(deferred);
 }
 int QmlBridge::messageCount() const { return m_chat ? m_chat->messageCount() : 0; }
 bool QmlBridge::streaming() const { return m_chat && m_chat->streaming(); }
@@ -1514,7 +1526,7 @@ void QmlBridge::openPanelBar()
 {
 	if (m_panelBarOpen)
 		return;
-	qInfo().noquote() << "[Shell] openPanelBar";
+	qDebug().noquote() << "[Shell] openPanelBar";
 	m_panelBarOpen = true;
 	emit panelBarOpenChanged();
 }

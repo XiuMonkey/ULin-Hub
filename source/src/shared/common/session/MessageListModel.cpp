@@ -2,6 +2,8 @@
 
 #include "common/session/MessageListModel.h"
 
+#include "common/util/Format.h"
+
 #include "common/util/MarkdownSegmenter.h"
 
 #include <QCryptographicHash>
@@ -218,14 +220,12 @@ void MessageListModel::addUsage(int row, const QJsonObject& usage)
 	}
 }
 
-void MessageListModel::setDurationText(int row, const QString& text)
+void MessageListModel::addDurationMs(int row, qint64 ms)
 {
-	if (row < 0 || row >= m_rows.size())
+	if (row < 0 || row >= m_rows.size() || ms <= 0)
 		return;
 	Row& target = m_rows[row];
-	if (target.durationText == text)
-		return;
-	target.durationText = text;
+	target.durationMs += ms;
 	if (!m_batchRebuild) {
 		const QModelIndex idx = index(row, 0);
 		emit dataChanged(idx, idx, { DurationTextRole });
@@ -261,7 +261,7 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 
 	Row& entry = m_rows[row];
 	if (chatTraceEnabled())
-		qInfo().noquote() << "[ChatChunk] in"
+		qDebug().noquote() << "[ChatChunk] in"
 		<< "row=" << row << "type=" << type
 		<< "len=" << text.size() << textDigest(text)
 		<< "streaming=" << entry.streaming
@@ -293,7 +293,7 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 					&& (existing.text == incoming
 						|| normalizedForDedup(existing.text) == incomingNorm)) {
 				if (chatTraceEnabled())
-					qInfo().noquote() << "[ChatChunk] drop-exact"
+					qDebug().noquote() << "[ChatChunk] drop-exact"
 					<< "row=" << row << "type=" << type << textDigest(incoming);
 				return;
 			}
@@ -312,14 +312,14 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 		if (previous.text == incoming || previousNorm == incomingNorm
 				|| previousNorm.startsWith(incomingNorm)) {
 			if (chatTraceEnabled())
-				qInfo().noquote() << "[ChatChunk] drop-prefix"
+				qDebug().noquote() << "[ChatChunk] drop-prefix"
 				<< "row=" << row << "type=" << type << textDigest(incoming)
 				<< "prev=" << previous.text.size() << textDigest(previous.text);
 			return;
 		}
 		if (incomingNorm.startsWith(previousNorm)) {
 			if (chatTraceEnabled())
-				qInfo().noquote() << "[ChatChunk] replace-grow"
+				qDebug().noquote() << "[ChatChunk] replace-grow"
 				<< "row=" << row << "type=" << type
 				<< "prev=" << previous.text.size() << "next=" << incoming.size();
 			previous.text = type == QLatin1String("thinking")
@@ -340,7 +340,7 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 				// 同一份思考快照被重复追加，而不是真正的增量。
 				if (!incomingNorm.isEmpty() && lastNorm.endsWith(incomingNorm)) {
 					if (chatTraceEnabled())
-						qInfo().noquote() << "[ChatChunk] drop-tail-dup"
+						qDebug().noquote() << "[ChatChunk] drop-tail-dup"
 						<< "row=" << row << "type=" << type << textDigest(incoming);
 					return;
 				}
@@ -349,7 +349,7 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 				last.text += incoming;
 			}
 			if (chatTraceEnabled())
-				qInfo().noquote() << "[ChatChunk] append-last"
+				qDebug().noquote() << "[ChatChunk] append-last"
 				<< "row=" << row << "type=" << type
 				<< "len=" << incoming.size() << "total=" << last.text.size();
 			last.partsReady = false;  // text 变了 ⇒ 缓存的 markdown 切分作废（见 Segment::parts）
@@ -364,7 +364,7 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 	segment.toolName = toolName;
 	entry.segments.append(segment);
 	if (chatTraceEnabled())
-		qInfo().noquote() << "[ChatChunk] new-segment"
+		qDebug().noquote() << "[ChatChunk] new-segment"
 		<< "row=" << row << "type=" << type
 		<< "len=" << incoming.size() << "segments=" << entry.segments.size();
 	touchRow(row);
@@ -385,12 +385,12 @@ void MessageListModel::replaceThinkingSnapshot(int row, const QString& text)
 		if (segment.text == incoming
 				|| normalizedForDedup(segment.text) == incomingNorm) {
 			if (chatTraceEnabled())
-				qInfo().noquote() << "[ChatChunk] drop-thinking-snapshot"
+				qDebug().noquote() << "[ChatChunk] drop-thinking-snapshot"
 				<< "row=" << row << textDigest(incoming);
 			return;
 		}
 		if (chatTraceEnabled())
-			qInfo().noquote() << "[ChatChunk] replace-thinking"
+			qDebug().noquote() << "[ChatChunk] replace-thinking"
 			<< "row=" << row
 			<< "prev=" << segment.text.size() << textDigest(segment.text)
 			<< "next=" << incoming.size() << textDigest(incoming);
@@ -408,7 +408,7 @@ void MessageListModel::appendReplyTail(int row, const QString& text)
 {
 	Row& entry = m_rows[row];
 	if (chatTraceEnabled())
-		qInfo().noquote() << "[ReplyTail] in"
+		qDebug().noquote() << "[ReplyTail] in"
 		<< "row=" << row
 		<< "len=" << text.size() << textDigest(text)
 		<< "streaming=" << entry.streaming
@@ -425,7 +425,7 @@ void MessageListModel::appendReplyTail(int row, const QString& text)
 		placeholder.partsReady = true;   // 空文本，避免 segmentsFor 在这里切分
 		entry.segments.append(placeholder);
 		if (chatTraceEnabled())
-			qInfo().noquote() << "[ReplyTail] create-placeholder"
+			qDebug().noquote() << "[ReplyTail] create-placeholder"
 			<< "row=" << row << "segments=" << entry.segments.size();
 	}
 
@@ -433,7 +433,7 @@ void MessageListModel::appendReplyTail(int row, const QString& text)
 	const QString base = entry.replyTail.isEmpty() ? reply.text : entry.replyTail;
 	if (base == text || base.startsWith(text)) {
 		if (chatTraceEnabled())
-			qInfo().noquote() << "[ReplyTail] drop"
+			qDebug().noquote() << "[ReplyTail] drop"
 			<< "row=" << row
 			<< "base=" << base.size() << textDigest(base)
 			<< "incoming=" << text.size() << textDigest(text);
@@ -443,7 +443,7 @@ void MessageListModel::appendReplyTail(int row, const QString& text)
 	const QString oldTail = entry.replyTail;
 	entry.replyTail = text.startsWith(base) ? text : (base + text);
 	if (chatTraceEnabled())
-		qInfo().noquote() << "[ReplyTail] set"
+		qDebug().noquote() << "[ReplyTail] set"
 		<< "row=" << row
 		<< "old=" << oldTail.size() << textDigest(oldTail)
 		<< "base=" << base.size() << textDigest(base)
@@ -464,12 +464,12 @@ bool MessageListModel::commitReplyTail(int row, bool notify)
 	Row& entry = m_rows[row];
 	if (entry.replyTail.isEmpty()) {
 		if (chatTraceEnabled())
-			qInfo().noquote() << "[ReplyTail] commit-skip"
+			qDebug().noquote() << "[ReplyTail] commit-skip"
 			<< "row=" << row << "reason=empty-tail";
 		return false;
 	}
 	if (chatTraceEnabled())
-		qInfo().noquote() << "[ReplyTail] commit-in"
+		qDebug().noquote() << "[ReplyTail] commit-in"
 		<< "row=" << row
 		<< "tail=" << entry.replyTail.size() << textDigest(entry.replyTail)
 		<< "segments=" << entry.segments.size();
@@ -500,7 +500,7 @@ bool MessageListModel::commitReplyTail(int row, bool notify)
 	entry.tailParts.clear();
 	entry.tailPartsReady = false;
 	if (chatTraceEnabled())
-		qInfo().noquote() << "[ReplyTail] commit-done"
+		qDebug().noquote() << "[ReplyTail] commit-done"
 		<< "row=" << row
 		<< "replyIndex=" << replyIndex
 		<< "prev=" << oldReplySize << oldReplyHash
@@ -691,7 +691,7 @@ QVariant MessageListModel::data(const QModelIndex& index, int role) const
 	case UsageRole:
 		return row.usage.toVariantMap();
 	case DurationTextRole:
-		return row.durationText;
+		return formatDurationInteger(row.durationMs);
 	default:
 		return QVariant();
 	}

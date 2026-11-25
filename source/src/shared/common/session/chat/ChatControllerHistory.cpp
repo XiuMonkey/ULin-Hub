@@ -16,6 +16,7 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -35,6 +36,8 @@ using namespace chatctl;
 
 void ChatController::onFollowSnapshot(const QString& sessionId, int cursor, const QJsonArray& records, bool hasMore)
 {
+	QElapsedTimer snapshotTimer;
+	snapshotTimer.start();
 	if (sessionId != m_sessionId) {
 		qWarning().noquote() << "[Chat] follow snapshot ignored:"
 			<< "snapshotSession=" << sessionId << "currentSession=" << m_sessionId
@@ -79,8 +82,13 @@ void ChatController::onFollowSnapshot(const QString& sessionId, int cursor, cons
 
 	// 轨迹视图吃的是同一份账本：快照换了它就跟着重建（两条守卫已经挡掉空帧与重复帧）
 	m_trace->setRecords(records);
+	const qint64 traceMs = snapshotTimer.elapsed();
 
 	rebuildFromRecords(records, firstSnapshot);
+	qDebug().noquote() << "[Chat] snapshot timing traceMs=" << traceMs
+		<< "rebuildMs=" << (snapshotTimer.elapsed() - traceMs)
+		<< "records=" << records.size()
+		<< "traceDeferred=" << m_trace->deferred();
 }
 
 // 翻页：与 DshApiClient 里 follow 的兜底路径同路（session/page + beforeSeq），
@@ -259,6 +267,9 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 	// 账本里最后一个回合边界是否还开着（只有 turn/start、还没到 turn/end）：
 	// 切走又切回时快照重放的是"仍在进行"的那一轮，必须据此恢复流式态。
 	bool turnOpen = false;
+	m_goalRoundId.clear();
+	m_goalRunRow = -1;
+	m_turnIsGoalRound = false;
 	bool turnHadOutput = false;
 	int lastRowSeq = 0;
 	qint64 turnStartMs = 0;      // 当前 turn 的 start 事件时间；用于给历史 Agent 行写耗时
@@ -298,7 +309,7 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 			const int row = (m_turnRow >= 0 && m_turnRow < m_messages->rowCount())
 				? m_turnRow : m_messages->lastAgentRow();
 			if (row >= 0)
-				m_messages->setDurationText(row, formatDuration(eventMs - turnStartMs));
+				m_messages->addDurationMs(row, eventMs - turnStartMs);
 			turnStartMs = 0;
 		}
 	}
@@ -321,7 +332,7 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 	if (enforceCap)
 		enforceRowCap();
 
-	qInfo().noquote() << "[Chat] follow snapshot records=" << records.size()
+	qDebug().noquote() << "[Chat] follow snapshot records=" << records.size()
 		<< "types=" << types.join(QLatin1Char(','))
 		<< "rows=" << m_messages->rowCount()
 		<< "session=" << m_sessionId
@@ -367,6 +378,20 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 	const QString type = event.value(QStringLiteral("type")).toString();
 
 	if (type == QStringLiteral("user/message")) {
+		if (isGoalRoundUserMessage(event)) {
+			const QString goalId = userMessageSource(event).value(QStringLiteral("goalId")).toString();
+			if (m_goalRoundId != goalId) {
+				m_goalRoundId = goalId;
+				m_goalRunRow = -1;
+			}
+			m_turnIsGoalRound = true;
+			// 第一轮 goal 之前那一行是"创建 goal"的正常回复：把它并进同一个 goal 气泡。
+			if (m_goalRunRow < 0)
+				m_goalRunRow = m_messages->lastAgentRow();
+			if (m_goalRunRow >= 0 && m_goalRunRow < m_messages->rowCount())
+				m_turnRow = m_goalRunRow;
+			return;
+		}
 		if (isHiddenContextUserMessage(event))
 			return;
 		if (isModelSelectionNotice(event)) {   // "[model changed: ...]"：系统通知，别画成用户气泡
@@ -383,6 +408,10 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 			if (!m_messages->lastRowIsUser(text, images))
 				m_messages->appendUserWithImages(text, images);
 			m_turnRow = -1;   // 用户开口 ⇒ 上一轮到此为止（turn/start 缺失时的兜底）
+			// 真正的用户输入打断 goal 组
+			m_goalRoundId.clear();
+			m_goalRunRow = -1;
+			m_turnIsGoalRound = false;
 		}
 		return;
 	}
@@ -398,9 +427,17 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 				if (row >= 0)
 					m_messages->addUsage(row, usage);
 			}
+			if (type == QStringLiteral("turn/end") && m_turnIsGoalRound) {
+				const int row = (m_turnRow >= 0 && m_turnRow < m_messages->rowCount())
+					? m_turnRow : m_messages->lastAgentRow();
+				if (row >= 0)
+					m_goalRunRow = row;
+			}
 		}
-		if (type == QStringLiteral("turn/start"))
+		if (type == QStringLiteral("turn/start")) {
 			m_turnRow = -1;
+			m_turnIsGoalRound = false;
+		}
 		// turn/end 保留行号：历史里偶尔会在 turn/end 后补最后一条
 		// assistant/message；下一轮 turn/start / user 会重置。
 		return;
@@ -457,6 +494,46 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 	}
 }
 
+void ChatController::onProjectionChanged(const QString& sessionId, const QString& key, const QJsonValue& value, int seq)
+{
+	if (sessionId != m_sessionId || (key != QLatin1String("goal") && key != QLatin1String("todos")))
+		return;
+	QJsonObject values;
+	values.insert(key, value);
+	applyProjections(seq, values);
+}
+
+void ChatController::actOnGoal(const QString& action, const QString& objective)
+{
+	if (!m_api || m_goal.isEmpty())
+		return;
+	if (action != QLatin1String("pause") && action != QLatin1String("resume")
+		&& action != QLatin1String("edit") && action != QLatin1String("clear"))
+		return;
+	if (action == QLatin1String("edit") && objective.trimmed().isEmpty())
+		return;
+
+	QJsonObject ref;
+	ref.insert(QStringLiteral("id"), m_goal.value(QStringLiteral("id")).toString());
+	ref.insert(QStringLiteral("revision"), m_goal.value(QStringLiteral("revision")).toInt());
+
+	QJsonObject args;
+	args.insert(QStringLiteral("agentId"), m_sessionId);
+	args.insert(QStringLiteral("ref"), ref);
+	if (action == QLatin1String("edit")) {
+		QJsonObject request;
+		request.insert(QStringLiteral("objective"), objective.trimmed());
+		args.insert(QStringLiteral("request"), request);
+	}
+
+	m_api->callMethod(QStringLiteral("goals/") + action, args,
+		[](const QJsonObject&) {},
+		[this, action](const DshApiClient::RpcError& error) {
+			qWarning().noquote() << "[Chat] goal action failed:" << action << error.code << error.message;
+			m_messages->appendSystem(qtTrId("chat_goal_action_failed_fmt").arg(action, error.message));
+		});
+}
+
 void ChatController::applyProjections(int asOfSeq, const QJsonObject& values)
 {
 	// higher-seq-wins：seq 更小的帧丢弃
@@ -507,7 +584,17 @@ void ChatController::applyProjections(int asOfSeq, const QJsonObject& values)
 		}
 		if (m_goal != map) {
 			m_goal = map;
+			qDebug().noquote() << "[Chat] goal projection:"
+				<< map.value(QStringLiteral("phase")).toString()
+				<< "rounds=" << map.value(QStringLiteral("roundsStarted")).toInt()
+				<< "/" << map.value(QStringLiteral("maxGoalRounds")).toInt()
+				<< "objective=" << map.value(QStringLiteral("objective")).toString().left(40);
 			emit goalChanged();
+		}
+		if (map.value(QStringLiteral("phase")).toString() == QLatin1String("complete")) {
+			m_goalRoundId.clear();
+			m_goalRunRow = -1;
+			m_turnIsGoalRound = false;
 		}
 	}
 

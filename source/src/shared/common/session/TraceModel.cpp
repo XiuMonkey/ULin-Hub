@@ -214,6 +214,19 @@ void TraceModel::setRecords(const QJsonArray& records)
 		return;   // 快照重放（同一份账本又推一遍）：不重建，省掉一次滚动位置丢失
 
 	m_events = events;
+	if (m_deferred) {
+		// 轨迹页当前不可见：只更新账本，不投影成行；打开轨迹页时 setDeferred(false) 再 rebuild。
+		beginResetModel();
+		m_rows.clear();
+		m_pendingRows.clear();
+		m_touchedRows.clear();
+		m_projectedCount = 0;
+		resetProjectionState();
+		endResetModel();
+		emit countChanged();
+		emit summaryChanged();
+		return;
+	}
 	rebuild();
 }
 
@@ -246,7 +259,8 @@ void TraceModel::prependRecords(const QJsonArray& records)
 	QVector<QJsonObject> merged = older;
 	merged += m_events;
 	m_events = merged;
-	rebuild();
+	if (!m_deferred)
+		rebuild();
 }
 
 void TraceModel::appendEvent(const QJsonObject& event)
@@ -265,7 +279,7 @@ void TraceModel::appendEvent(const QJsonObject& event)
 
 	m_events.append(event);
 
-	if (m_paused)   // 暂停中：只记账不投影（用户在往回翻，表不该继续长、行号也不该继续变）
+	if (m_paused || m_deferred)   // 暂停/隐藏中：只记账不投影
 		return;
 
 	// 增量投影：只把新事件变成行，用 beginInsertRows 追加 —— 不 reset，
@@ -273,12 +287,27 @@ void TraceModel::appendEvent(const QJsonObject& event)
 	projectPending();
 }
 
+void TraceModel::setDeferred(bool deferred)
+{
+	if (m_deferred == deferred)
+		return;
+	m_deferred = deferred;
+	if (m_deferred)
+		return;
+	if (m_events.isEmpty())
+		return;
+	if (m_rows.isEmpty())
+		rebuild();
+	else if (!m_paused)
+		projectPending();
+}
+
 void TraceModel::setPaused(bool paused)
 {
 	if (m_paused == paused)
 		return;
 	m_paused = paused;
-	if (!m_paused)   // 恢复时把暂停期间攒下的事件一次性补投影（走增量路径，已有行的位置不动）
+	if (!m_paused && !m_deferred)   // 恢复时把暂停期间攒下的事件一次性补投影（走增量路径，已有行的位置不动）
 		projectPending();
 }
 

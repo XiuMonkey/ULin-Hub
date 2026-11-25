@@ -21,6 +21,8 @@
 
 namespace
 {
+using namespace UlinCore;
+
 class ToolRunnable : public QRunnable
 {
 public:
@@ -35,6 +37,83 @@ public:
 private:
 	std::function<void()> m_fn;
 };
+
+QString renderIntentValue(const Intent& intent, const QJsonValue& value,
+	const QJsonObject& inputs, QString* error)
+{
+	UlinCoreScope scope;
+	scope.inputs = inputs;
+	scope.constants = intent.chain.constants;
+	for (const IntentVariable& variable : intent.chain.variables) {
+		if (variable.name.trimmed().isEmpty())
+			continue;
+		if (inputs.contains(variable.name))
+			scope.variables.insert(variable.name, inputs.value(variable.name));
+	}
+	return renderTemplate(value, scope, error);
+}
+
+QString resultEnvelopeJson(const IntentResult& result, int maxChars = 0)
+{
+	return QString::fromUtf8(QJsonDocument(result.toJson(maxChars)).toJson(QJsonDocument::Compact));
+}
+
+QJsonValue parameterizeGeneratedValue(const QJsonValue& value, const QJsonObject& inputs,
+	QJsonObject* constants, int* constantIndex)
+{
+	for (auto it = inputs.constBegin(); it != inputs.constEnd(); ++it) {
+		if (value == it.value())
+			return QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("inputs.") + it.key() } };
+	}
+
+	if (value.isObject()) {
+		const QJsonObject object = value.toObject();
+		if (object.size() == 1 && object.contains(QStringLiteral("$ref")))
+			return value;
+		QJsonObject resolved;
+		for (auto it = object.constBegin(); it != object.constEnd(); ++it)
+			resolved.insert(it.key(), parameterizeGeneratedValue(it.value(), inputs, constants, constantIndex));
+		return resolved;
+	}
+	if (value.isArray()) {
+		QJsonArray resolved;
+		for (const QJsonValue& item : value.toArray())
+			resolved.append(parameterizeGeneratedValue(item, inputs, constants, constantIndex));
+		return resolved;
+	}
+	if (value.isUndefined())
+		return value;
+
+	const QString name = QStringLiteral("const_%1").arg(++(*constantIndex));
+	constants->insert(name, value);
+	return QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("constants.") + name } };
+}
+
+bool parseIntentJson(const QString& text, Intent* out, QString* error)
+{
+	const int start = text.indexOf(QLatin1Char('{'));
+	const int end = text.lastIndexOf(QLatin1Char('}'));
+	if (start < 0 || end <= start) {
+		if (error)
+			*error = QStringLiteral("authored Intent does not contain a JSON object");
+		return false;
+	}
+
+	QJsonParseError parseError{};
+	const QJsonDocument document = QJsonDocument::fromJson(text.mid(start, end - start + 1).toUtf8(), &parseError);
+	if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
+		if (error)
+			*error = QStringLiteral("authored Intent JSON is invalid: %1").arg(parseError.errorString());
+		return false;
+	}
+
+	QJsonObject object = document.object();
+	if (object.value(QStringLiteral("Intent")).isObject())
+		object = object.value(QStringLiteral("Intent")).toObject();
+	if (out)
+		*out = Intent::fromJson(object);
+	return true;
+}
 } // namespace
 
 namespace UlinCore
@@ -135,6 +214,11 @@ void UlinCoreKernel::runParsed(const UlinCoreInvocation& invocation)
 			emit errorOccurred(QStringLiteral("intent %1 definition is empty").arg(name));
 			return;
 		}
+		QString referenceError;
+		if (!validateIntentReferences(definition, &referenceError)) {
+			emit errorOccurred(referenceError);
+			return;
+		}
 		addIntent(definition, invocation.save());
 		if (!invocation.execute)
 			return;
@@ -171,20 +255,34 @@ void UlinCoreKernel::runParsed(const UlinCoreInvocation& invocation)
 	// 已保存 Intent：按标签选择 prompt / chain / native 执行路径。
 	Intent intent = known ? m_intents.find(name) : Intent();
 	if (known) {
-		const QJsonObject params = effectiveParameters(intent, invocation.args);
+		QJsonObject params;
+		QString bindError;
+		if (!bindParameters(intent, invocation.args, &params, &bindError)) {
+			emit errorOccurred(bindError);
+			return;
+		}
 		if (invocation.asSkill()) {
 			if (!invocation.hasPromptOverride) {
 				emit errorOccurred(QStringLiteral("intent %1 asSkill requires an external prompt").arg(name));
 				return;
 			}
-			const QString prompt = invocation.promptOverride;
-			const QString method = invocation.hasSkillOverride
-				? invocation.skillOverride : intent.skill;
-			if (prompt.trimmed().isEmpty() || method.trimmed().isEmpty()) {
-				emit errorOccurred(QStringLiteral("intent %1 needs external prompt and skill").arg(name));
+			const QJsonValue promptValue = invocation.promptOverride;
+			const QJsonValue methodValue = invocation.hasSkillOverride
+				? QJsonValue(invocation.skillOverride) : intent.skill;
+			QString renderError;
+			const QString prompt = renderIntentValue(intent, promptValue, params, &renderError);
+			if (!renderError.isEmpty()) {
+				emit errorOccurred(renderError);
 				return;
 			}
-			runPromptText(invocation.rawText, expandPromptTemplate(prompt, params) + QStringLiteral("\n\n[Skill]\n") + expandPromptTemplate(method, params));
+			const QString method = renderIntentValue(intent, methodValue, params, &renderError);
+			if (prompt.trimmed().isEmpty() || method.trimmed().isEmpty() || !renderError.isEmpty()) {
+				emit errorOccurred(renderError.isEmpty()
+					? QStringLiteral("intent %1 needs external prompt and skill").arg(name)
+					: renderError);
+				return;
+			}
+			runPromptText(invocation.rawText, prompt + QStringLiteral("\n\n[Skill]\n") + method);
 			return;
 		}
 
@@ -198,13 +296,19 @@ void UlinCoreKernel::runParsed(const UlinCoreInvocation& invocation)
 				emit errorOccurred(QStringLiteral("intent %1 withSkill needs asPrompt for chain/native").arg(name));
 				return;
 			}
-			const QString method = invocation.hasSkillOverride
-				? invocation.skillOverride : intent.skill;
-			if (intent.prompt.trimmed().isEmpty() || method.trimmed().isEmpty()) {
-				emit errorOccurred(QStringLiteral("intent %1 needs built-in prompt and skill").arg(name));
+			const QJsonValue methodValue = invocation.hasSkillOverride
+				? QJsonValue(invocation.skillOverride) : intent.skill;
+			QString renderError;
+			const QString prompt = renderIntentValue(intent, intent.prompt, params, &renderError);
+			const QString method = renderIntentValue(intent, methodValue, params, &renderError);
+			if (!intent.hasPrompt() || isTemplateEmpty(methodValue) || prompt.trimmed().isEmpty()
+				|| method.trimmed().isEmpty() || !renderError.isEmpty()) {
+				emit errorOccurred(renderError.isEmpty()
+					? QStringLiteral("intent %1 needs built-in prompt and skill").arg(name)
+					: renderError);
 				return;
 			}
-			runPromptText(invocation.rawText, expandPromptTemplate(intent.prompt, params) + QStringLiteral("\n\n[Skill]\n") + expandPromptTemplate(method, params));
+			runPromptText(invocation.rawText, prompt + QStringLiteral("\n\n[Skill]\n") + method);
 			return;
 		}
 
@@ -212,16 +316,20 @@ void UlinCoreKernel::runParsed(const UlinCoreInvocation& invocation)
 		const bool usePrompt = invocation.asPrompt()
 			? true
 			: intent.defaultPromptMode();
-		QString prompt = invocation.hasPromptOverride
-			? invocation.promptOverride
+		const QJsonValue promptValue = invocation.hasPromptOverride
+			? QJsonValue(invocation.promptOverride)
 			: intent.prompt;
 
 		if (usePrompt) {
-			if (prompt.trimmed().isEmpty()) {
-				emit errorOccurred(QStringLiteral("intent %1 has no prompt template").arg(name));
+			QString renderError;
+			const QString prompt = renderIntentValue(intent, promptValue, params, &renderError);
+			if (prompt.trimmed().isEmpty() || !renderError.isEmpty()) {
+				emit errorOccurred(renderError.isEmpty()
+					? QStringLiteral("intent %1 has no prompt template").arg(name)
+					: renderError);
 				return;
 			}
-			runPromptText(invocation.rawText, expandPromptTemplate(prompt, params));
+			runPromptText(invocation.rawText, prompt);
 			return;
 		}
 
@@ -238,7 +346,7 @@ void UlinCoreKernel::runParsed(const UlinCoreInvocation& invocation)
 	}
 
 	// 未知 Intent，但带了 Prompt：创建可复用 PromptIntent。
-	if (invocation.hasPromptOverride && !invocation.promptOverride.trimmed().isEmpty()) {
+	if (invocation.hasPromptOverride && !isTemplateEmpty(invocation.promptOverride)) {
 		Intent promptIntent;
 		promptIntent.name = name;
 		promptIntent.description = QStringLiteral("Saved prompt intent");
@@ -250,10 +358,20 @@ void UlinCoreKernel::runParsed(const UlinCoreInvocation& invocation)
 		if (persist)
 			addIntent(promptIntent);
 
-		QString text = expandPromptTemplate(promptIntent.prompt, invocation.args);
-		if (invocation.withSkill() && !promptIntent.skill.trimmed().isEmpty())
-			text += QStringLiteral("\n\n[Skill]\n")
-				+ expandPromptTemplate(promptIntent.skill, invocation.args);
+		QString renderError;
+		QString text = renderIntentValue(promptIntent, promptIntent.prompt, invocation.args, &renderError);
+		if (!renderError.isEmpty()) {
+			emit errorOccurred(renderError);
+			return;
+		}
+		if (invocation.withSkill() && !isTemplateEmpty(promptIntent.skill)) {
+			const QString skill = renderIntentValue(promptIntent, promptIntent.skill, invocation.args, &renderError);
+			if (!renderError.isEmpty()) {
+				emit errorOccurred(renderError);
+				return;
+			}
+			text += QStringLiteral("\n\n[Skill]\n") + skill;
+		}
 		runPromptText(invocation.rawText, text);
 		return;
 	}
@@ -364,7 +482,8 @@ void UlinCoreKernel::finishRecipe(int generation, const QString& callId, const I
 
 	IntentResult stored = result;
 	stored.content = content;
-	m_session->append(Message::intentResult(callId, intent.name, content, !result.ok));
+	m_session->append(Message::intentResult(callId, intent.name,
+		resultEnvelopeJson(stored, m_options.maxIntentResultChars), !result.ok));
 	journal(QStringLiteral("tool/result"), QJsonObject{
 		{ QStringLiteral("turnId"), m_turnId },
 		{ QStringLiteral("callId"), callId },
@@ -409,22 +528,9 @@ void UlinCoreKernel::finishEmptyTurn(const QString& rawText)
 	finishTurn(m_generation, true, QString(), QString(), false);
 }
 
-QJsonObject UlinCoreKernel::effectiveParameters(const Intent& intent, const QJsonObject& args) const
-{
-	// Intent 默认值打底，再被本次调用参数覆盖。
-	QJsonObject params;
-	for (const IntentParameter& parameter : intent.parameters) {
-		if (!parameter.name.isEmpty() && !parameter.defaultValue.isUndefined())
-			params.insert(parameter.name, parameter.defaultValue);
-	}
-	for (auto it = args.constBegin(); it != args.constEnd(); ++it)
-		params.insert(it.key(), it.value());
-	return params;
-}
-
 void UlinCoreKernel::runGeneration(const UlinCoreInvocation& invocation)
 {
-	if (invocation.promptOverride.trimmed().isEmpty()) {
+	if (isTemplateEmpty(invocation.promptOverride)) {
 		emit errorOccurred(QStringLiteral("generation requires prompt"));
 		return;
 	}
@@ -438,11 +544,18 @@ void UlinCoreKernel::runGeneration(const UlinCoreInvocation& invocation)
 	generated.name = invocation.intentName;
 	generated.description = QStringLiteral("Generated intent");
 	generated.prompt = invocation.promptOverride;
-	generated.skill = invocation.hasSkillOverride ? invocation.skillOverride : QString();
+	generated.skill = invocation.hasSkillOverride ? QJsonValue(invocation.skillOverride) : QJsonValue(QString());
 	generated.parameters = inferParameters(invocation.args);
+	generated.generationFidelity = invocation.generationFidelity == QStringLiteral("snapshot")
+		? QStringLiteral("snapshot") : QStringLiteral("ruleDependent");
 
-	if (invocation.skillRequired() && generated.skill.trimmed().isEmpty()) {
+	if (invocation.genSkill() && isTemplateEmpty(generated.skill)) {
 		runSkillAuthoring(invocation);
+		return;
+	}
+
+	if (invocation.agentDependent()) {
+		runAgentAuthoring(invocation);
 		return;
 	}
 
@@ -452,26 +565,38 @@ void UlinCoreKernel::runGeneration(const UlinCoreInvocation& invocation)
 		return;
 	}
 
-	if (invocation.agentEngaged()) {
-		addIntent(generated, invocation.save());
-		runPromptText(invocation.rawText, expandPromptTemplate(generated.prompt, invocation.args));
-		return;
-	}
-
-	// 默认生成：先执行 seed，行为链在 finishTurn 时固化成 steps。
+	// 默认生成：先执行 seed，行为链在 finishTurn 时固化成 chain.steps。
 	m_generationPending = true;
 	m_generationSave = invocation.save();
 	m_generationName = generated.name;
 	m_generationPrompt = generated.prompt;
 	m_generationSkill = generated.skill;
+	m_generationFidelity = generated.generationFidelity;
+	m_generationParameters = generated.parameters;
+	m_generationInputs = invocation.args;
 	m_generationCalls.clear();
-	runPromptText(invocation.rawText, expandPromptTemplate(generated.prompt, invocation.args));
+	QString renderError;
+	const QString prompt = renderIntentValue(generated, generated.prompt, invocation.args, &renderError);
+	if (!renderError.isEmpty()) {
+		emit errorOccurred(renderError);
+		return;
+	}
+	runPromptText(invocation.rawText, prompt);
 }
 
-void UlinCoreKernel::runSkillAuthoring(const UlinCoreInvocation& invocation)
+void UlinCoreKernel::runAgentAuthoring(const UlinCoreInvocation& invocation)
 {
 	if (!m_model) {
-		emit errorOccurred(QStringLiteral("skillRequired needs a model"));
+		emit errorOccurred(QStringLiteral("generationMode=agentDependent needs a model"));
+		return;
+	}
+
+	UlinCoreScope scope;
+	scope.inputs = invocation.args;
+	QString renderError;
+	const QString goal = renderTemplate(invocation.promptOverride, scope, &renderError);
+	if (!renderError.isEmpty()) {
+		emit errorOccurred(renderError);
 		return;
 	}
 
@@ -482,15 +607,164 @@ void UlinCoreKernel::runSkillAuthoring(const UlinCoreInvocation& invocation)
 	++m_generation;
 	const int generation = m_generation;
 
-	// skillRequired：先让模型写出 skill 文本，再进入生成/执行流程。
+	ModelRequest request;
+	request.systemPrompt = QStringLiteral(
+		"You author one complete ULinCore Intent. Return ONLY one JSON object, no markdown.\n"
+		"Allowed fields: name, description, parameters, prompt, skill, chain, executor, generationFidelity.\n"
+		"parameters must not contain default. prompt/skill are strings or arrays of strings / {\"$ref\":\"...\"}.\n"
+		"Use only $ref; never use $param, [name], or {{name}}.\n"
+		"Ref namespaces: inputs, constants, variables, steps.\n"
+		"chain = { constants, variables, steps }; step = { id, intent, arguments, constraints }.\n"
+		"constraints may contain when (array of {left,op,right}) and because (string).\n"
+		"skill cannot execute alone; prompt-only Intent omits chain; Native Intent uses executor and omits chain.\n"
+		"chain.steps[].intent must be an existing Intent name. executor must be an existing full ID.\n"
+		"Return the Intent directly, not wrapped in Intent:{}.");
+	request.temperature = 0.2;
+	request.maxTokens = 4096;
+	Message user;
+	user.role = Role::User;
+	user.text = QStringLiteral("Goal:\n%1\n\nArguments:\n%2\n\nAvailable intents:\n%3\n\nBuiltin executors:\n"
+		"builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text")
+		.arg(goal,
+			QString::fromUtf8(QJsonDocument(invocation.args).toJson(QJsonDocument::Compact)),
+			m_intents.catalogText());
+	request.messages.append(user);
+
+	ModelCallbacks callbacks;
+	callbacks.onDelta = [](const QString&, const QString&) {};
+	callbacks.onComplete = [this, generation, invocation](const QList<IntentCall>&, const QString& text,
+		const QString&, const Usage& usage, const QString&) {
+		if (generation != m_generation || !m_running)
+			return;
+		m_turnUsage.add(usage);
+
+		Intent authored;
+		QString error;
+		if (!parseIntentJson(text, &authored, &error)) {
+			m_running = false;
+			emit errorOccurred(error);
+			return;
+		}
+		authored.name = invocation.intentName;
+		authored.generationFidelity = QStringLiteral("agentDependent");
+		for (IntentParameter& parameter : authored.parameters)
+			parameter.defaultValue = QJsonValue(QJsonValue::Undefined);
+
+		if (!authored.hasPrompt() && !authored.hasChain() && !authored.hasNative()) {
+			m_running = false;
+			emit errorOccurred(QStringLiteral("authored Intent has no executable form"));
+			return;
+		}
+		if (authored.hasNative() && !m_executors.contains(authored.executor)) {
+			m_running = false;
+			emit errorOccurred(QStringLiteral("authored Intent uses unknown executor: %1").arg(authored.executor));
+			return;
+		}
+		for (const IntentStep& step : authored.chain.steps) {
+			if (step.intent == authored.name || !m_intents.contains(step.intent)) {
+				m_running = false;
+				emit errorOccurred(QStringLiteral("authored chain references unknown intent: %1").arg(step.intent));
+				return;
+			}
+		}
+		if (!validateIntentReferences(authored, &error)) {
+			m_running = false;
+			emit errorOccurred(error);
+			return;
+		}
+
+		addIntent(authored, invocation.save());
+		if (invocation.generateOnly()) {
+			finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 authored").arg(authored.name));
+			return;
+		}
+		executeAuthoredIntent(authored, invocation.args, invocation.rawText);
+	};
+	callbacks.onError = [this, generation](const QString& error) {
+		if (generation != m_generation)
+			return;
+		m_running = false;
+		emit errorOccurred(error);
+	};
+	m_model->start(request, callbacks);
+}
+
+void UlinCoreKernel::executeAuthoredIntent(const Intent& intent, const QJsonObject& args, const QString& rawText)
+{
+	QJsonObject bound;
+	QString error;
+	if (!bindParameters(intent, args, &bound, &error)) {
+		m_running = false;
+		emit errorOccurred(error);
+		return;
+	}
+
+	if (intent.hasNative()) {
+		runNativeIntent(intent, bound, rawText);
+		return;
+	}
+	if (intent.hasChain()) {
+		runRecipeIntent(intent, bound, rawText);
+		return;
+	}
+	if (intent.hasPrompt()) {
+		QString renderError;
+		QString text = renderIntentValue(intent, intent.prompt, bound, &renderError);
+		if (!renderError.isEmpty()) {
+			m_running = false;
+			emit errorOccurred(renderError);
+			return;
+		}
+		if (intent.hasSkill()) {
+			const QString skill = renderIntentValue(intent, intent.skill, bound, &renderError);
+			if (!renderError.isEmpty()) {
+				m_running = false;
+				emit errorOccurred(renderError);
+				return;
+			}
+			if (!skill.trimmed().isEmpty())
+				text += QStringLiteral("\n\n[Skill]\n") + skill;
+		}
+		runPromptText(rawText, text);
+		return;
+	}
+
+	m_running = false;
+	emit errorOccurred(QStringLiteral("authored Intent has no executable form"));
+}
+
+void UlinCoreKernel::runSkillAuthoring(const UlinCoreInvocation& invocation)
+{
+	if (!m_model) {
+		emit errorOccurred(QStringLiteral("genSkill needs a model"));
+		return;
+	}
+
+	m_running = true;
+	m_cancelled = false;
+	m_steps = 0;
+	m_turnUsage = Usage();
+	++m_generation;
+	const int generation = m_generation;
+
+	// genSkill：先让模型写出 skill 文本，再进入生成/执行流程。
 	ModelRequest request;
 	request.systemPrompt = QStringLiteral("You author reusable Intent skills. Return only the skill text, no markdown.");
 	request.temperature = 0.2;
 	request.maxTokens = 512;
+	UlinCoreScope scope;
+	scope.inputs = invocation.args;
+	QString renderError;
+	const QString goal = renderTemplate(invocation.promptOverride, scope, &renderError);
+	if (!renderError.isEmpty()) {
+		m_running = false;
+		emit errorOccurred(renderError);
+		return;
+	}
+
 	Message user;
 	user.role = Role::User;
-	user.text = QStringLiteral("Create a concise reusable skill for this goal:\n")
-		+ invocation.promptOverride;
+	user.text = QStringLiteral("Create a concise reusable skill for this goal:\n") + goal;
 	request.messages.append(user);
 
 	ModelCallbacks callbacks;
@@ -509,15 +783,22 @@ void UlinCoreKernel::runSkillAuthoring(const UlinCoreInvocation& invocation)
 		generated.name = invocation.intentName;
 		generated.description = QStringLiteral("Generated intent");
 		generated.prompt = invocation.promptOverride;
-		generated.skill = skill;
+		generated.skill = QJsonValue(skill);
 		generated.parameters = inferParameters(invocation.args);
+		generated.generationFidelity = QStringLiteral("ruleDependent");
 		addIntent(generated, invocation.save());
 
 		if (invocation.generateOnly()) {
 			finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 generated").arg(generated.name));
 			return;
 		}
-		runPromptText(invocation.rawText, expandPromptTemplate(generated.prompt, invocation.args));
+		QString renderError;
+		const QString prompt = renderIntentValue(generated, generated.prompt, invocation.args, &renderError);
+		if (!renderError.isEmpty()) {
+			emit errorOccurred(renderError);
+			return;
+		}
+		runPromptText(invocation.rawText, prompt);
 	};
 	callbacks.onError = [this, generation](const QString& error) {
 		if (generation != m_generation)
@@ -559,7 +840,7 @@ void UlinCoreKernel::savePromptIntent(const UlinCoreInvocation& invocation, cons
 	Intent intent;
 	intent.name = invocation.intentName;
 	intent.description = QStringLiteral("Saved prompt intent");
-	intent.prompt = prompt;
+	intent.prompt = QJsonValue(prompt);
 	intent.parameters = inferParameters(invocation.args);
 	addIntent(intent);
 }
@@ -769,11 +1050,10 @@ void UlinCoreKernel::callIntent(int generation, const QList<IntentCall>& calls, 
 	const bool withSkill = tags.contains(QStringLiteral("withSkill"));
 	const bool generateOnly = tags.contains(QStringLiteral("generateOnly"));
 	const bool hasSaveTag = tags.contains(QStringLiteral("save"));
-	const bool agentTag = tags.contains(QStringLiteral("agentEngaged"))
-		|| tags.contains(QStringLiteral("skillRequired"))
-		|| generateOnly;
-	if (agentTag) {
-		completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("agent cannot request agentEngaged/skillRequired")));
+	const bool generationTag = tags.contains(QStringLiteral("genSkill")) || generateOnly;
+	const QString generationMode = call.metadata.value(QStringLiteral("generationMode")).toString();
+	if (generationTag || generationMode == QStringLiteral("agentDependent")) {
+		completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("agent cannot request generation metadata/tags")));
 		return;
 	}
 	if ((asPrompt || asSkill || withSkill) && hasSaveTag) {
@@ -802,6 +1082,11 @@ void UlinCoreKernel::callIntent(int generation, const QList<IntentCall>& calls, 
 			completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("intent %1 definition is empty").arg(call.name)));
 			return;
 		}
+		QString referenceError;
+		if (!validateIntentReferences(intent, &referenceError)) {
+			completeIntentCall(generation, calls, index, call, IntentResult::failure(referenceError));
+			return;
+		}
 		addIntent(intent, hasSaveTag);
 		if (defineOnly) {
 			completeIntentCall(generation, calls, index, call, IntentResult::success(QStringLiteral("intent %1 saved").arg(call.name)));
@@ -824,11 +1109,17 @@ void UlinCoreKernel::callIntent(int generation, const QList<IntentCall>& calls, 
 	}
 
 	if (asPrompt || asSkill || withSkill) {
-		const QJsonObject params = effectiveParameters(intent, call.arguments);
-		QString prompt = call.metadata.value(QStringLiteral("prompt")).toString();
-		QString skill = call.metadata.value(QStringLiteral("skill")).toString();
+		QJsonObject params;
+		QString bindError;
+		if (!bindParameters(intent, call.arguments, &params, &bindError)) {
+			completeIntentCall(generation, calls, index, call, IntentResult::failure(bindError));
+			return;
+		}
+
+		QJsonValue promptValue = call.metadata.value(QStringLiteral("prompt"));
+		QJsonValue skillValue = call.metadata.value(QStringLiteral("skill"));
 		if (withSkill) {
-			if (!prompt.isEmpty()) {
+			if (!isTemplateEmpty(promptValue)) {
 				completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("withSkill rejects external prompt")));
 				return;
 			}
@@ -836,44 +1127,63 @@ void UlinCoreKernel::callIntent(int generation, const QList<IntentCall>& calls, 
 				completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("withSkill needs asPrompt for chain/native")));
 				return;
 			}
-			prompt = intent.prompt;
-			if (skill.isEmpty())
-				skill = intent.skill;
+			promptValue = intent.prompt;
+			if (isTemplateEmpty(skillValue))
+				skillValue = intent.skill;
 		} else if (asSkill) {
-			if (prompt.trimmed().isEmpty()) {
+			if (isTemplateEmpty(promptValue)) {
 				completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("asSkill requires an external prompt")));
 				return;
 			}
-			if (skill.isEmpty())
-				skill = intent.skill;
+			if (isTemplateEmpty(skillValue))
+				skillValue = intent.skill;
 		} else {
-			if (!prompt.isEmpty() || !skill.isEmpty()) {
+			if (!isTemplateEmpty(promptValue) || !isTemplateEmpty(skillValue)) {
 				completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("asPrompt rejects external prompt/skill")));
 				return;
 			}
-			prompt = intent.prompt;
-			skill.clear();
+			promptValue = intent.prompt;
+			skillValue = QJsonValue(QString());
 		}
 
-		if (prompt.trimmed().isEmpty()) {
-			completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("intent %1 has no prompt").arg(call.name)));
+		QString renderError;
+		QString content = renderIntentValue(intent, promptValue, params, &renderError);
+		if (content.trimmed().isEmpty() || !renderError.isEmpty()) {
+			completeIntentCall(generation, calls, index, call, IntentResult::failure(renderError.isEmpty()
+				? QStringLiteral("intent %1 has no prompt").arg(call.name)
+				: renderError));
 			return;
 		}
-		QString content = expandPromptTemplate(prompt, params);
 		if (asSkill || withSkill) {
-			if (skill.trimmed().isEmpty()) {
+			if (isTemplateEmpty(skillValue)) {
 				completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("intent %1 has no skill").arg(call.name)));
 				return;
 			}
-			content += QStringLiteral("\n\n[Skill]\n") + expandPromptTemplate(skill, params);
+			const QString skill = renderIntentValue(intent, skillValue, params, &renderError);
+			if (skill.trimmed().isEmpty() || !renderError.isEmpty()) {
+				completeIntentCall(generation, calls, index, call, IntentResult::failure(renderError.isEmpty()
+					? QStringLiteral("intent %1 has no skill").arg(call.name)
+					: renderError));
+				return;
+			}
+			content += QStringLiteral("\n\n[Skill]\n") + skill;
 		}
 		completeIntentCall(generation, calls, index, call, IntentResult::success(content));
 		return;
 	}
 
 	if (!intent.hasChain() && !intent.hasNative() && intent.hasPrompt()) {
-		const QJsonObject params = effectiveParameters(intent, call.arguments);
-		completeIntentCall(generation, calls, index, call, IntentResult::success(expandPromptTemplate(intent.prompt, params)));
+		QJsonObject params;
+		QString bindError;
+		if (!bindParameters(intent, call.arguments, &params, &bindError)) {
+			completeIntentCall(generation, calls, index, call, IntentResult::failure(bindError));
+			return;
+		}
+		QString renderError;
+		const QString content = renderIntentValue(intent, intent.prompt, params, &renderError);
+		completeIntentCall(generation, calls, index, call, renderError.isEmpty()
+			? IntentResult::success(content)
+			: IntentResult::failure(renderError));
 		return;
 	}
 
@@ -912,7 +1222,9 @@ void UlinCoreKernel::completeIntentCall(int generation, const QList<IntentCall>&
 	IntentResult stored = result;
 	stored.content = content;
 
-	m_session->append(Message::intentResult(call.id, call.name, content, !result.ok));
+	// 模型消费结构化 JSON；content 只用于 UI/日志。
+	const QString modelContent = resultEnvelopeJson(stored, m_options.maxIntentResultChars);
+	m_session->append(Message::intentResult(call.id, call.name, modelContent, !result.ok));
 	journal(QStringLiteral("tool/result"), QJsonObject{
 		{ QStringLiteral("turnId"), m_turnId },
 		{ QStringLiteral("callId"), call.id },
@@ -932,16 +1244,22 @@ void UlinCoreKernel::finishPendingGeneration(bool ok)
 	m_generationPending = false;
 	const bool save = m_generationSave;
 	const QString name = m_generationName;
-	const QString prompt = m_generationPrompt;
-	const QString skill = m_generationSkill;
+	const QJsonValue prompt = m_generationPrompt;
+	const QJsonValue skill = m_generationSkill;
+	const QString fidelity = m_generationFidelity;
+	const QVector<IntentParameter> parameters = m_generationParameters;
+	const QJsonObject inputs = m_generationInputs;
 	const QList<IntentCall> calls = m_generationCalls;
 	m_generationSave = false;
 	m_generationName.clear();
-	m_generationPrompt.clear();
-	m_generationSkill.clear();
+	m_generationPrompt = QJsonValue();
+	m_generationSkill = QJsonValue();
+	m_generationFidelity.clear();
+	m_generationParameters.clear();
+	m_generationInputs = QJsonObject();
 	m_generationCalls.clear();
 
-	// 只有整轮成功才把命中的工具调用固化成 steps。
+	// 只有整轮成功才把命中的工具调用固化成 chain.steps。
 	if (!ok || name.trimmed().isEmpty())
 		return;
 
@@ -950,13 +1268,30 @@ void UlinCoreKernel::finishPendingGeneration(bool ok)
 	generated.description = QStringLiteral("Generated intent");
 	generated.prompt = prompt;
 	generated.skill = skill;
-	for (const IntentCall& call : calls) {
+	generated.parameters = parameters;
+	generated.generationFidelity = fidelity == QStringLiteral("snapshot")
+		? QStringLiteral("snapshot") : QStringLiteral("ruleDependent");
+
+	QJsonObject constants;
+	int constantIndex = 0;
+	for (int i = 0; i < calls.size(); ++i) {
+		const IntentCall& call = calls.at(i);
 		if (call.name.trimmed().isEmpty())
 			continue;
 		IntentStep step;
+		step.id = QStringLiteral("step_%1").arg(i + 1);
 		step.intent = call.name;
-		step.arguments = call.arguments;
-		generated.steps.append(step);
+		if (generated.generationFidelity == QStringLiteral("snapshot"))
+			step.arguments = call.arguments;
+		else
+			step.arguments = parameterizeGeneratedValue(call.arguments, inputs, &constants, &constantIndex).toObject();
+		generated.chain.steps.append(step);
+	}
+	generated.chain.constants = constants;
+	QString referenceError;
+	if (!validateIntentReferences(generated, &referenceError)) {
+		qWarning().noquote() << "[UlinCore] generated intent reference error:" << referenceError;
+		return;
 	}
 	addIntent(generated, save);
 }

@@ -63,6 +63,12 @@ namespace chatctl
 			== QStringLiteral("model-selection");
 	}
 
+	inline bool isGoalRoundUserMessage(const QJsonObject& event)
+	{
+		return userMessageSource(event).value(QStringLiteral("kind")).toString()
+			== QStringLiteral("goal");
+	}
+
 	inline bool isHiddenContextUserMessage(const QJsonObject& event)
 	{
 		const QJsonObject source = userMessageSource(event);
@@ -71,7 +77,8 @@ namespace chatctl
 		// 不是用户输入；历史回放时必须隐藏，否则整段摘要会显示成用户气泡。
 		if (kind == QStringLiteral("runtime-context")
 			|| kind == QStringLiteral("time-context")
-			|| kind == QStringLiteral("compact-checkpoint"))
+			|| kind == QStringLiteral("compact-checkpoint")
+			|| kind == QStringLiteral("goal"))
 			return true;
 		const QString form = source.value(QStringLiteral("form")).toString();
 		if (form == QStringLiteral("snapshot")

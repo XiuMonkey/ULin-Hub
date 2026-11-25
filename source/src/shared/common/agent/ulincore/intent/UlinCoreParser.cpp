@@ -356,14 +356,48 @@ UlinCoreInvocation UlinCoreParser::parse(const QString& rawText)
 		pos = close + 1;
 
 		const QJsonValue prompt = metadata.value(QStringLiteral("prompt"));
-		if (prompt.isString()) {
-			invocation.promptOverride = prompt.toString();
+		if (prompt.isString() || prompt.isArray() || prompt.isObject()) {
+			invocation.promptOverride = prompt;
 			invocation.hasPromptOverride = true;
 		}
 		const QJsonValue skill = metadata.value(QStringLiteral("skill"));
-		if (skill.isString()) {
-			invocation.skillOverride = skill.toString();
+		if (skill.isString() || skill.isArray() || skill.isObject()) {
+			invocation.skillOverride = skill;
 			invocation.hasSkillOverride = true;
+		}
+
+		const QJsonValue generationModeValue = valueIgnoreCase(metadata, QStringLiteral("generationMode"));
+		if (!generationModeValue.isUndefined()) {
+			if (!generationModeValue.isString()) {
+				invocation.kind = InvocationKind::Error;
+				invocation.error = QStringLiteral("generationMode must be a string");
+				return invocation;
+			}
+			const QString mode = generationModeValue.toString().trimmed();
+			if (mode != QStringLiteral("seed") && mode != QStringLiteral("agentDependent")) {
+				invocation.kind = InvocationKind::Error;
+				invocation.error = QStringLiteral("unknown generationMode: %1").arg(mode);
+				return invocation;
+			}
+			invocation.generationMode = mode;
+		}
+
+		const QJsonValue generationFidelityValue = valueIgnoreCase(metadata, QStringLiteral("generationFidelity"));
+		if (!generationFidelityValue.isUndefined()) {
+			if (!generationFidelityValue.isString()) {
+				invocation.kind = InvocationKind::Error;
+				invocation.error = QStringLiteral("generationFidelity must be a string");
+				return invocation;
+			}
+			const QString fidelity = generationFidelityValue.toString().trimmed();
+			if (fidelity != QStringLiteral("snapshot")
+				&& fidelity != QStringLiteral("ruleDependent")
+				&& fidelity != QStringLiteral("agentDependent")) {
+				invocation.kind = InvocationKind::Error;
+				invocation.error = QStringLiteral("unknown generationFidelity: %1").arg(fidelity);
+				return invocation;
+			}
+			invocation.generationFidelity = fidelity;
 		}
 
 		const QJsonValue tagsValue = valueIgnoreCase(metadata, QStringLiteral("tags"));
@@ -388,8 +422,8 @@ UlinCoreInvocation UlinCoreParser::parse(const QString& rawText)
 		static const QStringList knownTags{
 			QStringLiteral("asPrompt"), QStringLiteral("asSkill"),
 			QStringLiteral("withSkill"), QStringLiteral("generateOnly"),
-			QStringLiteral("save"), QStringLiteral("agentEngaged"),
-			QStringLiteral("skillRequired"), QStringLiteral("defineOnly")
+			QStringLiteral("save"), QStringLiteral("genSkill"),
+			QStringLiteral("defineOnly")
 		};
 		QStringList seenTags;
 		for (const QString& tag : tags) {
@@ -410,9 +444,33 @@ UlinCoreInvocation UlinCoreParser::parse(const QString& rawText)
 		const bool tagWithSkill = tags.contains(QStringLiteral("withSkill"));
 		const bool tagGenerateOnly = tags.contains(QStringLiteral("generateOnly"));
 		const bool tagSave = tags.contains(QStringLiteral("save"));
-		const bool tagAgent = tags.contains(QStringLiteral("agentEngaged"));
-		const bool tagSkill = tags.contains(QStringLiteral("skillRequired"));
+		const bool tagGenSkill = tags.contains(QStringLiteral("genSkill"));
 		const bool tagDefineOnly = tags.contains(QStringLiteral("defineOnly"));
+		if (invocation.generationFidelity == QStringLiteral("agentDependent") && !invocation.agentDependent()) {
+			invocation.kind = InvocationKind::Error;
+			invocation.error = QStringLiteral("generationFidelity=agentDependent requires generationMode=agentDependent");
+			return invocation;
+		}
+		if (invocation.agentDependent() && !invocation.generationFidelity.isEmpty()
+			&& invocation.generationFidelity != QStringLiteral("agentDependent")) {
+			invocation.kind = InvocationKind::Error;
+			invocation.error = QStringLiteral("agentDependent mode requires generationFidelity=agentDependent");
+			return invocation;
+		}
+		if (invocation.generationFidelity == QStringLiteral("snapshot")
+			&& (tagAsPrompt || tagAsSkill || tagWithSkill || tagGenerateOnly
+				|| tagDefineOnly || tagGenSkill || invocation.agentDependent() || invocation.hasDefinition)) {
+			invocation.kind = InvocationKind::Error;
+			invocation.error = QStringLiteral("generationFidelity=snapshot only applies to seed chain generation");
+			return invocation;
+		}
+		if (invocation.generationFidelity == QStringLiteral("ruleDependent")
+			&& (tagAsPrompt || tagAsSkill || tagWithSkill || tagGenerateOnly
+				|| tagDefineOnly || invocation.hasDefinition)) {
+			invocation.kind = InvocationKind::Error;
+			invocation.error = QStringLiteral("generationFidelity=ruleDependent only applies to seed chain generation");
+			return invocation;
+		}
 		// 标签组合的合法性约束：执行类与生成类互斥，任一冲突都让整条调用报错。
 		if (tagAsPrompt && tagAsSkill) {
 			invocation.kind = InvocationKind::Error;
@@ -450,30 +508,30 @@ UlinCoreInvocation UlinCoreParser::parse(const QString& rawText)
 			invocation.error = QStringLiteral("save cannot be combined with execution tags");
 			return invocation;
 		}
-		if (tagSkill && !tagAgent) {
+		if (tagGenSkill && !invocation.agentDependent()) {
 			invocation.kind = InvocationKind::Error;
-			invocation.error = QStringLiteral("skillRequired requires agentEngaged");
+			invocation.error = QStringLiteral("genSkill requires generationMode=agentDependent");
 			return invocation;
 		}
-		if (tagSkill && !invocation.hasPromptOverride) {
+		if (tagGenSkill && !invocation.hasPromptOverride) {
 			invocation.kind = InvocationKind::Error;
-			invocation.error = QStringLiteral("skillRequired requires prompt");
+			invocation.error = QStringLiteral("genSkill requires prompt");
 			return invocation;
 		}
-		if (tagSkill && invocation.hasSkillOverride) {
+		if (tagGenSkill && invocation.hasSkillOverride) {
 			invocation.kind = InvocationKind::Error;
-			invocation.error = QStringLiteral("skillRequired forbids external skill");
+			invocation.error = QStringLiteral("genSkill forbids external skill");
 			return invocation;
 		}
-		if (tagAgent && !invocation.hasPromptOverride) {
+		if (invocation.agentDependent() && !invocation.hasPromptOverride) {
 			invocation.kind = InvocationKind::Error;
-			invocation.error = QStringLiteral("agentEngaged requires prompt");
+			invocation.error = QStringLiteral("generationMode=agentDependent requires prompt");
 			return invocation;
 		}
-		if ((tagAgent || tagSkill)
+		if ((invocation.agentDependent() || tagGenSkill)
 				&& (tagAsPrompt || tagAsSkill || tagWithSkill)) {
 			invocation.kind = InvocationKind::Error;
-			invocation.error = QStringLiteral("generation tags cannot be combined with execution tags");
+			invocation.error = QStringLiteral("agentDependent generation cannot be combined with execution tags");
 			return invocation;
 		}
 		if (tagGenerateOnly) {
@@ -511,14 +569,16 @@ UlinCoreInvocation UlinCoreParser::parse(const QString& rawText)
 				invocation.error = QStringLiteral("defineOnly requires save");
 				return invocation;
 			}
-			if (tagAsPrompt || tagAsSkill || tagWithSkill || tagAgent || tagSkill || tagGenerateOnly) {
+			if (tagAsPrompt || tagAsSkill || tagWithSkill || invocation.agentDependent()
+				|| tagGenSkill || tagGenerateOnly) {
 				invocation.kind = InvocationKind::Error;
 				invocation.error = QStringLiteral("defineOnly cannot be combined with execution/agent/generation tags");
 				return invocation;
 			}
 		}
 		if (invocation.hasDefinition
-				&& (tagAsPrompt || tagAsSkill || tagWithSkill || tagAgent || tagSkill || tagGenerateOnly)) {
+				&& (tagAsPrompt || tagAsSkill || tagWithSkill || invocation.agentDependent()
+					|| tagGenSkill || tagGenerateOnly)) {
 			invocation.kind = InvocationKind::Error;
 			invocation.error = QStringLiteral("Intent definition cannot be combined with execution/agent/generation tags");
 			return invocation;

@@ -549,6 +549,7 @@ Item {
                 }
                 onVisibleChanged: {
                     Hub.setTracePaused(!visible)   // 不可见时只暂停，不重建
+                    Hub.setTraceDeferred(!visible) // 不可见时连轨迹行都不建，打开时再 rebuild
                     if (!visible)
                         return
                     everShown = true

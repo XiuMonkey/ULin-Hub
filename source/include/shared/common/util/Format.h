@@ -32,6 +32,17 @@ inline QString formatDuration(qint64 ms)
 	return QStringLiteral("%1m%2s").arg(seconds / 60).arg(seconds % 60);
 }
 
+// 耗时（气泡操作条 / 流式计时）：整秒，<1s 显示 1s；<=0 给空串。
+inline QString formatDurationInteger(qint64 ms)
+{
+	if (ms <= 0)
+		return QString();
+	const qint64 seconds = qMax<qint64>(1, (ms + 500) / 1000);
+	if (seconds < 60)
+		return QString::number(seconds) + QStringLiteral("s");
+	return QStringLiteral("%1m%2s").arg(seconds / 60).arg(seconds % 60);
+}
+
 // 耗时（Trace 表）：300ms / 1.2s / 1m30s；<=0 给空串。
 inline QString formatElapsed(qint64 ms)
 {

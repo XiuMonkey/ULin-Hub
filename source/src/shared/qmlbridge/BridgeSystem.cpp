@@ -1,4 +1,4 @@
-﻿#include "qmlbridge/BridgeSystem.h"
+#include "qmlbridge/BridgeSystem.h"
 
 StyleBridge& StyleBridge::instance()
 {
@@ -16,4 +16,11 @@ HostUiBridge& HostUiBridge::instance()
 {
 	static HostUiBridge bridge;
 	return bridge;
+}
+
+HostUiBridge::HostUiBridge(QObject* parent)
+	: QObject(parent)
+{
+	connect(&HostUi::instance(), &HostUi::accountEntryOwnerChanged,
+		this, &HostUiBridge::accountEntryOwnerChanged);
 }

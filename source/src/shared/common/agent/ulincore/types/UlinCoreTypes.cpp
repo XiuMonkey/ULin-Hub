@@ -2,6 +2,8 @@
 
 #include <QDateTime>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonValue>
 
 namespace UlinCore
 {
@@ -179,5 +181,150 @@ IntentResult IntentResult::failure(const QString& error)
 	result.error = error;
 	result.content = QStringLiteral("error: ") + error;
 	return result;
+}
+
+namespace
+{
+int jsonBytes(const QJsonValue& value)
+{
+	if (value.isObject())
+		return QJsonDocument(value.toObject()).toJson(QJsonDocument::Compact).size();
+	if (value.isArray())
+		return QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact).size();
+	if (value.isString())
+		return value.toString().toUtf8().size();
+	return 16;
+}
+
+QJsonValue truncateJson(const QJsonValue& value, int budget, bool* truncated)
+{
+	if (budget <= 0) {
+		*truncated = true;
+		return QJsonObject{
+			{ QStringLiteral("truncated"), true },
+			{ QStringLiteral("originalBytes"), jsonBytes(value) }
+		};
+	}
+
+	if (value.isString()) {
+		const QByteArray bytes = value.toString().toUtf8();
+		if (bytes.size() <= budget)
+			return value;
+		*truncated = true;
+		return QJsonObject{
+			{ QStringLiteral("text"), QString::fromUtf8(bytes.left(qMax(0, budget / 2))) },
+			{ QStringLiteral("truncated"), true },
+			{ QStringLiteral("originalBytes"), bytes.size() }
+		};
+	}
+
+	if (value.isArray()) {
+		const QJsonArray array = value.toArray();
+		QJsonArray kept;
+		int used = 0;
+		for (const QJsonValue& item : array) {
+			const int itemBytes = jsonBytes(item);
+			if (used + itemBytes > budget) {
+				*truncated = true;
+				break;
+			}
+			bool childTruncated = false;
+			const QJsonValue child = truncateJson(item, qMax(0, budget - used), &childTruncated);
+			kept.append(child);
+			used += itemBytes;
+			if (childTruncated)
+				*truncated = true;
+		}
+		if (!*truncated)
+			return value;
+		return QJsonObject{
+			{ QStringLiteral("items"), kept },
+			{ QStringLiteral("truncated"), true },
+			{ QStringLiteral("originalCount"), array.size() },
+			{ QStringLiteral("returnedCount"), kept.size() }
+		};
+	}
+
+	if (value.isObject()) {
+		const QJsonObject object = value.toObject();
+		QJsonObject kept;
+		int used = 0;
+		bool localTruncated = false;
+		for (auto it = object.constBegin(); it != object.constEnd(); ++it) {
+			const int childBytes = jsonBytes(it.value());
+			if (used + childBytes > budget) {
+				localTruncated = true;
+				break;
+			}
+			bool childTruncated = false;
+			const QJsonValue child = truncateJson(it.value(), qMax(0, budget - used), &childTruncated);
+			kept.insert(it.key(), child);
+			used += childBytes;
+			if (childTruncated)
+				localTruncated = true;
+		}
+		if (!localTruncated)
+			return value;
+		*truncated = true;
+		const QString metaKey = kept.contains(QStringLiteral("truncated"))
+			? QStringLiteral("__ulincore_truncated") : QStringLiteral("truncated");
+		kept.insert(metaKey, true);
+		if (!kept.contains(QStringLiteral("originalBytes")))
+			kept.insert(QStringLiteral("originalBytes"), jsonBytes(value));
+		return kept;
+	}
+
+	return value;
+}
+} // namespace
+
+QJsonObject IntentResult::toJson() const
+{
+	return toJson(0);
+}
+
+QJsonObject IntentResult::toJson(int maxChars) const
+{
+	QJsonObject payload = data;
+	if (payload.isEmpty() && !content.isEmpty())
+		payload.insert(QStringLiteral("text"), content);
+
+	QJsonObject errorObject;
+	if (!ok)
+		errorObject.insert(QStringLiteral("message"), error.isEmpty() ? content : error);
+
+	const auto envelope = [&]() {
+		return QJsonObject{
+			{ QStringLiteral("ok"), ok },
+			{ QStringLiteral("data"), payload },
+			{ QStringLiteral("error"), errorObject.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(errorObject) }
+		};
+	};
+
+	QJsonObject result = envelope();
+	if (maxChars <= 0)
+		return result;
+
+	QByteArray bytes = QJsonDocument(result).toJson(QJsonDocument::Compact);
+	if (bytes.size() <= maxChars)
+		return result;
+
+	bool truncated = false;
+	const QJsonValue truncatedData = truncateJson(payload, qMax(64, maxChars - 128), &truncated);
+	if (truncatedData.isObject())
+		payload = truncatedData.toObject();
+	result = envelope();
+	bytes = QJsonDocument(result).toJson(QJsonDocument::Compact);
+	if (bytes.size() <= maxChars)
+		return result;
+
+	// 最后的兜底仍然是结构化对象，不返回半个 JSON 字符串。
+	const QByteArray full = QJsonDocument(envelope()).toJson(QJsonDocument::Compact);
+	payload = QJsonObject{
+		{ QStringLiteral("truncated"), true },
+		{ QStringLiteral("originalBytes"), full.size() },
+		{ QStringLiteral("preview"), QString::fromUtf8(full.left(qMax(0, maxChars / 2))) }
+	};
+	return envelope();
 }
 } // namespace UlinCore

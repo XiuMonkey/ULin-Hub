@@ -84,7 +84,9 @@ private:
 	// Intent 入口
 	void runParsed(const UlinCoreInvocation& invocation);
 	void runGeneration(const UlinCoreInvocation& invocation);
+	void runAgentAuthoring(const UlinCoreInvocation& invocation);
 	void runSkillAuthoring(const UlinCoreInvocation& invocation);
+	void executeAuthoredIntent(const Intent& intent, const QJsonObject& args, const QString& rawText);
 	void finishGeneratedTurn(const QString& rawText, const QString& text);
 	void finishPendingGeneration(bool ok);
 	void runPromptText(const QString& rawText, const QString& promptText);
@@ -98,7 +100,6 @@ private:
 	void addIntent(const Intent& intent, bool persist = true);
 	void installBuiltinIntents();
 	QJsonArray executableToolSchemas() const;
-	QJsonObject effectiveParameters(const Intent& intent, const QJsonObject& args) const;
 
 	std::shared_ptr<UlinCoreModel> m_model;
 	UlinCoreSession* m_session = nullptr;
@@ -121,8 +122,11 @@ private:
 	bool m_generationPending = false;
 	bool m_generationSave = false;
 	QString m_generationName;
-	QString m_generationPrompt;
-	QString m_generationSkill;
+	QJsonValue m_generationPrompt;
+	QJsonValue m_generationSkill;
+	QString m_generationFidelity;
+	QVector<IntentParameter> m_generationParameters;
+	QJsonObject m_generationInputs;
 	QList<IntentCall> m_generationCalls;
 };
 } // namespace UlinCore

@@ -14,6 +14,9 @@ import "../../widgets"
 Item {
     id: root
 
+    // 选区仲裁由 MessageListView 注入：同一时刻只允许一个 TextEdit 持有选区。
+    property var selectionHub: null
+
     property string language: ""
     property string code: ""
     property string html: ""
@@ -125,6 +128,8 @@ Item {
                     readOnly: true
                     selectByMouse: true
                     wrapMode: TextEdit.NoWrap
+                    onSelectionStartChanged: if (selectionStart !== selectionEnd && root.selectionHub) root.selectionHub.claimSelection(codeView)
+                    onSelectionEndChanged: if (selectionStart !== selectionEnd && root.selectionHub) root.selectionHub.claimSelection(codeView)
                     color: Theme.color.textPrimary
                     selectionColor: Theme.color.selectionBg
                     selectedTextColor: Theme.color.textPrimary
