@@ -241,25 +241,23 @@ Item {
         anchors.top: parent.top
         implicitHeight: capsule.implicitHeight   // 只占输入卡高度，阴影靠 MultiEffect 外扩
 
-        // 阴影与 Card 同档，避免输入卡比顶栏卡片更抢眼。
-        MultiEffect {
-            anchors.fill: capsule
-            anchors.topMargin: Theme.shadow.inputDy
-            source: capsule
-            visible: !root.widthAnimating   // 动画期间改为直接绘制卡片本体，避免每帧栅格化 source
-            shadowEnabled: true
-            shadowBlur: Theme.shadow.inputBlur
-            shadowColor: Theme.color.shadowSubtle
-            shadowVerticalOffset: Theme.shadow.inputDy
-            shadowHorizontalOffset: 0
-            autoPaddingEnabled: true   // 预留阴影扩散边距，避免被 Item 边界裁掉
+        // 共享九宫格阴影：宽高动画期间也保持显示，避免右栏开合时阴影忽隐忽现。
+        BorderImage {
+            x: capsule.x - 64
+            y: capsule.y - 64
+            width: capsule.width + 128
+            height: capsule.height + 128
+            source: "qrc:/ULinHub/images/shadow-composer.png"
+            border { left: 64; right: 64; top: 64; bottom: 64 }
+            horizontalTileMode: BorderImage.Stretch
+            verticalTileMode: BorderImage.Stretch
+            opacity: Theme.color.shadowSubtle.a * 0.9
+            smooth: true
         }
 
         // 输入卡片
         Rectangle {
             id: capsule
-            // 静止时只作为阴影源；宽度动画期间直接绘制。
-            visible: root.widthAnimating
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top

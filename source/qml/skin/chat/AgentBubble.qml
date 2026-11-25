@@ -191,7 +191,7 @@ Item {
 
     // 宽度正被外层动画驱动时按停阴影，避免源面尺寸变化反复重做离屏纹理；
     // 宿主没有该属性（独立使用或旧风格包）时视为 false。
-    property bool widthAnimating: parent ? parent.widthAnimating === true : false
+    property bool widthAnimating: false   // 兼容宿主注入；九宫格阴影不再因宽度动画隐藏
 
     implicitHeight: bubble.implicitHeight
         + (root.actionsVisible ? root.actionBarHeight : 0)
@@ -378,7 +378,6 @@ Item {
         verticalTileMode: BorderImage.Stretch
         opacity: Theme.color.shadowSubtle.a * 0.9
         smooth: true
-        visible: !root.widthAnimating
     }
 
     Rectangle {

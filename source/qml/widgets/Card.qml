@@ -2,7 +2,6 @@
 // 阴影由 MultiEffect 的 autoPadding 自身撑开，调用方不需要预留留白。
 
 import QtQuick
-import QtQuick.Effects
 import ULinHub 1.0
 
 Item {
@@ -21,10 +20,9 @@ Item {
     property real shadowDy: Theme.shadow.cardDy
     property color shadowColor: Theme.color.shadow
 
-    Rectangle {   // 有阴影时作为 MultiEffect 的源（自身隐藏），否则直接绘制
+    Rectangle {   // 卡片本体：阴影改由共享九宫格绘制，本体始终可见
         id: surface
         anchors.fill: parent
-        visible: !root.shadowEnabled
         radius: root.radius
         color: root.color
 
@@ -34,17 +32,21 @@ Item {
         border.color: root.borderColor
     }
 
-    MultiEffect {
+    // 共享九宫格阴影：与 AgentBubble 同一张图，避免每个 Card 各自建 MultiEffect 离屏纹理。
+    BorderImage {
         id: shadow
-        anchors.fill: surface
+        z: -1
+        x: surface.x - 48
+        y: surface.y - 48
+        width: surface.width + 96
+        height: surface.height + 96
+        source: "qrc:/ULinHub/images/shadow-card.png"
+        border { left: 48; right: 48; top: 48; bottom: 48 }
+        horizontalTileMode: BorderImage.Stretch
+        verticalTileMode: BorderImage.Stretch
+        opacity: root.shadowColor.a
+        smooth: true
         visible: root.shadowEnabled
-        source: surface
-        shadowEnabled: true   // shadowBlur 是 0..1 的归一化值，不是像素：按 32px 作为满值做线性映射（够用且可预测）
-        shadowColor: root.shadowColor
-        shadowBlur: Math.min(1.0, root.shadowBlur / 32)
-        shadowVerticalOffset: root.shadowDy
-        shadowOpacity: 1.0
-        autoPaddingEnabled: true   // 阴影会画到卡片边界之外、且 MultiEffect 不参与布局：调用方要给 Item 留出四周空间
     }
 
     Item {

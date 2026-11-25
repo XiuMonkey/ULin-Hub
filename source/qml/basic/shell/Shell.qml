@@ -387,10 +387,7 @@ Item {
             Loader {
                 anchors.fill: parent
                 source: Style.url("skin/shell/TopBarSurface.qml")
-                onLoaded: {
-                    if (item && typeof item.shadow !== "undefined")
-                        item.shadow = Qt.binding(function () { return !shell.contentWidthDriven })
-                }
+                // 顶栏阴影现在是共享九宫格，宽度动画期间也保持显示，避免右栏开合时忽隐忽现。
             }
 
             TopBar {
