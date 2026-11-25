@@ -427,6 +427,19 @@ ListView {
     onContentHeightChanged: {
         if (scrollBarDragging)   // 拖动期内容高是估值，任何贴底/夹取都会和把手打架
             return
+        // 行内展开/收起：只冻结点击前的 contentY，不按“顶部可见行”重算。
+        // 展开发生在当前消息内部时，行坐标会随 ListView 重排漂移，按 anchor 行恢复
+        // 会先跳到一个旧气泡，再在下一帧跳回来。用户要的是点击前后视口位置不变。
+        if (readingSettling && rowLayoutContentY >= 0) {
+            var frozen = Math.max(minContentY, Math.min(scrollMaxContentY, rowLayoutContentY))
+            if (Math.abs(contentY - frozen) > 0.5) {
+                bottomAnchorAdjusting = true
+                contentY = frozen
+                bottomAnchorAdjusting = false
+            }
+            readingSettleTimer.restart()
+            return
+        }
         if (bottomSettling && followBottom)
             bottomSettleTimer.restart()
         if (!followBottom && viewportAnchorIndex >= 0 && (widthAnimating || readingSettling)) {
@@ -469,6 +482,8 @@ ListView {
     property int viewportAnchorIndex: -1
     property real viewportAnchorOffset: 0
     property bool readingSettling: false
+    // 行内展开/收起期间冻结的 contentY：点击前后视口位置必须完全一致。
+    property real rowLayoutContentY: -1
     // 用户展开/收起消息内的过程组：先退出贴底并锚定视口。
     // 否则 contentHeight 一变，scheduleFollowPin 会把刚展开的内容重新滚到底部，
     // 表现就是“滚动条闪一下、内容没有真正展开”。
@@ -476,6 +491,7 @@ ListView {
         if (followBottom)
             followBottom = false
         readingSettling = true
+        rowLayoutContentY = contentY
         rememberViewportAnchor()
         readingSettleTimer.restart()
     }
@@ -533,7 +549,17 @@ ListView {
         repeat: false
         onTriggered: if (list.readingSettling) {
             list.readingSettling = false
-            list.restoreViewportAnchor(false)
+            if (list.rowLayoutContentY >= 0) {
+                // 展开/收起结束时仍保持点击前的位置，不恢复“顶部可见行”锚点。
+                var frozen = Math.max(list.minContentY,
+                                      Math.min(list.scrollMaxContentY, list.rowLayoutContentY))
+                list.bottomAnchorAdjusting = true
+                list.contentY = frozen
+                list.bottomAnchorAdjusting = false
+                list.rowLayoutContentY = -1
+            } else {
+                list.restoreViewportAnchor(false)
+            }
         }
     }
 
