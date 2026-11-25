@@ -178,7 +178,17 @@ Item {
         font.pixelSize: Theme.font.markdown || 13
 
         onLinkActivated: root.openLink(link)
-        onContentHeightChanged: root.scheduleRefreshDecorations()
+        onContentHeightChanged: {
+            // 行内代码背景依赖当前布局坐标：contentHeight 落定这一拍必须同步重取，
+            // 不能等 100ms 定时器，否则背景会晚于正文一帧以上。
+            if (root.text.indexOf("`") >= 0) {
+                decorationsTimer.stop()
+                decorationsRefreshPending = false
+                root.refreshDecorations()
+            } else {
+                root.scheduleRefreshDecorations()
+            }
+        }
     }
 
     // QML 的 QTextDocument 不画 table cell 边框；这里只覆盖旧 MarkdownTable 需要的那一条
