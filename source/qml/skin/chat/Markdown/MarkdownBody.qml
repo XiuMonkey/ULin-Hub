@@ -27,7 +27,8 @@ Item {
     // 组件可能已销毁，回调再访问 root 就会报 "refreshDecorations is not a function"。
     // Timer 是子对象，随组件一起销毁，不会在销毁后触发。
     // interval 不是 0：取表格线/行内代码矩形要 documentSize() 强制整篇布局，而流式正文
-    // 每 33ms 变一次 —— 放到 ~100ms 一拍（10Hz），肉眼无感，`documentSize` 少掉三分之二。
+    // 每 33ms 变一次 —— 表格放到 ~100ms 一拍（10Hz），肉眼无感；行内代码在 renderNow()
+    // 里直接同步刷新，避免背景矩形落后正文导致闪烁。
     // decorationsRefreshPending 保证上层每 tick 调 start() 也不会把这一拍一直往后推。
     Timer {
         id: decorationsTimer
@@ -60,7 +61,16 @@ Item {
         if (body.textDocument === null)
             return
         Hub.markdownUpdate(body.textDocument, root.text)
-        root.scheduleRefreshDecorations()
+        // 行内代码背景是叠在 QTextDocument 上的矩形，必须和正文同拍更新。
+        // 之前统一走 100ms 装饰定时器：正文 33ms 已经往前走了，背景还停在旧坐标，
+        // 等下一拍再跳过去，看起来就是“跟不上字、一闪一闪”。纯正文/表格仍走定时器。
+        if (root.text.indexOf("`") >= 0) {
+            decorationsTimer.stop()
+            decorationsRefreshPending = false
+            root.refreshDecorations()
+        } else {
+            root.scheduleRefreshDecorations()
+        }
     }
 
     function refreshDecorations() {
