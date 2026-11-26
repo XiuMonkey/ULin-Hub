@@ -34,6 +34,7 @@ Item {
     }
 
     readonly property bool overflowX: scroller.contentWidth > scroller.width + 1   // 代码内容是否比可视宽度宽（决定要不要那一行滚动条）
+    readonly property bool overflowY: scroller.contentHeight > scroller.height + 1  // 代码内容是否比可视高度高（垂直滚动条）
 
     // 官方圆角 16（--dsw-radius-lg）。取 pill（16）而不是 control（12）：control 这一档
     // 现在是官方 md(12) 给按钮/输入框用的，代码块在官方是**大一档**的 lg。
@@ -109,39 +110,64 @@ Item {
             anchors.topMargin: Theme.spacing.labelGap
             spacing: 6   // 文字与滚动条之间的呼吸间隙
 
-            Flickable {
-                id: scroller
+            Row {
+                id: codeRow
                 width: parent.width
-                height: Math.min(codeView.contentHeight, 420)   // 代码区高度 = 内容高，封顶 420
-                contentWidth: Math.max(width, codeView.implicitWidth)
-                contentHeight: height
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
+                height: scroller.height
+                spacing: 6
 
-                TextEdit {
-                    id: codeView
-                    width: Math.max(scroller.width, implicitWidth)
-                    height: scroller.height   // 只占代码区，不再往下伸（否则会伸进滚动条那一行）
-                    text: root.themedHtml
-                    textFormat: TextEdit.RichText
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.NoWrap
-                    onSelectionStartChanged: if (selectionStart !== selectionEnd && root.selectionHub) root.selectionHub.claimSelection(codeView)
-                    onSelectionEndChanged: if (selectionStart !== selectionEnd && root.selectionHub) root.selectionHub.claimSelection(codeView)
-                    color: Theme.color.textPrimary
-                    selectionColor: Theme.color.selectionBg
-                    selectedTextColor: Theme.color.textPrimary
-                    font.family: Theme.font.monoFamily
-                    font.pixelSize: Theme.font.small      // 11px（官方 --dsw-font-markdown-code-block）
+                Flickable {
+                    id: scroller
+                    width: codeRow.width - vbar.width - codeRow.spacing
+                    height: Math.min(codeView.contentHeight, 420)   // 代码区高度 = 内容高，封顶 420
+                    contentWidth: Math.max(width, codeView.implicitWidth)
+                    contentHeight: codeView.height
+                    flickableDirection: Flickable.HorizontalAndVerticalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+
+                    TextEdit {
+                        id: codeView
+                        width: Math.max(scroller.width, implicitWidth)
+                        height: Math.max(scroller.height, contentHeight)
+                        text: root.themedHtml
+                        textFormat: TextEdit.RichText
+                        readOnly: true
+                        selectByMouse: true
+                        wrapMode: TextEdit.NoWrap
+                        onSelectionStartChanged: if (selectionStart !== selectionEnd && root.selectionHub) root.selectionHub.claimSelection(codeView)
+                        onSelectionEndChanged: if (selectionStart !== selectionEnd && root.selectionHub) root.selectionHub.claimSelection(codeView)
+                        color: Theme.color.textPrimary
+                        selectionColor: Theme.color.selectionBg
+                        selectedTextColor: Theme.color.textPrimary
+                        font.family: Theme.font.monoFamily
+                        font.pixelSize: Theme.font.small      // 11px（官方 --dsw-font-markdown-code-block）
+                    }
+                }
+
+                AppScrollBar {
+                    id: vbar
+                    orientation: Qt.Vertical
+                    width: Math.max(Theme.size.scrollbarThickness || 0, 10)
+                    height: scroller.height
+                    visible: root.overflowY
+                    policy: root.overflowY ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                    size: scroller.visibleArea.heightRatio
+                    position: scroller.visibleArea.yPosition
+
+                    onPositionChanged: {
+                        const maxY = Math.max(0, scroller.contentHeight - scroller.height)
+                        if (maxY <= 0)
+                            return
+                        scroller.contentY = Math.max(0, Math.min(maxY, vbar.position * scroller.contentHeight))
+                    }
                 }
             }
 
             AppScrollBar {   // 滚动条自己占一行（不是附加覆盖层）——文字下方，绝不可能压住文字
                 id: hbar
                 orientation: Qt.Horizontal
-                width: parent.width
+                width: scroller.width
                 height: Theme.size.scrollbarThickness
                 visible: root.overflowX
                 policy: root.overflowX ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
@@ -166,6 +192,14 @@ Item {
                 property: "position"
                 value: scroller.visibleArea.xPosition
                 when: !hbar.pressed
+                restoreMode: Binding.RestoreBindingOrValue
+            }
+
+            Binding {   // 同上，垂直滚动条回写
+                target: vbar
+                property: "position"
+                value: scroller.visibleArea.yPosition
+                when: !vbar.pressed
                 restoreMode: Binding.RestoreBindingOrValue
             }
 
