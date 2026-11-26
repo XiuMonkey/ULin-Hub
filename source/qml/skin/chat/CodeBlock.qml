@@ -143,6 +143,29 @@ Item {
                         font.family: Theme.font.monoFamily
                         font.pixelSize: Theme.font.small      // 11px（官方 --dsw-font-markdown-code-block）
                     }
+
+                    // 代码块内部可滚时，滚轮由代码块独占；到顶/到底也只消费事件，
+                    // 不再把滚轮漏给外层消息列表（否则会“滚一下跳两处”）。
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        enabled: root.overflowY || root.overflowX
+                        onWheel: function(event) {
+                            if (root.overflowY) {
+                                const dy = event.pixelDelta.y !== 0
+                                    ? event.pixelDelta.y
+                                    : (event.angleDelta.y / 120) * 60
+                                const maxY = Math.max(0, scroller.contentHeight - scroller.height)
+                                scroller.contentY = Math.max(0, Math.min(maxY, scroller.contentY - dy))
+                            } else if (root.overflowX) {
+                                const dx = event.pixelDelta.x !== 0
+                                    ? event.pixelDelta.x
+                                    : (event.angleDelta.x / 120) * 60
+                                const maxX = Math.max(0, scroller.contentWidth - scroller.width)
+                                scroller.contentX = Math.max(0, Math.min(maxX, scroller.contentX - dx))
+                            }
+                            event.accepted = true
+                        }
+                    }
                 }
 
                 AppScrollBar {
