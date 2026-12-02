@@ -27,6 +27,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # install-qt-action 内部用 runner 上默认的 python 跑 aqtinstall。
+      # windows-latest 的 hostedtoolcache 会漂到最新版（2026-12 是 3.15.2），
+      # aqtinstall 的依赖链还没跟上，进程直接 exit 1（堆栈停在 @actions/exec）。
+      # 这里钉一个带 wheel 的 3.12，Qt 还是 action 装、缓存照用，只换掉解释器。
+      - name: Set up Python for aqtinstall
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       # Qt 必须是完整安装：ExtensionLoader.cpp 用私有头 qzipreader_p.h，
       # 缺 Qt6CorePrivate 时 CMake 会直接 FATAL_ERROR。
       - name: Install Qt
