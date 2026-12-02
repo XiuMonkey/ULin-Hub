@@ -3,7 +3,7 @@
 // 拆分后的桥共用依赖。只放类型，不放逻辑。
 #include "ExtensionSystem/HostUi.h"
 #include "common/agent/ToolsFilter.h"
-#include "common/agent/ulincore/settings/UlinCoreSettings.h"
+#include "common/agent/ulincore/settings/Settings.h"
 #include "common/appearance/StyleResolver.h"
 #include "common/agent/dsh/pluginmarket/PluginMarketController.h"
 #include "common/agent/dsh/CommandController.h"

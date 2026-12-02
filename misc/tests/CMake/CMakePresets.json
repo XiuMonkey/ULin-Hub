@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 22,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "tests-windows-ninja",
+      "displayName": "Tests / Windows x64 (Ninja)",
+      "description": "命令行构建单元测试。需要 cl.exe 在 PATH 里（Developer PowerShell），或先跑 misc/CI/run-tests.ps1（会自己进 DevShell）。",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../../../build/tests",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ULINHUB_PLATFORM": "windows-64"
+      }
+    },
+    {
+      "name": "tests-windows-release",
+      "inherits": "tests-windows-ninja",
+      "displayName": "Tests / Windows x64 Release (Ninja)",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "tests-windows",
+      "configurePreset": "tests-windows-ninja"
+    },
+    {
+      "name": "tests-windows-release",
+      "configurePreset": "tests-windows-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "tests-windows",
+      "configurePreset": "tests-windows-ninja",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "tests-windows-release",
+      "configurePreset": "tests-windows-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

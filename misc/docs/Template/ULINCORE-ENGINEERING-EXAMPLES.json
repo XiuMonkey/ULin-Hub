@@ -1,0 +1,196 @@
+[
+  {
+    "name": "eng.style",
+    "description": "根据主题给出写作语气建议；用于链中的 Prompt/Skill 复核步骤",
+    "parameters": [],
+    "prompt": [
+      "根据当前主题给出一个简短的写作语气建议。"
+    ],
+    "skill": [
+      "先判断主题的情绪和读者；再给出一个可直接用于文章的语气。",
+      "不要执行工具；只给出语气判断。"
+    ],
+    "executor": ""
+  },
+  {
+    "name": "eng.inspect",
+    "description": "复杂示例：读取文件、列出目录、条件搜索、推理语气并输出证据摘要",
+    "parameters": [
+      { "name": "root", "type": "string" },
+      { "name": "entry", "type": "string" },
+      { "name": "topic", "type": "string" },
+      { "name": "needle", "type": "string" }
+    ],
+    "prompt": "",
+    "skill": "",
+    "executor": "",
+    "chain": {
+      "steps": [
+        {
+          "id": "read",
+          "intent": "read_file",
+          "metadata": { "caller": "chain" },
+          "arguments": {
+            "path": { "$ref": "inputs.entry" }
+          }
+        },
+        {
+          "id": "excerpt",
+          "intent": "null",
+          "metadata": {
+            "caller": "chain",
+            "defVar": [
+              {
+                "name": "excerpt",
+                "type": "string",
+                "description": "从 entry 读取到的正文片段，复用时重新读取 entry",
+                "source": { "kind": "step", "stepId": "read" }
+              }
+            ]
+          }
+        },
+        {
+          "id": "style",
+          "intent": "eng.style",
+          "metadata": {
+            "caller": "chain",
+            "tags": ["asPrompt", "withSkill"]
+          },
+          "arguments": {},
+          "constraints": {
+            "because": "保留 Prompt + Skill 供复核；执行时跳过"
+          }
+        },
+        {
+          "id": "tone",
+          "intent": "null",
+          "metadata": {
+            "caller": "chain",
+            "defVar": [
+              {
+                "name": "tone",
+                "type": "string",
+                "description": {
+                  "needs": ["inputs.topic"],
+                  "desc": "根据主题和 eng.style 规则推理出的写作语气；复用时重新推理"
+                },
+                "source": { "kind": "reasoning" }
+              }
+            ]
+          }
+        },
+        {
+          "id": "list",
+          "intent": "list_dir",
+          "metadata": {
+            "caller": "chain",
+            "defConst": [
+              {
+                "name": "maxEntries",
+                "value": 2000,
+                "description": "目录列举上限"
+              }
+            ]
+          },
+          "arguments": {
+            "path": { "$ref": "inputs.root" },
+            "maxEntries": { "$ref": "constants.maxEntries" }
+          }
+        },
+        {
+          "id": "search",
+          "intent": "search_text",
+          "metadata": {
+            "caller": "chain",
+            "defConst": [
+              {
+                "name": "maxResults",
+                "value": 20,
+                "description": "搜索结果上限"
+              }
+            ]
+          },
+          "arguments": {
+            "path": { "$ref": "inputs.root" },
+            "query": { "$ref": "inputs.needle" },
+            "maxResults": { "$ref": "constants.maxResults" }
+          },
+          "constraints": {
+            "when": [
+              {
+                "left": { "$ref": "steps.read.ok" },
+                "op": "==",
+                "right": true
+              }
+            ],
+            "because": "读取成功后再搜索"
+          }
+        },
+        {
+          "id": "render",
+          "intent": "output",
+          "metadata": { "caller": "chain" },
+          "arguments": {
+            "template": [
+              "语气：",
+              { "$ref": "variables.tone" },
+              "\n\n文件：",
+              { "$ref": "inputs.entry" },
+              "\n\n片段：\n",
+              { "$ref": "variables.excerpt" },
+              "\n\n目录：\n",
+              { "$ref": "steps.list.data.text" },
+              "\n\n搜索：\n",
+              { "$ref": "steps.search.data.text" }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "eng.reason",
+    "description": "空链推理示例：只靠 null + description 产生变量",
+    "parameters": [
+      { "name": "topic", "type": "string" }
+    ],
+    "prompt": "",
+    "skill": "",
+    "executor": "",
+    "chain": {
+      "steps": [
+        {
+          "id": "brief",
+          "intent": "null",
+          "metadata": {
+            "caller": "chain",
+            "defVar": [
+              {
+                "name": "brief",
+                "type": "string",
+                "description": {
+                  "needs": ["inputs.topic"],
+                  "desc": "围绕主题生成一段三句话以内的摘要；复用时重新生成"
+                },
+                "source": { "kind": "reasoning" }
+              }
+            ]
+          }
+        },
+        {
+          "id": "render",
+          "intent": "output",
+          "metadata": { "caller": "chain" },
+          "arguments": {
+            "template": [
+              "主题：",
+              { "$ref": "inputs.topic" },
+              "\n摘要：\n",
+              { "$ref": "variables.brief" }
+            ]
+          }
+        }
+      ]
+    }
+  }
+]

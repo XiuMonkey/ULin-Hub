@@ -29,6 +29,11 @@ test extension/
 moc_*.cpp
 qrc_*.cpp
 ui_*.h
+moc_predefs.h
+*.moc
+
+# CMake 的本机覆盖文件（路径/Qt 位置每台机器不同，不进仓库）
+CMakeUserPresets.json
 
 # Compiled translation binaries (rebuild from translations/*.ts)
 assets/resources/translations/*.qm
@@ -53,9 +58,22 @@ build_smoke/
 # pnpm 装插件市场时的工作目录（不该进仓库）
 .pnpm-store/
 
+# Python 工具缓存
+__pycache__/
+*.pyc
+
 # 测试工程构建产物（归档在 misc/legacy-tests）
 misc/legacy-tests/*/x64/
 misc/release-build
+# 现行测试工程（misc/tests）的 VS 中间目录
+misc/tests/obj/
 
 # stylepack-render 的中间工作目录（可重新生成）
 misc/tools/stylepack-render/_work/
+
+# 发布打包产物（源码 + Qt 运行时，单个平台就 600MB+，由 misc/tools 的发布脚本现生成）
+misc/release-package/
+
+# 会话临时目录：截图、一次性脚本、asar 反编译产物、对照脚本。
+# 都是过程物料，需要留档的应当整理进 misc/docs 再入库。
+temp/

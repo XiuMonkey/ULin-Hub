@@ -12,7 +12,7 @@
 #include "core/ServerManager.h"
 #include "common/agent/dsh/DshApiClient.h"
 #include "common/agent/AgentSessionClient.h"
-#include "common/agent/ulincore/core/UlinCoreMasterAgent.h"
+#include "common/agent/ulincore/core/MasterAgent.h"
 #include "ExtensionSystem/ExtensionToolHost.h"
 
 #include <QCoreApplication>

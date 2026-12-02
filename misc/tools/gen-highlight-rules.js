@@ -7,8 +7,8 @@
 //   * 引擎是"最早匹配、同位置最长者胜"的单层贪心扫描（见 CodeHighlighter.cpp），
 //     规则的**相对顺序不影响结果**（只影响同起点时的长度比较），所以按类别排序即可。
 //
-// 用法（仓库自带 node，不用另装）：
-//   assets\resources\server\node.exe misc\tools\gen-highlight-rules.js
+// 用法（任意 Node 18+ 即可，不必另装依赖）：
+//   node misc\tools\gen-highlight-rules.js
 // 产物：assets/resources/config/highlight-rules.json（编进 qrc，改完要重编）
 //
 // ⚠️ 正则用 PCRE2 语法（QRegularExpression）。避免 `^`（默认不 multiline，只会命中整串开头），
@@ -695,7 +695,7 @@ for (const id of Object.keys(LANGS)) {
 
 const out = {
   _readme:
-    '语法高亮规则。引擎见 source/src/common/util/CodeHighlighter.cpp：' +
+    '语法高亮规则。引擎见 source/src/shared/common/util/CodeHighlighter.cpp：' +
     '对每个位置在所有规则里取"最早命中、同位置最长者胜"的一条，命中段套 <span style="color:...">，' +
     '其余原样转义。language 先经 aliases 归一（大小写不敏感、只取 fence 标签的第一个词），' +
     '再查 languages；查不到就用 default。',

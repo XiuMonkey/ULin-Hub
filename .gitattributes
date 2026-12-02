@@ -16,10 +16,11 @@
 # 加完本文件后如果发现某些已入库文件显示成"已修改"，那是索引里的行尾还是旧规整
 # 结果，跑一次 `git add --renormalize .` 重新规整即可（内容不变，只动行尾）。
 
-# ---- 本文件自己 ----
-# 不写这条的话，autocrlf 会把 .gitattributes 本身检出成 CRLF —— 一个钉行尾的
-# 文件自己带 CRLF，属自相矛盾（实测：加完前面几条，git 仍会警告这一条）。
+# ---- 仓库配置自身 ----
+# 不写这几条的话，autocrlf 会把 .gitattributes / .gitignore 本身检出成 CRLF ——
+# 一个钉行尾的文件自己带 CRLF，属自相矛盾（实测：加完前面几条，git 仍会警告这一条）。
 .gitattributes text eol=lf
+.gitignore     text eol=lf
 
 # ---- C++ 源码与头文件 ----
 *.h        text eol=lf
@@ -40,6 +41,17 @@
 *.json5    text eol=lf
 *.md       text eol=lf
 *.txt      text eol=lf
+
+# ---- CI 与构建描述 ----
+# CMakeLists.txt 已被上面的 *.txt 覆盖，这里只补 CMake 的 include 片段。
+*.yml      text eol=lf
+*.yaml     text eol=lf
+*.cmake    text eol=lf
+
+# ---- 数据与页面 ----
+# .ts 是 Qt 翻译 XML（见上），不是 TypeScript；.csv 目前只有文档里的示例数据。
+*.csv      text eol=lf
+*.html     text eol=lf
 
 # ---- 脚本 ----
 # 不含 .bat：批处理在 LF 下的行为（尤其配合 label/goto）不如 CRLF 可靠

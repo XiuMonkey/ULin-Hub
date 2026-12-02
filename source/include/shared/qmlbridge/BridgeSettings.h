@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 // QML 暴露面：组合 common 服务，不继承、不持有 Hub。
 #include "qmlbridge/BridgeCommon.h"
 #include "qmlbridge/BridgeUlinCoreSettings.h"

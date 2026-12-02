@@ -12,7 +12,7 @@
 #include "common/appearance/ThemeManager.h"
 #include "common/appearance/TranslationManager.h"
 #include "common/agent/AgentPresetService.h"
-#include "common/agent/ulincore/settings/UlinCoreSettings.h"
+#include "common/agent/ulincore/settings/Settings.h"
 #include "common/settings/SettingsStore.h"
 #include "common/agent/dsh/DshApiClient.h"
 

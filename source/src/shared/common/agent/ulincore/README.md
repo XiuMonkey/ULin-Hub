@@ -16,31 +16,49 @@
 ```
 include/shared/common/agent/ulincore/
   types/
-    UlinCoreTypes.h         Message / ToolCall / ToolResult / Usage / TurnResult
+    Types.h                 Message / IntentCall / IntentResult / Usage / TurnResult
   intent/
-    UlinCoreIntent.h        统一 Intent 数据模型
-    UlinCoreInvocation.h    Intent 调用/结果
-    UlinCoreIntentStore.h   Intent 持久化
-    UlinCoreParser.h        提示词/Intent 解析
-    UlinCoreBinding.h       参数绑定
+    Intent.h                统一 Intent 数据模型
+    IntentInvocation.h      /it 解析结果
+    IntentStore.h           Intent 持久化
+    IntentRunner.h          执行 Native / Chain；链步骤逐层查询 Planner
+    resolve/
+      InvocationParser.h    /it 文本 → Invocation（只结构）
+      IntentPlanner.h       策略、入口分发、planCall
+      Binding.h             值池 / $ref / 参数绑定
+    runner/
+      TurnInvoker.h         模型回合与工具循环
+      CallScheduler.h       线程调度
+      ContentRunner.h       渲染 prompt / skill
+      FillerRunner.h        跨线程 filler 适配
+      RunnerSet.h           ShapeRunner / DirectExecutionRunner / FillRunner /
+                            GenerationRunner / ModelRunner / DefinitionRunner 声明
+      RunnerSupport.h       共享辅助函数
   model/
-    UlinCoreModel.h         模型适配层接口（流式增量 + 工具调用 + 用量）
-    UlinCoreEchoModel.h     无网络确定性模型，用于回环测试
-    UlinCoreOpenAiModel.h   OpenAI 兼容流式模型（/chat/completions + SSE）
-  tool/
-    UlinCoreTool.h          Tool 接口 + 注册表（OpenAI function schema）
-    UlinCoreBuiltinTools.h  read_file / list_dir / write_file / search_text
-    UlinCoreRecipeTool.h    Recipe 工具
+    Model.h                 模型适配层接口（流式增量 + 工具调用 + 用量）
+    EchoModel.h             无网络确定性模型，用于回环测试
+    OpenAiModel.h           OpenAI 兼容流式模型（/chat/completions + SSE）
+    protocol/ModelProtocol.h  wire name / metadata 编解码
+  prompt/
+    PromptBuilder.h         分阶段系统提示词构建
+    PromptContract.h        提示词契约与阶段常量
+  executor/
+    NativeExecutor.h        NativeExecutor / NativeRegistry
+    BuiltinExecutors.h      read_file / list_dir / write_file / search_text / output
+    JsExecutor.h            builtin.js（无内置 Intent，供定义型 Intent 包住）
+    TerminalExecutor.h      builtin.terminal
+    BuiltinIntents.h        内置 Intent 声明（含 terminal）
   core/
-    UlinCoreSession.h       一次会话的消息账本 + snapshot/restore
-    UlinCoreKernel.h        内核状态机
-    UlinCoreJournal.h       JSONL 事件账本
-    UlinCoreMasterAgent.h   Master Agent 注册 + DSH 出站适配
+    Session.h               一次会话的消息账本 + snapshot/restore
+    Kernel.h                装配、Store、信号、生命周期
+    Journal.h               JSONL 事件账本
+    MasterAgent.h           Master Agent 注册 + DSH 出站适配
   settings/
-    UlinCoreSettings.h      data/ulincore/settings.json 的设置门面
+    Settings.h              data/ulincore/settings.json 的设置门面
 
 src/shared/common/agent/ulincore/
-  按同名的 types / intent / model / tool / core / settings 分目录
+  按同名的 types / intent / intent/runner / model / model/protocol / prompt /
+  executor / core / settings 分目录
 ```
 
 ## 统一 Intent 模型
@@ -48,9 +66,9 @@ src/shared/common/agent/ulincore/
 Prompt、Chain、原生工具不是三种类，而是同一个 `Intent` 的三种能力：
 
 ```text
-prompt 非空    -> Prompt 执行
-steps 非空     -> Chain 执行
-executor 非空  -> 客户端原生执行器
+chain.steps 非空 -> Chain 执行
+executor 非空    -> Native 执行
+prompt 非空      -> Prompt 执行
 ```
 
 JSON：
@@ -61,57 +79,72 @@ JSON：
   description: '读取文件',
   parameters: [{ name: 'path', type: 'string' }],
   prompt: '',
-  steps: [],
+  chain: {
+    steps: [],
+  },
   executor: 'builtin.read_file',
 }
 ```
 
-`prompt + steps` 可以同时存在：默认走 Chain，调用时用 `AsPrompt: true` 强行走 Prompt。
+`prompt + chain` 可以同时存在：默认走 Chain，调用时用 `asPrompt` 强行走 Prompt。
 
-`IntentStep` 引用另一个 Intent：
+`ChainStep` 引用另一个 Intent：
 
 ```json
-{ "intent": "read_file", "arguments": { "path": { "$param": "path" } } }
+{
+  "id": "read",
+  "intent": "read_file",
+  "arguments": { "path": { "$ref": "inputs.path" } }
+}
 ```
-
-`IntentStep` 只使用 `intent` 字段，不再兼容旧字段 `tool`。
 
 ## 一轮 turn 的时序
 
 ```
-run(userText)
-  └─ session.append(User)
-     └─ startStep()
-        └─ model.start(messages + tools)
-           ├─ onDelta        → assistantDelta
-           └─ onComplete
-              ├─ 无 toolCalls → session.append(Assistant) → turnFinished(ok)
-              └─ 有 toolCalls
-                 ├─ session.append(Assistant + toolCalls)
-                 ├─ 逐个 execute() → session.append(Tool)
-                 └─ startStep() 再问模型（直到无 toolCalls / 步数上限）
+Kernel::run(userText)
+  └─ Planner::dispatch
+     ├ Prompt / Generation / Definition
+     └ Execution → ShapeRunner
+          ├ Content      → ContentRunner
+          ├ PromptTurn   → ContentRunner → TurnInvoker
+          ├ Native/Chain → DirectExecutionRunner → CallScheduler → IntentRunner
+          └ Empty        → TurnInvoker::runEmpty
+```
+
+模型回合内部：
+
+```
+TurnInvoker::startStep()
+  └─ model.start(messages + tools)
+     ├ onDelta        → assistantDelta
+     └ onComplete
+        ├ 无 intentCalls → finishTurn
+        └ 有 intentCalls
+           ├ session.append(Assistant + intentCalls)
+           ├ 逐个 call Intent → session.append(IntentResponse)
+           └ startStep() 再问模型（直到无 intentCalls / 步数上限）
 ```
 
 关键约束：
 
 - `m_generation` 代次号让「取消/新一轮」之后旧模型的回调全部失效；
 - `startStep()` 用 `QTimer::singleShot(0, …)` 异步起跑，避免模型同步回调造成递归；
-- 工具结果是 `Role::Tool` 消息，带 `toolCallId`，模型适配层要把它翻译成厂商的 tool result；
-- 单轮步数上限 `Options::maxSteps`，工具结果按 `maxToolResultChars` 截断。
+- Intent 结果是 `Role::IntentResponse` 消息，带 `intentCallId`，模型适配层要把它翻译成厂商的 tool result；
+- 单轮步数上限 `Options::maxSteps`，Intent 结果按 `maxIntentResultChars` 截断。
 
 ## 最小用法
 
 ```cpp
-#include "common/agent/ulincore/core/UlinCoreKernel.h"
-#include "common/agent/ulincore/model/UlinCoreEchoModel.h"
+#include "common/agent/ulincore/core/Kernel.h"
+#include "common/agent/ulincore/model/EchoModel.h"
 
 auto* kernel = new UlinCore::UlinCoreKernel(parent);
 kernel->setModel(std::make_shared<UlinCore::UlinCoreEchoModel>());
 
 UlinCore::UlinCoreKernel::Options options;
 options.systemPrompt = QStringLiteral("You are ULin.");
-options.toolContext.workspaceRoot = projectRoot;
-options.toolContext.allowWrites = false;
+options.intentContext.workspaceRoot = projectRoot;
+options.intentContext.allowWrites = false;
 kernel->setOptions(options);
 
 connect(kernel, &UlinCore::UlinCoreKernel::assistantDelta, this,
@@ -126,7 +159,7 @@ kernel->run(QStringLiteral("hello"));
 
 ```cpp
 auto echo = std::make_shared<UlinCore::UlinCoreEchoModel>();
-echo->setScriptedToolCall(QStringLiteral("list_dir"), QJsonObject{
+echo->setScriptedIntentCall(QStringLiteral("list_dir"), QJsonObject{
     { QStringLiteral("path"), QStringLiteral(".") }
 });
 kernel->setModel(echo);
@@ -140,8 +173,8 @@ kernel->run(QStringLiteral("看看目录"));
 1. `start(request, callbacks)`：把 `request.messages` 翻成厂商格式；
    - `Role::System` → system prompt；
    - `Role::User` → user；
-   - `Role::Assistant` + `toolCalls` → assistant 的 tool_calls；
-   - `Role::Tool` → `tool_call_id` + content。
+   - `Role::Assistant` + `intentCalls` → assistant 的 tool_calls；
+   - `Role::IntentResponse` → `tool_call_id` + content。
 2. 流式文本通过 `callbacks.onDelta(text, thinking)`；
 3. 结束时 `callbacks.onComplete(calls, fullText, fullThinking, usage, finishReason)`；
 4. 出错 `callbacks.onError(message)`；
@@ -149,7 +182,7 @@ kernel->run(QStringLiteral("看看目录"));
 
 > 真实实现可以走 OpenAI 兼容的 `/chat/completions`，也可以走 DSH 的 session/prompt；
 > 内核不关心。建议把厂商字段（`tool_calls[].function.arguments` 的 JSON 字符串）
-> 在适配层里就解析成 `ToolCall.arguments`，别把 wire 细节漏进内核。
+> 在适配层里就解析成 `IntentCall.arguments`，别把 wire 细节漏进内核。
 
 ## 工具与安全
 
@@ -161,6 +194,7 @@ kernel->run(QStringLiteral("看看目录"));
 | `list_dir` | 列目录，`maxEntries` 封顶 2000 | 开 |
 | `write_file` | 写工作区内文本 | **关**（`allowWrites=false`） |
 | `search_text` | 字面量搜索，跳过 `.git/node_modules/x64/build/.vs` | 开 |
+| `output` | 把 `template` 里的字符串和已解析的 `$ref` 拼成最终文本，无副作用 | 开 |
 
 路径统一用 `resolveInside()` 钉在 `workspaceRoot` 里，`..`、绝对路径越界都会拒绝。
 `allowShell` 是给以后 `run_shell` 预留的开关，当前没有实现 shell 工具。
@@ -227,8 +261,8 @@ m_api->RegisterMasterAgent("ulincore", m_ulinCoreAgent);
 
 ## 工具线程池
 
-`UlinCoreKernel` 持有一个 `QThreadPool`（`Options::toolThreads`，默认 4，钳在 1..16）。
-工具在池线程执行；`toolStarted` / `toolFinished`、消息账本和 `startStep()` 都用
+`ShapeRunner` 持有 `CallScheduler`（`Options::toolThreads`，默认 4，钳在 1..16）。
+工具在池线程执行；`intentCallStarted` / `intentCallFinished`、消息账本和 `startStep()` 都用
 `QMetaObject::invokeMethod(..., Qt::QueuedConnection)` 回到内核线程，GUI 不会被文件/搜索阻塞。
 `cancel()` 会 `clear()` 排队任务；正在跑的工具无法中断，回包会因代次号失效被丢弃。
 内置工具都是无状态的（局部 QFile/QDir），可安全并发。

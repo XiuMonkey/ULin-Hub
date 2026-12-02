@@ -1,0 +1,322 @@
+---
+name: ulincore-reusable-intent
+description: Use when authoring or generating a reusable ULinCore Intent. Defines when a value must be a constant, when it must be a variable, how variables are produced, and how output must consume them.
+---
+
+# 构建可复用 ULinCore Intent
+
+## 0. 目标
+
+你不是在回答一次问题，而是在构建一个以后会被反复调用的任务。
+
+当前输入只是第一组样例：
+
+```text
+entry = 当前文件
+root  = 当前目录
+topic = 当前主题
+needle = 当前关键词
+```
+
+以后调用时这些值可能不同，所以：
+
+```text
+会随参数/当前任务变化的 -> variable
+永远不变的             -> constant
+```
+
+---
+
+## 1. 常量
+
+常量是固定值。
+
+它满足：
+
+- 不随 inputs 变化
+- 不随工具结果变化
+- 换一次任务也不需要重新生成
+- 只是语法、标签、固定策略、固定文案
+
+### 常量例子
+
+```json
+{ "name": "lparen", "value": "(" }
+{ "name": "print", "value": "print" }
+{ "name": "sectionRead", "value": "一、读取文件" }
+{ "name": "maxBytes", "value": 65536 }
+{ "name": "maxResults", "value": 50 }
+{ "name": "caseSensitive", "value": false }
+{ "name": "separator", "value": "\n\n" }
+```
+
+这些可以写成：
+
+```json
+{
+  "name": "maxResults",
+  "value": 50
+}
+```
+
+然后：
+
+```json
+{ "$ref": "constants.maxResults" }
+```
+
+### 特殊：同名常量
+
+如果某个固定词和参数同名，但它的语义不是参数，例如参数叫“我们”，另一个固定文案也叫“我们”：
+
+```json
+{
+  "name": "我们",
+  "value": "我们",
+  "forceConst": true
+}
+```
+
+第一次不带 `forceConst` 会被拒绝，并提示：
+
+```text
+use $ref inputs.我们 if this value must follow the parameter,
+or add "forceConst": true if it is an independent fixed constant
+```
+
+只有确定这个常量不能随参数变化，才加 `forceConst: true`。
+
+---
+
+## 2. 变量
+
+变量是随任务变化、需要重新产生的值。
+
+只要一个值**可能**因为参数、文件内容、目录内容、搜索结果、主题变化，它就应该定义为变量。
+
+不要因为“当前这次算出来了”就把它变成常量。
+
+### 变量例子
+
+- 文件摘要
+- 审计结论
+- 风险判断
+- 建议
+- 语气
+- 选中的文件/目录
+- 搜索结果数量
+- 过滤后的列表
+- 根据工具结果写出的分析
+- 当前任务的最终回答
+
+### 正确：步骤结果变量
+
+```json
+{
+  "id": "read-entry",
+  "intent": "read_file",
+  "metadata": {
+    "caller": "chain",
+    "stepId": "read-entry",
+    "defVar": [
+      {
+        "name": "fileContent",
+        "type": "string",
+        "description": "读取 entry 得到的正文；复用时重新读取 inputs.entry",
+        "source": { "kind": "step" }
+      }
+    ]
+  },
+  "arguments": {
+    "path": { "$ref": "inputs.entry" }
+  }
+}
+```
+
+`defVar.value` 是当前调用的样本值，只用于生成期预览；落盘时删除。变量本身仍是占位符，复用时必须由步骤结果或运行时推理重新产生。
+
+`defVar.from` 不支持。
+
+### 正确：推理变量
+
+```json
+{
+  "id": "audit-notes",
+  "intent": "null",
+  "metadata": {
+    "caller": "chain",
+    "stepId": "audit-notes",
+    "defVar": [
+      {
+        "name": "auditNotes",
+        "type": "string",
+        "description": {
+          "needs": [
+            "variables.fileContent",
+            "steps.list-root.data.text",
+            "steps.search-needle.data.text",
+            "inputs.topic"
+          ],
+          "desc": "根据文件内容、目录、搜索结果和主题重新生成审计结论"
+        },
+        "source": { "kind": "reasoning" }
+      }
+    ]
+  }
+}
+```
+
+### 错误：结论写成常量
+
+```json
+{
+  "name": "auditConclusion",
+  "value": "本项目结构清晰，规则一致..."
+}
+```
+
+这是错误的。
+
+因为换一个 entry/root/topic 后，结论应该变化。
+
+---
+
+## 3. 输出
+
+`output` 是最终模板。
+
+- 标题、分隔符、固定标签可以是常量
+- 文件内容、目录内容、搜索结果、结论必须是变量或步骤引用
+- 不能把当前任务的整段分析写进常量再输出
+
+### 正确
+
+```json
+{
+  "intent": "output",
+  "arguments": {
+    "template": [
+      { "$ref": "constants.headerAudit" },
+      { "$ref": "variables.auditNotes" },
+      { "$ref": "constants.separator" },
+      { "$ref": "variables.fileContent" }
+    ]
+  }
+}
+```
+
+### 错误
+
+```json
+{
+  "template": [
+    "审计结论：",
+    { "$ref": "constants.auditConclusion" }
+  ]
+}
+```
+
+如果 `auditConclusion` 是当前文件的分析结果，它必须是变量。
+
+---
+
+## 4. 工作流程
+
+1. 读任务，确定哪些是 inputs
+2. 调用真正需要的工具
+3. 每个工具调用给一个唯一 `metadata.stepId`
+4. 固定值用 `defConst`
+5. 工具直接产出、可能变化的中间值用 `defVar`（source=step）
+6. 需要综合推理的结论用 `defVar`（source=reasoning）
+7. 用 `output` 引用这些变量和步骤结果
+8. 自检
+
+### 自检
+
+```text
+1. 这个值换一个 input 会变吗？
+   会 -> variable
+   不会 -> constant
+
+2. 这个结论是不是当前文件/目录/搜索的产物？
+   是 -> 不能写进 defConst
+
+3. 每个 variables.* 是否先有 defVar？
+
+4. 每个 stepId 是否唯一？
+
+5. output 是否引用了任务变量，而不是只有常量？
+
+6. 是否有工具结果只读不用？
+   如果这个工具是证据来源，应该被输出或变量引用。
+```
+
+---
+
+## 5. 常见错误
+
+### 错误 1：把输入值复制成常量
+
+```json
+{ "name": "entryPath", "value": "C:/.../intent.json5" }
+```
+
+错误提示：
+
+```text
+use $ref inputs.entry
+```
+
+除非它确实是独立固定常量，才用：
+
+```json
+"forceConst": true
+```
+
+### 错误 2：把结论写进常量
+
+```json
+{ "name": "conclusion", "value": "整体结构一致..." }
+```
+
+换 entry 后不会变，复用时错误。
+
+### 错误 3：引用未定义变量
+
+```text
+variable not defined: variables.auditNotes
+```
+
+先在该步骤：
+
+```json
+"defVar": [{ "name": "auditNotes", ... }]
+```
+
+再引用。
+
+### 错误 4：stepId 重复
+
+```text
+duplicate agent stepId: read-entry
+```
+
+每个步骤用不同 id。
+
+### 错误 5：只调用 output
+
+```text
+output requires at least one successful work step
+```
+
+先执行真正的工作。
+
+---
+
+## 6. 一句话判断
+
+```text
+换一个参数，它是否可能需要不同结果？
+  是 -> variable
+  否 -> constant
+```

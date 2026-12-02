@@ -1,0 +1,121 @@
+#pragma once
+
+#include "common/agent/ulincore/executor/NativeExecutor.h"
+#include "common/agent/ulincore/intent/resolve/Binding.h"
+#include "common/agent/ulincore/intent/IntentRunner.h"
+#include "common/agent/ulincore/intent/IntentStore.h"
+#include "common/agent/ulincore/intent/IntentInvocation.h"
+#include "common/agent/ulincore/model/Model.h"
+#include "common/agent/ulincore/intent/runner/ContentRunner.h"
+#include "common/agent/ulincore/core/Session.h"
+
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QObject>
+#include <QSet>
+
+class QEventLoop;
+#include <memory>
+
+class QThreadPool;
+
+namespace UlinCore
+{
+class UlinCoreJournal;
+class UlinCoreShapeRunner;
+class UlinCoreDirectExecutionRunner;
+class UlinCoreTurnInvoker;
+class UlinCoreFillRunner;
+class UlinCoreFillerRunner;
+struct ExecutionPlan;
+
+// 自研内核：user → 二次解析 → Intent / Prompt → model / tool → … → final。
+// 只负责编排与状态机；模型、工具、持久化都可替换。
+class UlinCoreKernel : public QObject
+{
+	Q_OBJECT
+
+public:
+	struct Options
+	{
+		int maxSteps = 24;
+		int maxIntentResultChars = 20000;
+		int maxTextResultChars = 20000;
+		int maxFileResultChars = 30000;
+		int maxSearchResultChars = 12000;
+		int maxErrorResultChars = 4000;
+		int toolThreads = 4;
+		QString systemPrompt;
+		QString workflowSkill;
+		ExecutorContext intentContext;
+	};
+
+	explicit UlinCoreKernel(QObject* parent = nullptr);
+	~UlinCoreKernel() override;
+
+	void setModel(std::shared_ptr<UlinCoreModel> model);
+	std::shared_ptr<UlinCoreModel> model() const { return m_model; }
+
+	UlinCoreSession* session() const { return m_session; }
+	UlinCoreNativeRegistry& executors() { return m_executors; }
+	UlinCoreIntentStore& intents() { return m_intents; }
+
+	// data/ulincore/intents.json；加载后自动把有调用链的 Intent 注册成 Tool。
+	void setIntentsPath(const QString& filePath);
+
+	void setOptions(const Options& options);
+	Options options() const { return m_options; }
+
+	void setJournalPath(const QString& filePath);
+	UlinCoreJournal* journal() const { return m_journal.get(); }
+
+	bool running() const;
+
+public slots:
+	void run(const QString& userText);
+	void cancel();
+
+signals:
+	void turnStarted(const QString& turnId);
+	void assistantDelta(const QString& turnId, const QString& text, const QString& thinking);
+	void assistantMessage(const UlinCore::Message& message);
+	void intentCallStarted(const QString& turnId, const QString& callId, const QString& name, const QJsonObject& arguments);
+	void intentCallFinished(const QString& turnId, const QString& callId, const QString& name, const UlinCore::IntentResult& result);
+	void turnFinished(const UlinCore::TurnResult& result);
+	void errorOccurred(const QString& message);
+	void usageChanged(const UlinCore::Usage& usage);
+
+private:
+	friend class UlinCoreModelRunner;
+	friend class UlinCoreGenerationRunner;
+	friend class UlinCoreDefinitionRunner;
+	friend class UlinCoreShapeRunner;
+	friend class UlinCoreDirectExecutionRunner;
+	friend class UlinCoreTurnInvoker;
+	friend class UlinCoreFillRunner;
+	friend class UlinCoreFillerRunner;
+
+	void journal(const QString& type, const QJsonObject& payload);
+
+	// Intent 入口
+	void addIntent(const Intent& intent, bool persist = true);
+	void installBuiltinIntents();
+	QJsonArray executableIntentSchemas(bool allowRefs = false) const;
+
+	std::shared_ptr<UlinCoreModel> m_model;
+	UlinCoreSession* m_session = nullptr;
+	UlinCoreNativeRegistry m_executors;
+	UlinCoreContentRunner m_contentRunner;
+	UlinCoreIntentStore m_intents;
+	QString m_intentsPath;
+	Options m_options;
+	std::unique_ptr<UlinCoreJournal> m_journal;
+	std::unique_ptr<UlinCoreShapeRunner> m_shapeRunner;
+	std::unique_ptr<UlinCoreDirectExecutionRunner> m_directRunner;
+	std::unique_ptr<UlinCoreTurnInvoker> m_turnInvoker;
+	std::unique_ptr<UlinCoreFillRunner> m_fillRunner;
+	std::unique_ptr<UlinCoreFillerRunner> m_fillerRunner;
+	std::unique_ptr<UlinCoreGenerationRunner> m_generationRunner;
+};
+} // namespace UlinCore

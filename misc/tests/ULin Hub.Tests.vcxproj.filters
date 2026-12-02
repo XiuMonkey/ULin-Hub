@@ -1,0 +1,360 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="测试用例">
+      <UniqueIdentifier>{B2A1F22E-7C08-4B7D-8E0A-4E1B0D2F0C11}</UniqueIdentifier>
+      <Extensions>cpp;c;h</Extensions>
+    </Filter>
+    <Filter Include="测试用例\跨平台">
+      <UniqueIdentifier>{B2A1F22E-7C08-4B7D-8E0A-4E1B0D2F0C12}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="测试用例\Windows">
+      <UniqueIdentifier>{B2A1F22E-7C08-4B7D-8E0A-4E1B0D2F0C13}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="被测源码">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="被测源码\共享层">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FE}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="被测源码\平台层">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="被测头文件">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="夹具">
+      <UniqueIdentifier>{B2A1F22E-7C08-4B7D-8E0A-4E1B0D2F0C14}</UniqueIdentifier>
+      <Extensions>json;yaml;yml</Extensions>
+    </Filter>
+    <Filter Include="被测源码\内嵌库">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FB}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp">
+      <Filter>测试用例</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestDshEventParser.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestCodeHighlighter.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestModelSelection.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestSessionCatalog.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestSettingsStore.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestClientSettings.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestLogger.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestTranslationManager.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestPluginMarketModel.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestDshApiClient.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestInvocationParser.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestBinding.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestUlinCoreTypes.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestUlinCoreStorage.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestUlinCoreSession.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestMarkdownSegmenter.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestSessionCommands.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\shared\TestTerminalVt.cpp">
+      <Filter>测试用例\跨平台</Filter>
+    </ClCompile>
+    <ClCompile Include="src\windows-64\TestThunk.cpp">
+      <Filter>测试用例\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\windows-64\TestClientExtension.cpp">
+      <Filter>测试用例\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\windows-64\TestExtensionToolHost.cpp">
+      <Filter>测试用例\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="src\windows-64\TestServerManager.cpp">
+      <Filter>测试用例\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentEventParser.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ModelSelectionService.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentPresetService.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentSessionClient.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentManager.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\dsh\DshApiClient.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\dsh\DshMasterAgent.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\dsh\pluginmarket\PluginMarketModel.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\appearance\TranslationManager.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\session\SessionCatalog.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\settings\SettingsStore.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\settings\ClientSettings.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\shell\PanelBarDockModel.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\util\CodeHighlighter.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\util\ArchiveExtractor.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\util\CommonRegistry.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\util\ConnectionManager.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\util\Logger.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\util\MarkdownSegmenter.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\terminal\TerminalVt.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\types\Types.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\Intent.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\IntentStore.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\resolve\InvocationParser.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\resolve\Binding.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\core\Journal.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\core\Session.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\Thunk.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\DllCaller.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ComCaller.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ClientExtension.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\DshNamedPipeBridge.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ExtensionToolHost.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ExtensionRegistry.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ExtensionLoader.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\HostUi.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\src\windows-64\core\ServerManager.cpp">
+      <Filter>被测源码\平台层</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="include\tests\TestDshEventParser.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestCodeHighlighter.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestModelSelection.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestSessionCatalog.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestSettingsStore.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestClientSettings.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestLogger.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestTranslationManager.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestPluginMarketModel.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestDshApiClient.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestInvocationParser.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestBinding.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestUlinCoreTypes.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestUlinCoreStorage.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestUlinCoreSession.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestMarkdownSegmenter.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestSessionCommands.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestTerminalVt.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestThunk.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestClientExtension.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestExtensionToolHost.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="include\tests\TestServerManager.h">
+      <Filter>测试用例</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\agent\AgentManager.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\agent\AgentSessionClient.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\agent\ulincore\core\Session.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\agent\dsh\DshApiClient.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\agent\dsh\DshMasterAgent.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\appearance\TranslationManager.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\util\ConnectionManager.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\util\CommonRegistry.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\shared\common\shell\PanelBarDockModel.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\windows-64\core\ServerManager.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\windows-64\ExtensionSystem\DshNamedPipeBridge.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\windows-64\ExtensionSystem\ExtensionToolHost.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <QtMoc Include="..\..\source\include\windows-64\ExtensionSystem\HostUi.h">
+      <Filter>被测头文件</Filter>
+    </QtMoc>
+    <ClInclude Include="include\tests\TestPaths.h">
+      <Filter>测试用例</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="fixtures\test_signature.json">
+      <Filter>夹具</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\encoding.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\keyboard.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\mouse.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\parser.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\pen.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\screen.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\state.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\unicode.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\vterm.c">
+      <Filter>被测源码\内嵌库</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

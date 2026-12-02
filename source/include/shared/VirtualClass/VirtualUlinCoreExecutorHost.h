@@ -3,7 +3,7 @@
 // ULinCore 原生执行器注册接口。由 UlinCoreMasterAgent 实现，
 // 扩展通过 DshHostIndex::kUlinCoreExecutorHost 取宿主对象后 qobject_cast 使用。
 
-#include "common/agent/ulincore/executor/UlinCoreNativeExecutor.h"
+#include "common/agent/ulincore/executor/NativeExecutor.h"
 
 #include <qplugin.h>
 

@@ -1,4 +1,4 @@
-﻿#include "qmlbridge/BridgeUlinCoreSettings.h"
+#include "qmlbridge/BridgeUlinCoreSettings.h"
 
 UlinCoreSettingsBridge::UlinCoreSettingsBridge(QObject* parent)
 	: QObject(parent)

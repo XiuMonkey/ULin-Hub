@@ -7,8 +7,10 @@
 //
 // 当前模型：
 //   Intent = name + description + parameters + prompt + skill + chain + executor
-//   chain  = constants + variables + steps
-//   step   = id + intent + arguments + constraints
+//   chain  = steps
+//   step   = id + intent + arguments + metadata + constraints
+//   step.metadata = caller + tags? + defConst? + defVar?
+//   常量/变量没有链级大块，定义在产出步骤的 metadata 里。
 //
 // 执行优先级：
 //   executor 非空 -> Native
@@ -18,10 +20,20 @@
 // 调用期标签（不要写进本文件）：
 //   asPrompt / asSkill / withSkill / save / defineOnly / generateOnly / genSkill
 //
-// 调用期元数据（不要写进本文件）：
-//   generationMode: seed | agentDependent
-//   generationFidelity: snapshot | ruleDependent | agentDependent
-//     seed 默认 ruleDependent；generationFidelity=snapshot 请求快照链
+// 调用期 caller（不要写进本文件）：
+//   user（/it 入口）/ agent（Agent IntentCall）/ chain（链步骤）
+//   filler 只用于内核的变量填充回合：模型回一个 null 调用 + defVar[].value，
+//   每个回合只填一个变量，不定义、不保存。
+//
+// 生成调用元数据：
+//   generationMode: snapshot | ruleDependent | agentDependent
+//     默认 ruleDependent；snapshot 请求快照链；agentDependent 由 Agent 作者化
+//   ruleDependent 也可以直接传规则对象：
+//     { "allowBareLiterals": false, "requireVariableDescription": true, "requireConstantDescription": true }
+//     allowBareLiterals=false     步骤参数里的字面量必须走 defConst + $ref（output.template 豁免）
+//     requireVariableDescription  每个 defVar 必须有非空 description
+//     requireConstantDescription  每个 defConst 必须有非空 description
+//   generationMode 只写在生成调用的 -> { ... } 元数据中，不写入 Intent 落盘。
 //
 // 规则：
 //   - name 是唯一键；内置 Intent 与用户 Intent 同名时以内置为准。
@@ -30,14 +42,24 @@
 //   - prompt / skill 使用结构化模板：字符串，或数组（字符串 / $ref）。
 //     不再使用 [name] / {{name}} 插值。
 //   - skill 是方法（how）；不能单独执行。
-//   - chain 是 Intent 的一个字段，替换旧的顶层 steps 数组。
+//   - chain 是 Intent 的一个字段，只有 steps。
 //   - chain.steps[].intent 必须是已存在的 Intent 名（内置或用户）。
 //   - 引用统一使用 { "$ref": "..." }，不再使用 $param。
 //   - 池命名空间：inputs / constants / variables / steps。
 //   - chain.steps[].constraints 默认无；when 是前置条件，because 是模型理由。
+//   - defConst 在步骤参数前登记；defVar 在步骤结果后登记。
+//   - defConst 与某个输入同名同值会被拒绝一次；只有“必须固定、不能随输入变化”的常量
+//     才加 forceConst: true 二次确认。
+//   - defVar.description 支持字符串、$ref 模板数组、{needs,desc}。
+//   - defVar.source 支持 {kind:step,stepId} 或 {kind:reasoning}；
+//     stepId 必须指向本步骤或更早的步骤。
 //   - executor 必须是完整执行器 ID，例如 builtin.read_file；
 //     当前不自动去掉 builtin. 前缀。
-//   - chain.steps 只保存调用名、参数和约束，不保存 result / 执行日志。
+//   - chain.steps 只保存调用名、参数、metadata 和约束，不保存 result / 执行日志。
+//
+// 生成期步骤元数据（只写在生成回合的 tool call 里，不落盘）：
+//   metadata.stepId  本次调用的唯一名，用于 { "$ref": "steps.<stepId>..." } 和追溯；
+//                    固化时会转成 chain.steps[].id。
 //
 // 三种语义类型由调用现场决定，不写在这里：
 //   Intent 元数据 -> 定义型
@@ -87,10 +109,6 @@
     prompt: '',
     skill: '',
     chain: {
-      constants: {
-        maxResults: 20,
-      },
-      variables: [],
       steps: [
         {
           id: 'read',
@@ -105,6 +123,18 @@
         {
           id: 'search',
           intent: 'search_text',
+          metadata: {
+            caller: 'chain',
+            defConst: [
+              {
+                name: 'maxResults',
+                value: 20,
+                description: '搜索结果上限',
+                // 仅当它和某个输入同名同值、但必须固定不随输入变化时，才加：
+                // forceConst: true,
+              },
+            ],
+          },
           arguments: {
             path: { '$ref': 'inputs.path' },
             query: { '$ref': 'inputs.keyword' },
@@ -121,10 +151,26 @@
             because: '读取成功后再搜索关键词',
           },
         },
+        {
+          id: 'render',
+          intent: 'output',
+          arguments: {
+            template: [
+              '在 ',
+              { '$ref': 'inputs.path' },
+              ' 中搜索 ',
+              { '$ref': 'inputs.keyword' },
+              ' 的结果：\n',
+              { '$ref': 'steps.search.data.text' },
+            ],
+          },
+          constraints: {
+            because: '最后一步把池中的值拼成人类可读输出',
+          },
+        },
       ],
     },
     executor: '',
-    generationFidelity: 'ruleDependent',
   },
 
   // ---------------------------------------------------------------------------
@@ -145,19 +191,33 @@
     ],
     skill: [
       '先读取文件，再回答用户问题。\n',
-      '表达语气：',
-      { '$ref': 'variables.tone' },
+      '表达语气遵循调用方要求。',
     ],
     chain: {
-      constants: {},
-      variables: [
-        {
-          name: 'tone',
-          type: 'string',
-          description: '回答语气，由人或 Agent 在复用时推断',
-        },
-      ],
       steps: [
+        {
+          id: 'tone',
+          intent: 'null',
+          metadata: {
+            caller: 'chain',
+            defVar: [
+              {
+                name: 'tone',
+                type: 'string',
+                // description 三种写法：
+                //   字符串：'回答语气'
+                //   $ref 模板：['回答 ', { '$ref': 'inputs.question' }, ' 的语气']
+                //   {needs,desc}：声明复用时要先看哪些池值
+                description: {
+                  needs: ['inputs.question'],
+                  desc: '回答语气，由人或 Agent 在复用时推断',
+                },
+                // reasoning：靠 description 推理产生；执行时缺值会触发变量填充回合
+                source: { kind: 'reasoning' },
+              },
+            ],
+          },
+        },
         {
           id: 'read',
           intent: 'read_file',
@@ -166,6 +226,18 @@
           },
           constraints: {
             because: '先读取用户指定的文件',
+          },
+        },
+        {
+          id: 'render',
+          intent: 'output',
+          arguments: {
+            template: [
+              '语气：',
+              { '$ref': 'variables.tone' },
+              '\n',
+              { '$ref': 'steps.read.data.text' },
+            ],
           },
         },
       ],
@@ -187,5 +259,23 @@
     skill: '',
     // Native 不写 chain；executor 必须是完整执行器 ID。
     executor: 'builtin.read_file',
+  },
+
+  // ---------------------------------------------------------------------------
+  // 5. Skill-only Intent
+  // ---------------------------------------------------------------------------
+  {
+    name: 'example.skill',
+    description: '只提供方法说明，不能单独执行',
+    parameters: [],
+    prompt: '',
+    // 没有 prompt / chain / executor 时，这个 Intent 只能：
+    //   执行型 asSkill（外部 prompt + 内置 skill）
+    //   生成型 genSkill（先让 Agent 写出 skill 文本）
+    skill: [
+      '先确认目标文件存在，再按“读—改—验”的顺序操作。\n',
+      '每一步都说明依据。',
+    ],
+    executor: '',
   },
 ]

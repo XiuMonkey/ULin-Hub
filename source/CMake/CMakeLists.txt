@@ -264,153 +264,29 @@ endif()
 # 所以 Win32 子系统下 int main() 能正常作为入口，不需要自己写 WinMain。
 
 # ------------------------------------------------------------------
-# 单元测试（对应 ULin Hub.Tests.vcxproj）
+# 单元测试
 # ------------------------------------------------------------------
-# unit_test 编译了 Thunk（Windows x64 调用约定机器码）与 ComCaller（COM），
-# 非 Windows 平台目前编不过，所以默认只在 Windows 上打开；如需强制打开：
-#     cmake -DULINHUB_BUILD_TESTS=ON ...
+# 测试工程整套搬到了 <repo>/misc/tests：那边有自己的 CMake/ 与 .vcxproj，
+# 结构、平台层划分都与本目录一致，被测代码按相对路径引用 source/，不复制一份。
+#
+# 这里只做转发，让"配一次主工程就顺带带上测试目标"这条习惯继续有效；
+# 也可以单独构建（推荐，产物在 build/tests/ 下，不与主程序抢目录）：
+#     cmake -S misc/tests/CMake -B build/tests
+#     cmake --build build/tests
+#     ctest --test-dir build/tests --output-on-failure
 if(WIN32)
-	option(ULINHUB_BUILD_TESTS "构建 unit_test（Qt Test）" ON)
+	option(ULINHUB_BUILD_TESTS "构建 ULin Hub.Tests（Qt Test）" ON)
 else()
-	option(ULINHUB_BUILD_TESTS "构建 unit_test（Qt Test）" OFF)
-	message(STATUS "ULin Hub: unit_test 依赖 Windows-only 的 Thunk/ComCaller，非 Windows 平台默认关闭")
+	option(ULINHUB_BUILD_TESTS "构建 ULin Hub.Tests（Qt Test）" OFF)
+	message(STATUS "ULin Hub: 测试目标依赖 Windows-only 的 Thunk/ComCaller，非 Windows 平台默认关闭")
 endif()
 
 if(ULINHUB_BUILD_TESTS)
+	# add_subdirectory 里的 add_test 只有在顶层 enable_testing() 后才进得了 ctest 的清单
 	enable_testing()
-	find_package(Qt6 6.5 REQUIRED COMPONENTS Test)
-
-	# 清单与 ULin Hub.Tests.vcxproj 一致：只编被测到的那部分源码，不是整个 app
-	set(ULINHUB_TEST_SOURCES
-		"${ULINHUB_ROOT}/../misc/legacy-tests/UnitTestMain.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestDshEventParser.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestCodeHighlighter.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestMarkdownPreprocess.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestThunk.cpp"
-		# TestHistoryManager 被测的 HistoryManager 类在当前代码库已不存在（旧工程遗留、
-		# 未随重命名迁移），属死测试。不删源文件，仅从测试目标移除，并跳过其头文件的
-		# AUTOMOC（否则会生成孤立的 moc_TestHistoryManager.cpp 引发链接失败）。
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestSessionCatalog.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestPluginMarketModel.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestModelSelection.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestDshApiClient.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestSessionPrefetcher.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestSettingsStore.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestClientSettings.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestLogger.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestTranslationManager.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestServerManager.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestClientExtension.cpp"
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestExtensionToolHost.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/Thunk.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/DllCaller.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/ComCaller.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/ClientExtension.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/DshNamedPipeBridge.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/ExtensionToolHost.cpp"
-		"${ULINHUB_ROOT}/src/common/agent/AgentEventParser.cpp"
-		"${ULINHUB_ROOT}/src/common/util/CodeHighlighter.cpp"
-		"${ULINHUB_ROOT}/src/common/util/MarkdownPreprocess.cpp"
-		"${ULINHUB_ROOT}/src/common/session/SessionCatalog.cpp"
-		"${ULINHUB_ROOT}/src/common/pluginmarket/PluginMarketModel.cpp"
-		"${ULINHUB_ROOT}/src/common/agent/dsh/DshApiClient.cpp"
-		"${ULINHUB_ROOT}/src/network/SessionPrefetcher.cpp"
-		"${ULINHUB_ROOT}/src/common/settings/SettingsStore.cpp"
-		"${ULINHUB_ROOT}/src/common/agent/AgentPresetService.cpp"
-		"${ULINHUB_ROOT}/src/common/agent/AgentSessionClient.cpp"
-		"${ULINHUB_ROOT}/src/common/agent/AgentManager.cpp"
-		"${ULINHUB_ROOT}/src/common/settings/ClientSettings.cpp"
-		"${ULINHUB_ROOT}/src/common/util/Logger.cpp"
-		"${ULINHUB_ROOT}/src/common/appearance/TranslationManager.cpp"
-		"${ULINHUB_ROOT}/src/core/ServerManager.cpp"
-		# ServerManager.cpp 与 DshApiClient.cpp 都经 dshRegister 引用 ConnectionManager::instance()，
-		# 所以测试目标也必须编它，否则 LNK2019（理由同上一条）。
-		"${ULINHUB_ROOT}/src/common/util/ConnectionManager.cpp"
-		# DshApiClient.cpp 按 kApiSink 从公共注册表取"后端接管的接收端"（客户端扩展），
-		# 所以测试目标也要编 CommonRegistry.cpp，否则同样是 LNK2019。
-		"${ULINHUB_ROOT}/src/common/util/CommonRegistry.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/ExtensionRegistry.cpp"
-		# ClientExtension.cpp 经 ExtensionLoader::readIdentityFields 与 HostUi::instance()/
-		# releaseBlockBackends 引用这两个类；它们没编进测试目标就会 LNK2019。
-		# HostUi.cpp 又依赖 PanelBarDockModel::instance()，一并编入（后者仅依赖 Qt，自包含）。
-		"${ULINHUB_ROOT}/src/ExtensionSystem/ExtensionLoader.cpp"
-		"${ULINHUB_ROOT}/src/ExtensionSystem/HostUi.cpp"
-		"${ULINHUB_ROOT}/src/common/shell/PanelBarDockModel.cpp")
-
-	# 测试类头文件带 Q_OBJECT，交给 AUTOMOC
-	file(GLOB ULINHUB_TEST_HEADERS CONFIGURE_DEPENDS "${ULINHUB_ROOT}/../misc/legacy-tests/*.h")
-	# 死测试 TestHistoryManager 的头：被测类已不存在，跳过其 AUTOMOC，避免孤立 moc 产物。
-	set_source_files_properties(
-		"${ULINHUB_ROOT}/../misc/legacy-tests/TestHistoryManager.h"
-		PROPERTIES SKIP_AUTOMOC ON)
-
-	# include/ 下的头也要交给 AUTOMOC，但**只列测试目标真正编译了 .cpp 的那些**。
-	#
-	# 为什么需要：AUTOMOC 只扫描「出现在 target 源文件列表里」的头文件，而这些被测
-	# 源码的 Q_OBJECT 都在 include/ 里、.cpp 又在 src/ 下，不满足「同名同目录」的
-	# 自动推断 —— 漏掉它们 moc 不会生成，链接期报一串 metaObject / qt_metacast /
-	# staticMetaObject 无法解析。.vcxproj 侧由 Qt VS Tools 处理，所以那边一直是好的。
-	#
-	# 注意别图省事写成 include/*.h：那会把 ULinHub / ChatInputWidget 等**没有编进
-	# 测试目标**的类的 moc 也生成出来，反而引入新的未解析符号（moc 会引用它们的
-	# 构造函数与槽）。清单必须与上面 ULINHUB_TEST_SOURCES 里那几个带 Q_OBJECT 的
-	# 类一一对应。
-	set(ULINHUB_TEST_PUBLIC_HEADERS
-		"${ULINHUB_ROOT}/include/common/agent/dsh/DshApiClient.h"
-		"${ULINHUB_ROOT}/include/network/SessionPrefetcher.h"
-		"${ULINHUB_ROOT}/include/common/appearance/TranslationManager.h"
-		"${ULINHUB_ROOT}/include/core/ServerManager.h"
-		"${ULINHUB_ROOT}/include/ExtensionSystem/DshNamedPipeBridge.h"
-		"${ULINHUB_ROOT}/include/ExtensionSystem/ExtensionToolHost.h"
-		"${ULINHUB_ROOT}/include/common/util/ConnectionManager.h"
-		"${ULINHUB_ROOT}/include/common/util/CommonRegistry.h"
-		# 上面补编的 HostUi.cpp / PanelBarDockModel.cpp 这两个类头带 Q_OBJECT，必须交给 AUTOMOC。
-		"${ULINHUB_ROOT}/include/ExtensionSystem/HostUi.h"
-		"${ULINHUB_ROOT}/include/common/shell/PanelBarDockModel.h")
-
-	qt_add_executable(ulinhub_tests
-		${ULINHUB_TEST_SOURCES}
-		${ULINHUB_TEST_HEADERS}
-		${ULINHUB_TEST_PUBLIC_HEADERS})
-
-	set_target_properties(ulinhub_tests PROPERTIES
-		OUTPUT_NAME "ULin Hub.Tests")
-
-	target_include_directories(ulinhub_tests PRIVATE "${ULINHUB_ROOT}/include")
-
-# 让 exe 从 dependence\ 子目录解析 Qt / MSVC 运行库（私有程序集）：Windows 的加载器
-# 默认**不搜索 exe 的子目录**，靠这段 manifest 声明才会去找。DLL 清单在 source/dependence.manifest，
-# 加/换 DLL 时清单与依赖声明的 version 都要改。
-if (MSVC)
-    target_link_options(ulinhub_tests PRIVATE "/MANIFESTINPUT:${ULINHUB_ROOT}/manifest/dependence.deps.manifest")
-    # 构建后把运行库收进 dependence\（私有程序集要求清单与 dll 同在）。
-    # CMake 的构建目录里本来没有 Qt dll，所以让脚本从 QTDIR\bin 取（见 misc/tools/rebuild.sh）。
-    add_custom_command(TARGET ulinhub_tests POST_BUILD
-        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File "${ULINHUB_ROOT}/../misc/tools/make-dependence.ps1" -Target "$<TARGET_FILE_DIR:ulinhub_tests>"
-        COMMENT "把运行库收进 dependence`（私有程序集）")
-endif()
-	target_compile_definitions(ulinhub_tests PRIVATE QT_NO_DEPRECATED_WARNINGS)
-
-	# 与 .vcxproj 的 QtModules（core;gui;testlib）一致，控制台子系统。
-	# 额外链 CorePrivate（ExtensionLoader.cpp 用私有头 qzipreader_p.h）与 Qml
-	# （HostUi.cpp 用 QQmlComponent / QQmlContext / QQmlEngine）。
-	target_link_libraries(ulinhub_tests PRIVATE
-		Qt6::Core
-		Qt6::CorePrivate
-		Qt6::Gui
-		Qt6::Widgets
-		Qt6::Qml
-		Qt6::Quick
-		Qt6::Test
-		Qt6::Network
-		Qt6::WebSockets)
-
-	# WORKING_DIRECTORY 必须指到仓库根：用例里读的是「相对当前目录」的路径
-	# （TestThunk 读 unit_test/test_signature.json 与 resources/server/launch-root/...），
-	# 而 ctest 默认的工作目录是 build/ 下的二进制目录，那里没有这些文件 ——
-	# 表现是 ctest 报失败、但 exe 单独跑却全过（QTest 用 -o 写文件可看到真实结果）。
-	add_test(NAME ulinhub_tests COMMAND ulinhub_tests
-		WORKING_DIRECTORY "${ULINHUB_ROOT}")
+	add_subdirectory(
+		"${ULINHUB_ROOT}/../misc/tests/CMake"
+		"${CMAKE_BINARY_DIR}/tests")
 endif()
 
 # ------------------------------------------------------------------

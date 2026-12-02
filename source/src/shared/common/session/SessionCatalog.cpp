@@ -232,7 +232,10 @@ void SessionCatalog::setSessions(const QJsonArray& items)
 		record.sessionId = sid;
 		record.title = sessionTitle(session);
 		record.cwd = session.value(QLatin1String(kCwdKey)).toString();   // header.cwd：归属的第三条依据，见 workspaceFor
-		record.workspaceId = workspaceFor(sid, record.cwd);
+		const QString claimedWorkspaceId = session.value(QLatin1String(kWorkspaceIdKey)).toString();
+		record.workspaceId = claimedWorkspaceId.isEmpty()
+			? workspaceFor(sid, record.cwd)
+			: claimedWorkspaceId;
 		record.running = session.value(QStringLiteral("running")).toBool();
 		record.archived = m_archivedSessionIds.contains(sid);
 

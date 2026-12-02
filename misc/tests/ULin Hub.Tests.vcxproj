@@ -1,0 +1,300 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="18.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{3106656D-9873-4A31-B265-CD2B3499FB55}</ProjectGuid>
+    <Keyword>QtVS_v304</Keyword>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">10.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">10.0</WindowsTargetPlatformVersion>
+    <QtMsBuild Condition="'$(QtMsBuild)'=='' OR !Exists('$(QtMsBuild)\qt.targets')">$(MSBuildProjectDirectory)\QtMsBuild</QtMsBuild>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
+    <Import Project="$(QtMsBuild)\qt_defaults.props" />
+  </ImportGroup>
+
+  <!-- 工程在 <repo>/misc/tests/，输出仍钉在仓库根的 x64\，与主工程一致。
+       不用 $(SolutionDir)：不经解决方案直接编本工程时它是空的。 -->
+  <PropertyGroup Label="OutputPaths">
+    <OutDir>$(MSBuildThisFileDirectory)..\..\x64\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)obj\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="QtSettings">
+    <QtInstall>6.11.2_msvc2022_64</QtInstall>
+    <QtModules>core;gui;widgets;testlib;network;websockets;qml;quick</QtModules>
+    <QtBuildConfig>debug</QtBuildConfig>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x64'" Label="QtSettings">
+    <QtInstall>6.11.2_msvc2022_64</QtInstall>
+    <QtModules>core;gui;widgets;testlib;network;websockets;qml;quick</QtModules>
+    <QtBuildConfig>release</QtBuildConfig>
+  </PropertyGroup>
+  <Target Name="QtMsBuildNotFound" BeforeTargets="CustomBuild;ClCompile" Condition="!Exists('$(QtMsBuild)\qt.targets') or !Exists('$(QtMsBuild)\qt.props')">
+    <Message Importance="High" Text="QtMsBuild: could not locate qt.targets, qt.props; project may not build correctly." />
+  </Target>
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(QtMsBuild)\Qt.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+
+  <!-- 故意不挂 source/manifest 的私有程序集清单：那份清单是给主程序用的，
+       既没有 Qt6Testd.dll，也没有调试版 CRT（MSVCP140D / ucrtbased 不可再分发）。
+       测试程序统一走 PATH，见下面的 LocalDebuggerEnvironment。 -->
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <PreprocessorDefinitions>QT_NO_DEPRECATED_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- 被测代码的头文件根 + 测试类头；Qt 私有头目录与主工程写法一致
+           （ExtensionLoader 用 <QtCore/private/qzipreader_p.h>，只有这里能取到）。 -->
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include\tests;$(MSBuildThisFileDirectory)..\..\source\include\shared;$(MSBuildThisFileDirectory)..\..\source\include\windows-64;$(MSBuildThisFileDirectory)..\..\source\3rdparty\libvterm\include;D:\Qt\6.11.2\msvc2022_64\include\QtCore\6.11.2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <Optimization>Disabled</Optimization>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <!-- 用例里有中文断言消息，源文件是 UTF-8；不显式声明会按系统代码页读 -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PreprocessorDefinitions>QT_NO_DEPRECATED_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- 被测代码的头文件根 + 测试类头；Qt 私有头目录与主工程写法一致
+           （ExtensionLoader 用 <QtCore/private/qzipreader_p.h>，只有这里能取到）。 -->
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include\tests;$(MSBuildThisFileDirectory)..\..\source\include\shared;$(MSBuildThisFileDirectory)..\..\source\include\windows-64;$(MSBuildThisFileDirectory)..\..\source\3rdparty\libvterm\include;D:\Qt\6.11.2\msvc2022_64\include\QtCore\6.11.2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <!-- 用例里有中文断言消息，源文件是 UTF-8；不显式声明会按系统代码页读 -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\shared\TestDshEventParser.cpp" />
+    <ClCompile Include="src\shared\TestCodeHighlighter.cpp" />
+    <ClCompile Include="src\shared\TestModelSelection.cpp" />
+    <ClCompile Include="src\shared\TestSessionCatalog.cpp" />
+    <ClCompile Include="src\shared\TestSettingsStore.cpp" />
+    <ClCompile Include="src\shared\TestClientSettings.cpp" />
+    <ClCompile Include="src\shared\TestLogger.cpp" />
+    <ClCompile Include="src\shared\TestTranslationManager.cpp" />
+    <ClCompile Include="src\shared\TestPluginMarketModel.cpp" />
+    <ClCompile Include="src\shared\TestDshApiClient.cpp" />
+    <ClCompile Include="src\shared\TestInvocationParser.cpp" />
+    <ClCompile Include="src\shared\TestBinding.cpp" />
+    <ClCompile Include="src\shared\TestUlinCoreTypes.cpp" />
+    <ClCompile Include="src\shared\TestUlinCoreStorage.cpp" />
+    <ClCompile Include="src\shared\TestUlinCoreSession.cpp" />
+    <ClCompile Include="src\shared\TestMarkdownSegmenter.cpp" />
+    <ClCompile Include="src\shared\TestSessionCommands.cpp" />
+    <ClCompile Include="src\shared\TestTerminalVt.cpp" />
+    <ClCompile Include="src\windows-64\TestThunk.cpp" />
+    <ClCompile Include="src\windows-64\TestClientExtension.cpp" />
+    <ClCompile Include="src\windows-64\TestExtensionToolHost.cpp" />
+    <ClCompile Include="src\windows-64\TestServerManager.cpp" />
+    <!-- 被测的生产代码：直接引用 source/ 下的文件，本目录不复制一份 -->
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentEventParser.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ModelSelectionService.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentPresetService.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentSessionClient.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\AgentManager.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\dsh\DshApiClient.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\dsh\DshMasterAgent.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\dsh\pluginmarket\PluginMarketModel.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\appearance\TranslationManager.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\session\SessionCatalog.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\settings\SettingsStore.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\settings\ClientSettings.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\shell\PanelBarDockModel.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\util\CodeHighlighter.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\util\ArchiveExtractor.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\util\CommonRegistry.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\util\ConnectionManager.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\util\Logger.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\util\MarkdownSegmenter.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\terminal\TerminalVt.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\types\Types.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\Intent.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\IntentStore.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\resolve\InvocationParser.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\resolve\Binding.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\core\Journal.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\core\Session.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\Thunk.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\DllCaller.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ComCaller.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ClientExtension.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\DshNamedPipeBridge.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ExtensionToolHost.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ExtensionRegistry.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\ExtensionLoader.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\ExtensionSystem\HostUi.cpp" />
+    <ClCompile Include="..\..\source\src\windows-64\core\ServerManager.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <QtMoc Include="include\tests\TestDshEventParser.h" />
+    <QtMoc Include="include\tests\TestCodeHighlighter.h" />
+    <QtMoc Include="include\tests\TestModelSelection.h" />
+    <QtMoc Include="include\tests\TestSessionCatalog.h" />
+    <QtMoc Include="include\tests\TestSettingsStore.h" />
+    <QtMoc Include="include\tests\TestClientSettings.h" />
+    <QtMoc Include="include\tests\TestLogger.h" />
+    <QtMoc Include="include\tests\TestTranslationManager.h" />
+    <QtMoc Include="include\tests\TestPluginMarketModel.h" />
+    <QtMoc Include="include\tests\TestDshApiClient.h" />
+    <QtMoc Include="include\tests\TestInvocationParser.h" />
+    <QtMoc Include="include\tests\TestBinding.h" />
+    <QtMoc Include="include\tests\TestUlinCoreTypes.h" />
+    <QtMoc Include="include\tests\TestUlinCoreStorage.h" />
+    <QtMoc Include="include\tests\TestUlinCoreSession.h" />
+    <QtMoc Include="include\tests\TestMarkdownSegmenter.h" />
+    <QtMoc Include="include\tests\TestSessionCommands.h" />
+    <QtMoc Include="include\tests\TestTerminalVt.h" />
+    <QtMoc Include="include\tests\TestThunk.h" />
+    <QtMoc Include="include\tests\TestClientExtension.h" />
+    <QtMoc Include="include\tests\TestExtensionToolHost.h" />
+    <QtMoc Include="include\tests\TestServerManager.h" />
+    <!-- 被测类的 Q_OBJECT 在 source/include 下、实现在 source/src 下，不满足
+         「同名同目录」推断，必须显式交给 moc，否则链接期缺 metaObject。 -->
+    <QtMoc Include="..\..\source\include\shared\common\agent\AgentManager.h" />
+    <QtMoc Include="..\..\source\include\shared\common\agent\AgentSessionClient.h" />
+    <QtMoc Include="..\..\source\include\shared\common\agent\ulincore\core\Session.h" />
+    <QtMoc Include="..\..\source\include\shared\common\agent\dsh\DshApiClient.h" />
+    <QtMoc Include="..\..\source\include\shared\common\agent\dsh\DshMasterAgent.h" />
+    <QtMoc Include="..\..\source\include\shared\common\appearance\TranslationManager.h" />
+    <QtMoc Include="..\..\source\include\shared\common\util\ConnectionManager.h" />
+    <QtMoc Include="..\..\source\include\shared\common\util\CommonRegistry.h" />
+    <QtMoc Include="..\..\source\include\shared\common\shell\PanelBarDockModel.h" />
+    <QtMoc Include="..\..\source\include\windows-64\core\ServerManager.h" />
+    <QtMoc Include="..\..\source\include\windows-64\ExtensionSystem\DshNamedPipeBridge.h" />
+    <QtMoc Include="..\..\source\include\windows-64\ExtensionSystem\ExtensionToolHost.h" />
+    <QtMoc Include="..\..\source\include\windows-64\ExtensionSystem\HostUi.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\tests\TestPaths.h" />
+    <None Include="fixtures\test_signature.json" />
+  </ItemGroup>
+  <!-- 内嵌的 VT 解析器（3rdparty/libvterm）：9 个 C99 编译单元，上游零改动。
+       工程侧要替它们做四件事（与 source/ULin Hub.vcxproj 完全一致）：
+       ① CompileAsC —— 别被工程级 ConformanceMode / stdcpp17 当 C++ 编；
+       ② SDLCheck=false —— /sdl 会把 parser.c 的 C4997/C4703 抬成错误，/WX- 撤不掉；
+       ③ _CRT_SECURE_NO_WARNINGS —— 关 /sdl 后清掉 strncpy 的 C4996；
+       ④ TreatWarningAsError=false —— state.c 还有 size_t→int 的 C4267 普通警告。 -->
+  <ItemGroup>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\encoding.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\keyboard.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\mouse.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\parser.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\pen.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\screen.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\state.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\unicode.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+    <ClCompile Include="..\..\source\3rdparty\libvterm\src\vterm.c">
+      <CompileAs>CompileAsC</CompileAs>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <SDLCheck>false</SDLCheck>
+      <TreatWarningAsError>false</TreatWarningAsError>
+    </ClCompile>
+  </ItemGroup>
+  <PropertyGroup>
+    <!-- F5 调试时的工作目录：用例按仓库根定位 misc/tests/fixtures -->
+    <LocalDebuggerWorkingDirectory>$(MSBuildThisFileDirectory)..\..</LocalDebuggerWorkingDirectory>
+    <!-- Qt 的 dll 不在系统路径里，又没走 dependence 私有程序集，这里补上。
+         换 Qt 版本时与上面的私有头目录一起改。 -->
+    <LocalDebuggerEnvironment>PATH=D:\Qt\6.11.2\msvc2022_64\bin;%PATH%</LocalDebuggerEnvironment>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Condition="Exists('$(QtMsBuild)\qt.targets')">
+    <Import Project="$(QtMsBuild)\qt.targets" />
+  </ImportGroup>
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

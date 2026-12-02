@@ -1,0 +1,75 @@
+name: CI
+
+# 工作流只做三件事：检出、装工具链（action）、调 misc/CI 下的入口脚本。
+# 具体怎么找 Qt/ninja/cl、怎么配 CMake、怎么跑 ctest、基线怎么选，
+# 全在 misc/CI/run-tests.ps1 与 misc/CI/check_style.py --ci 里，
+# 本地跑同一条命令得到同样的行为。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Unit tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Qt 必须是完整安装：ExtensionLoader.cpp 用私有头 qzipreader_p.h，
+      # 缺 Qt6CorePrivate 时 CMake 会直接 FATAL_ERROR。
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.11.2"
+          arch: win64_msvc2022_64
+          cache: true
+
+      # 脚本自己也会兜底进 DevShell；这里先注入能省一次进程启动。
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Run tests
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File misc/CI/run-tests.ps1 -Config Release
+
+  style:
+    name: Code style
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth: 0 才能按 BASE_SHA 做 diff；浅克隆下脚本会退到 HEAD^ 或全量报告。
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run style checks
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash misc/CI/run-style.sh
+
+  stats:
+    name: Code stats
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 统计结果由脚本自己写进 job summary（读 GITHUB_STEP_SUMMARY），
+      # 这里不需要再 echo 一遍。只读，不阻断。
+      - name: Count lines
+        run: python3 misc/CI/line_stats.py --top 10

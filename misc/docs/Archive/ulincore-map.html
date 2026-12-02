@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ULinCore 目录与文件地图</title>
+<style>
+  :root{
+    --bg:#0d1014; --panel:#141920; --panel2:#1a212a; --line:#242d38;
+    --text:#dbe3ec; --muted:#8b97a6; --dim:#66717f;
+    --accent:#f0a35e; --link:#7cc4ff;
+    --core:#f0a35e; --intent:#7cc4ff; --executor:#8fd694;
+    --model:#c79bff; --prompt:#ff9db1; --settings:#9aa7b8;
+    --types:#ffd479; --docs:#8b98a9;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 80% -10%, #1b2330 0%, var(--bg) 55%);
+    color:var(--text); font:14px/1.65 "Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    overflow:hidden;
+  }
+  code,.mono{font-family:"Cascadia Code","JetBrains Mono",Consolas,monospace}
+  .topbar{
+    height:64px; display:flex; align-items:center; gap:22px; padding:0 22px;
+    border-bottom:1px solid var(--line); background:rgba(13,16,20,.86); backdrop-filter:blur(10px);
+  }
+  .brand{font-size:17px; font-weight:700; letter-spacing:.5px; white-space:nowrap}
+  .brand span{color:var(--accent); font-weight:600; margin-left:6px; letter-spacing:2px; font-size:11px}
+  .tabs{display:flex; gap:3px; background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:3px}
+  .tab{border:0; background:transparent; color:var(--muted); padding:5px 12px; border-radius:6px; font-size:12.5px; cursor:pointer}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:#2a3542; color:#fff}
+  body.flow-mode main{grid-template-columns:1fr}
+  body.flow-mode aside{display:none}
+  body.flow-mode .search{display:none}
+  .flow-wrap{max-width:1020px}
+  .flow-head h1{font-size:26px; margin:0 0 8px}
+  .flow-head .lead{color:var(--muted); margin:0 0 14px; max-width:860px}
+  .sample{font:12.5px/1.6 "Cascadia Code",Consolas,monospace; background:#10151b; border:1px solid var(--line); border-radius:8px; padding:10px 14px; color:#ffd7ae; display:inline-block; margin-bottom:8px}
+  .rail{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:22px 0 26px}
+  .rail .node{border:1px solid var(--line); background:var(--panel); border-radius:8px; padding:7px 11px; font-size:12px}
+  .rail .node b{color:var(--accent); font-weight:600; margin-right:5px}
+  .rail .sep{color:var(--dim)}
+  .timeline{border-left:1px solid #2b3542; margin:8px 0 34px 15px; padding-left:24px}
+  .step{position:relative; margin:0 0 16px}
+  .step .num{position:absolute; left:-38px; top:2px; width:26px; height:26px; border-radius:50%;
+    background:#1d2530; border:1px solid #384656; color:#ffd7ae; font:11px/24px Consolas,monospace; text-align:center}
+  .step .body{border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:13px 16px}
+  .step h3{margin:0 0 6px; font-size:14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+  .actor{font-size:10.5px; color:var(--muted); border:1px solid var(--line); border-radius:20px; padding:2px 8px; font-weight:400}
+  .step p{margin:0 0 8px; color:var(--muted); font-size:12.5px}
+  .step .code{font:11.5px/1.7 "Cascadia Code",Consolas,monospace; color:#9fc3e8; background:#10151b; border-radius:7px; padding:7px 10px; margin:6px 0; overflow-wrap:anywhere}
+  .step .out{font-size:11.5px; color:#8fd694; margin-top:6px}
+  .sub-title{font-size:12px; letter-spacing:1.2px; color:var(--dim); text-transform:uppercase; margin:28px 0 10px}
+  .branch-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px}
+  .branch{border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:13px 15px; overflow-wrap:anywhere}
+  .branch h3{margin:0 0 8px; font-size:13px; color:#ffd7ae}
+  .branch ol{margin:0; padding-left:16px; color:var(--muted); font-size:11.8px; line-height:1.75}
+  .branch code{color:#9fc3e8}
+  .loop{border:1px dashed #3a4a5e; border-radius:10px; padding:14px 16px; margin:10px 0 0; color:var(--muted); font-size:12px}
+  .loop b{color:var(--text)}
+  table.tags{width:100%; border-collapse:collapse; font-size:12px; margin-top:4px}
+  table.tags th,table.tags td{border-bottom:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top}
+  table.tags th{color:var(--dim); font-weight:600; font-size:11px; letter-spacing:.5px}
+  table.tags td:first-child{font-family:Consolas,monospace; color:#ffd7ae; white-space:nowrap}
+  .stats{display:flex; gap:16px; color:var(--muted); font-size:12px; white-space:nowrap}
+  .stats b{color:var(--text); font-weight:600}
+  .search{margin-left:auto; position:relative; width:300px; max-width:36vw}
+  .search input{
+    width:100%; height:36px; border-radius:9px; border:1px solid var(--line);
+    background:var(--panel); color:var(--text); padding:0 12px 0 34px; outline:none; font-size:13px;
+  }
+  .search input:focus{border-color:#3b4b60; box-shadow:0 0 0 3px rgba(124,196,255,.08)}
+  .search::before{content:"⌕"; position:absolute; left:12px; top:6px; color:var(--dim); font-size:16px}
+  main{display:grid; grid-template-columns:352px 1fr; height:calc(100vh - 64px)}
+  aside{border-right:1px solid var(--line); overflow:auto; padding:14px 10px 40px; background:rgba(255,255,255,.012)}
+  #panel{overflow:auto; padding:34px 44px 80px}
+  .layer{margin:2px 0 10px}
+  .layer>summary{
+    list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px;
+    padding:7px 10px; border-radius:8px; color:var(--text); user-select:none;
+  }
+  .layer>summary::-webkit-details-marker{display:none}
+  .layer>summary:hover{background:rgba(255,255,255,.04)}
+  .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--dim)}
+  .layer-name{font-weight:600; font-size:13px}
+  .layer-count{margin-left:auto; color:var(--dim); font-size:11px}
+  .files{padding:2px 0 4px 10px; margin-left:8px; border-left:1px dashed #232c37}
+  .file{
+    display:flex; align-items:baseline; gap:8px; width:100%; text-align:left;
+    border:0; background:transparent; color:var(--muted); padding:5px 8px; border-radius:7px;
+    cursor:pointer; font:12.5px/1.5 "Cascadia Code",Consolas,monospace;
+  }
+  .file:hover{background:rgba(255,255,255,.05); color:var(--text)}
+  .file.active{background:rgba(240,163,94,.12); color:#ffd7ae}
+  .file .ln{margin-left:auto; color:var(--dim); font-size:10.5px; font-family:inherit}
+  .sub>summary{list-style:none; cursor:pointer; color:var(--dim); font-size:12px; padding:4px 8px; border-radius:6px}
+  .sub>summary::-webkit-details-marker{display:none}
+  .sub>summary:hover{color:var(--text); background:rgba(255,255,255,.04)}
+  .sub .files{margin-left:6px}
+  .hint{color:var(--dim); font-size:11.5px; padding:0 12px 10px}
+  .overview h1{font-size:26px; margin:0 0 6px; letter-spacing:.3px}
+  .overview .lead{color:var(--muted); max-width:820px; margin:0 0 24px}
+  .banner{
+    display:flex; gap:12px; align-items:flex-start; border:1px solid #3a2f22; background:linear-gradient(90deg,rgba(240,163,94,.10),rgba(240,163,94,.02));
+    border-radius:10px; padding:12px 14px; margin:18px 0 26px; color:#e8c9a8; font-size:12.5px; max-width:900px;
+  }
+  .banner b{color:#ffd7ae}
+  .flow{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0 30px}
+  .flow .box{
+    border:1px solid var(--line); background:var(--panel); border-radius:9px; padding:9px 13px; font-size:12.5px;
+  }
+  .flow .box small{display:block; color:var(--dim); font-size:10.5px; letter-spacing:.4px}
+  .flow .arrow{color:var(--dim)}
+  .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; margin:14px 0 30px}
+  .card{
+    border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:13px 14px; cursor:pointer;
+    transition:.15s; position:relative; overflow:hidden;
+  }
+  .card:hover{border-color:#38465a; transform:translateY(-1px)}
+  .card::before{content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--c)}
+  .card h3{margin:0 0 4px; font-size:13px; display:flex; gap:8px; align-items:center}
+  .card h3 span{margin-left:auto; color:var(--dim); font-weight:400; font-size:10.5px}
+  .card p{margin:0; color:var(--muted); font-size:11.5px; line-height:1.55}
+  .section-title{font-size:12px; letter-spacing:1.2px; color:var(--dim); text-transform:uppercase; margin:0 0 10px}
+  .reading{color:var(--muted); font-size:12.5px; padding-left:18px}
+  .reading li{margin:5px 0}
+  .detail .crumb{color:var(--dim); font-size:11.5px; font-family:Consolas,monospace; margin-bottom:10px}
+  .detail h1{font-size:24px; margin:0 0 8px; font-family:"Cascadia Code",Consolas,monospace; word-break:break-all}
+  .meta{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 22px}
+  .chip{font-size:11px; padding:3px 9px; border-radius:20px; border:1px solid var(--line); color:var(--muted); background:var(--panel)}
+  .chip.c{color:var(--c); border-color:color-mix(in srgb, var(--c) 35%, transparent); background:color-mix(in srgb, var(--c) 9%, transparent)}
+  .detail .desc{font-size:14.5px; color:#c7d2df; max-width:820px; margin:0 0 22px}
+  .block{border:1px solid var(--line); background:var(--panel); border-radius:11px; padding:16px 18px; margin:0 0 14px; max-width:900px}
+  .block h2{font-size:11px; letter-spacing:1.1px; color:var(--dim); margin:0 0 10px; font-weight:600; text-transform:uppercase}
+  .block ul{margin:0; padding-left:18px}
+  .block li{margin:5px 0; color:#c2ccd8; font-size:13px}
+  .rel{display:grid; grid-template-columns:92px 1fr; gap:8px 12px; font-size:12.5px}
+  .rel dt{color:var(--dim)}
+  .rel dd{margin:0; color:var(--muted)}
+  .note{margin-top:22px; color:var(--dim); font-size:11.5px; max-width:860px}
+  .pathline{margin-top:16px; font-size:11.5px; color:var(--dim)}
+  .pathline code{color:#9fb0c2; background:var(--panel2); padding:2px 7px; border-radius:5px}
+  .empty{color:var(--dim); padding:24px 4px}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr; grid-template-rows:280px 1fr}
+    aside{border-right:0; border-bottom:1px solid var(--line)}
+    #panel{padding:24px}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">ULinCore<span>FILE MAP</span></div>
+  <nav class="tabs">
+    <button class="tab active" data-view="map">文件地图</button>
+    <button class="tab" data-view="flow">执行流程</button>
+  </nav>
+  <div class="stats" id="stats"></div>
+  <div class="search"><input id="q" type="search" placeholder="搜索文件、职责、关键字…" autocomplete="off"></div>
+</header>
+<main>
+  <aside id="tree"></aside>
+  <section id="panel"></section>
+</main>
+
+<script>
+const LAYERS = [
+  { key:'core',     label:'core',     color:'var(--core)',     hint:'内核状态机 / 会话 / 日志 / DSH 适配' },
+  { key:'intent',   label:'intent',   color:'var(--intent)',   hint:'Intent 模型、解析、绑定、存储、执行' },
+  { key:'runner',   label:'runner',   color:'var(--intent)',   hint:'模型回合 / 执行 / 填充 / 生成 / 渲染' },
+  { key:'executor', label:'executor', color:'var(--executor)', hint:'原生工具执行器与内置 Intent' },
+  { key:'model',    label:'model',    color:'var(--model)',    hint:'模型适配层与线上协议' },
+  { key:'prompt',   label:'prompt',   color:'var(--prompt)',   hint:'分阶段提示词构建' },
+  { key:'settings', label:'settings', color:'var(--settings)', hint:'设置门面（providers / models）' },
+  { key:'types',    label:'types',    color:'var(--types)',    hint:'内核基础数据类型' },
+  { key:'docs',     label:'docs',     color:'var(--docs)',     hint:'模块说明' }
+];
+
+const FILES = [
+  {
+    "id": "Journal.cpp",
+    "path": "core/Journal.cpp",
+    "layer": "core",
+    "lines": 74,
+    "role": "JSONL 写入实现",
+    "desc": "把事件序列化为单行 JSON（含时间戳、type、payload）追加到文件。",
+    "points": [
+      "写入前 mkpath 父目录。",
+      "readAll 逐行解析，坏行跳过。"
+    ],
+    "uses": "Journal.h",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "Journal.h",
+    "path": "core/Journal.h",
+    "layer": "core",
+    "lines": 27,
+    "role": "JSONL 事件日志接口",
+    "desc": "极简追加式账本：一行一个事件，用于排查与后续投影/回放。",
+    "points": [
+      "append(type, payload)、readAll、clear。",
+      "内部 QMutex 保护写文件。"
+    ],
+    "uses": "Qt JSON",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "Kernel.cpp",
+    "path": "core/Kernel.cpp",
+    "layer": "core",
+    "lines": 416,
+    "role": "内核门面",
+    "desc": "只保留 run / cancel / set* / addIntent / installBuiltinIntents / executableIntentSchemas / journal。",
+    "points": [
+      "run 把输入交给 Planner::dispatch。",
+      "模型、工具、渲染、填充、生成都在 runner 层。",
+      "不持有回合 / 生成 / 填充状态。"
+    ],
+    "uses": "Planner、RunnerSet、IntentStore、Session、Journal、Model",
+    "usedBy": "MasterAgent、设置页"
+  },
+  {
+    "id": "Kernel.h",
+    "path": "core/Kernel.h",
+    "layer": "core",
+    "lines": 121,
+    "role": "内核门面声明",
+    "desc": "Options、对外信号、Runner 装配与 run/cancel 入口。",
+    "points": [
+      "Runner 以 unique_ptr 持有；状态已移入对应 runner。"
+    ],
+    "uses": "Types、Session、IntentStore、Model",
+    "usedBy": "MasterAgent、设置页"
+  },
+  {
+    "id": "MasterAgent.cpp",
+    "path": "core/MasterAgent.cpp",
+    "layer": "core",
+    "lines": 946,
+    "role": "DSH 协议与本地持久化实现",
+    "desc": "处理 session/prompt、cancel、follow、create/list/delete/page 等方法，维护本地账本和工作区，并把内核事件转成 session/event。",
+    "points": [
+      "setDataDir 时加载 skills/ulincore-reusable-intent.md 作为 workflowSkill，并初始化 intents.json、launch-root。",
+      "session/prompt → kernel->run；session/cancel → kernel->cancel；follow 回放本地事件。",
+      "sessions.json + sessions/<id>.json 落盘，重启可恢复。",
+      "设置保存后 reloadSettings：重建模型与线程池，下一轮生效。"
+    ],
+    "uses": "Kernel、Settings、OpenAiModel、ModelProtocol",
+    "usedBy": "AgentManager / ClientRuntime"
+  },
+  {
+    "id": "MasterAgent.h",
+    "path": "core/MasterAgent.h",
+    "layer": "core",
+    "lines": 112,
+    "role": "DSH Master Agent 适配层接口",
+    "desc": "把内核注册进 Agent 注册表（id=ulincore），激活后接管出站请求，并把内核信号翻译成宿主认识的 session/event 帧。",
+    "points": [
+      "同时实现 VirtualMasterAgent / VirtualApiSink / VirtualUlinCoreExecutorHost。",
+      "声明会话 / 工作区记录结构与 sessions.json、session 日志的读写函数。",
+      "提供扩展执行器注册入口 RegisterExecutor / UnregisterExecutor。"
+    ],
+    "uses": "Kernel、VirtualClass 接口",
+    "usedBy": "ClientRuntime（启动时注册）"
+  },
+  {
+    "id": "Session.cpp",
+    "path": "core/Session.cpp",
+    "layer": "core",
+    "lines": 91,
+    "role": "账本实现与快照",
+    "desc": "实现消息追加、systemPrompt 设置、用量累加，以及 session 的 JSON 快照与恢复。",
+    "points": [
+      "snapshot 输出 messages / systemPrompt / usage / id。",
+      "restore 做字段容错：缺失字段按默认值处理。"
+    ],
+    "uses": "Types",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "Session.h",
+    "path": "core/Session.h",
+    "layer": "core",
+    "lines": 45,
+    "role": "会话消息账本接口",
+    "desc": "一次会话的 Message 列表、systemPrompt 与 Usage 累计；提供 snapshot/restore 供持久化与回放。",
+    "points": [
+      "append / appendUserText / clear 只追加，不直接改 UI。",
+      "messageAppended 与 changed 信号供上层观察。",
+      "Usage 单独累计，turn 结果里也带一份。"
+    ],
+    "uses": "Types",
+    "usedBy": "Kernel、MasterAgent"
+  },
+  {
+    "id": "CallScheduler.cpp",
+    "path": "intent/runner/CallScheduler.cpp",
+    "layer": "runner",
+    "lines": 67,
+    "role": "线程调度实现",
+    "desc": "持有 QThreadPool，执行 IntentRunner。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "CallScheduler.h",
+    "path": "intent/runner/CallScheduler.h",
+    "layer": "runner",
+    "lines": 42,
+    "role": "线程调度接口",
+    "desc": "把 IntentRunner 放到线程池并回收结果。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "ContentRunner.cpp",
+    "path": "intent/runner/ContentRunner.cpp",
+    "layer": "runner",
+    "lines": 63,
+    "role": "内容渲染实现",
+    "desc": "renderValue / renderContent，不执行、不起模型。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "ContentRunner.h",
+    "path": "intent/runner/ContentRunner.h",
+    "layer": "runner",
+    "lines": 21,
+    "role": "内容渲染接口",
+    "desc": "渲染 prompt / skill / 模板。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "DefinitionRunner.cpp",
+    "path": "intent/runner/DefinitionRunner.cpp",
+    "layer": "runner",
+    "lines": 33,
+    "role": "模块实现",
+    "desc": "intent/runner/DefinitionRunner.cpp",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "DirectExecutionRunner.cpp",
+    "path": "intent/runner/DirectExecutionRunner.cpp",
+    "layer": "runner",
+    "lines": 109,
+    "role": "直接执行实现",
+    "desc": "开回合、调度 Intent、收结果、结束回合。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "FillerRunner.cpp",
+    "path": "intent/runner/FillerRunner.cpp",
+    "layer": "runner",
+    "lines": 24,
+    "role": "filler 适配实现",
+    "desc": "fill(): 同线程直接调 FillRunner；跨线程用 BlockingQueuedConnection。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "FillerRunner.h",
+    "path": "intent/runner/FillerRunner.h",
+    "layer": "runner",
+    "lines": 23,
+    "role": "跨线程 filler 适配",
+    "desc": "worker 需要填值时，阻塞切回 Kernel 线程，调用 FillRunner。",
+    "points": [
+      "只做线程切换，不执行填充语义。"
+    ],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "FillRunner.cpp",
+    "path": "intent/runner/FillRunner.cpp",
+    "layer": "runner",
+    "lines": 232,
+    "role": "变量填充实现",
+    "desc": "runFillBlocking / startFillStep / handleFillComplete；持有填充状态。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "GenerationRunner.cpp",
+    "path": "intent/runner/GenerationRunner.cpp",
+    "layer": "runner",
+    "lines": 463,
+    "role": "生成实现",
+    "desc": "生成回合、agent authoring、skill authoring、finishPendingGeneration。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "ModelRunner.cpp",
+    "path": "intent/runner/ModelRunner.cpp",
+    "layer": "runner",
+    "lines": 31,
+    "role": "模块实现",
+    "desc": "intent/runner/ModelRunner.cpp",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "RunnerSet.h",
+    "path": "intent/runner/RunnerSet.h",
+    "layer": "runner",
+    "lines": 147,
+    "role": "Runner 声明汇总",
+    "desc": "Model / Generation / Definition / Shape / Fill / Direct 的类声明。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "RunnerSupport.h",
+    "path": "intent/runner/RunnerSupport.h",
+    "layer": "runner",
+    "lines": 255,
+    "role": "Runner 共享辅助",
+    "desc": "resultEnvelope / truncatedResult / 生成参数化等 inline 工具。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "ShapeRunner.cpp",
+    "path": "intent/runner/ShapeRunner.cpp",
+    "layer": "runner",
+    "lines": 128,
+    "role": "形态执行实现",
+    "desc": "绑定参数、渲染、起模型回合或调 DirectExecutionRunner；持有 CallScheduler。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "TurnInvoker.cpp",
+    "path": "intent/runner/TurnInvoker.cpp",
+    "layer": "runner",
+    "lines": 539,
+    "role": "模型回合实现",
+    "desc": "runPromptText / startStep / handleComplete / callIntent / completeIntentCall / finishTurn。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "TurnInvoker.h",
+    "path": "intent/runner/TurnInvoker.h",
+    "layer": "runner",
+    "lines": 57,
+    "role": "模型回合接口",
+    "desc": "声明模型回合、工具循环、收尾与取消；持有回合状态。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "Intent.cpp",
+    "path": "intent/Intent.cpp",
+    "layer": "intent",
+    "lines": 138,
+    "role": "Intent JSON 编解码",
+    "desc": "各模型的 toJson/fromJson；缺字段按空值处理，chain 步骤缺 id 时补 step_N。",
+    "points": [
+      "ChainStep.fromJson 只读 id/intent/arguments/metadata/constraints。",
+      "Intent.fromJson 对 parameters 做类型归一。"
+    ],
+    "uses": "Intent.h",
+    "usedBy": "IntentStore、Parser、Kernel"
+  },
+  {
+    "id": "Intent.h",
+    "path": "intent/Intent.h",
+    "layer": "intent",
+    "lines": 71,
+    "role": "Intent 数据模型",
+    "desc": "统一 Intent / IntentChain / ChainStep / IntentParameter：Prompt、Chain、Native 共用一套结构。",
+    "points": [
+      "hasPrompt / hasSkill / hasChain / hasNative / defaultPromptMode 决定执行形态。",
+      "chain 只有 steps；常量/变量定义在步骤 metadata。",
+      "prompt / skill 是结构化模板（字符串或数组）。"
+    ],
+    "uses": "Qt JSON",
+    "usedBy": "几乎全部 intent/executor/core 模块"
+  },
+  {
+    "id": "IntentInvocation.h",
+    "path": "intent/IntentInvocation.h",
+    "layer": "intent",
+    "lines": 56,
+    "role": "一次 /it 调用的解析结果",
+    "desc": "承载 kind / intentName / args / tags / caller / generationMode / definition 以及 prompt、skill 覆盖；不保存语义路由。",
+    "points": [
+      "只描述解析到了什么；定义 / 生成 / 执行的判定在 UlinCoreIntentPlanner。",
+      "generationMode 默认 ruleDependent；对象形态写入 generationRules。",
+      "hasTag 与 asPrompt/asSkill/... 提供语义快捷判断。"
+    ],
+    "uses": "Intent.h",
+    "usedBy": "InvocationParser、Kernel"
+  },
+  {
+    "id": "IntentRunner.cpp",
+    "path": "intent/IntentRunner.cpp",
+    "layer": "intent",
+    "lines": 337,
+    "role": "Intent 执行器实现",
+    "desc": "Native 走 executor，Chain 递归步骤；不再问 Planner。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "IntentRunner.h",
+    "path": "intent/IntentRunner.h",
+    "layer": "intent",
+    "lines": 29,
+    "role": "Intent 执行器接口",
+    "desc": "执行一棵已规划的 Native / Chain Intent。",
+    "points": [],
+    "uses": "",
+    "usedBy": ""
+  },
+  {
+    "id": "IntentStore.cpp",
+    "path": "intent/IntentStore.cpp",
+    "layer": "intent",
+    "lines": 141,
+    "role": "intents.json 读写",
+    "desc": "严格 JSON 数组读写；加载时逐项容错，保存时原子写（QSaveFile）。",
+    "points": [
+      "文件不存在视为空库，不报错。",
+      "保存前 mkpath 父目录；解析失败给出错误文本。"
+    ],
+    "uses": "Intent.h、Qt JSON",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "IntentStore.h",
+    "path": "intent/IntentStore.h",
+    "layer": "intent",
+    "lines": 35,
+    "role": "Intent 持久化接口",
+    "desc": "单文件 intents.json 的加载 / 保存 / 按名查找 / 全量列举 / 提示词目录文本。",
+    "points": [
+      "内存里用 QHash<name, Intent>，同名覆盖。",
+      "catalogText 给系统提示词用，避免把完整定义塞进上下文。"
+    ],
+    "uses": "Intent.h",
+    "usedBy": "Kernel、MasterAgent"
+  },
+  {
+    "id": "Binding.cpp",
+    "path": "intent/resolve/Binding.cpp",
+    "layer": "intent",
+    "lines": 615,
+    "role": "值池、绑定与校验收口",
+    "desc": "实现路径解析、模板拼接、when 条件、引用可达性、allowBareLiterals 校验、参数默认值与 JSON Schema。",
+    "points": [
+      "steps.<id>.data.text / .content 是步骤结果的主要取值路径。",
+      "validateIntentReferences 检查前序步骤、inputs、constants、variables 是否可达。",
+      "bindParameters 只补默认值与必填，不做类型强转。"
+    ],
+    "uses": "Intent.h、Qt JSON",
+    "usedBy": "Kernel、IntentRunner、PromptBuilder（间接）"
+  },
+  {
+    "id": "Binding.h",
+    "path": "intent/resolve/Binding.h",
+    "layer": "intent",
+    "lines": 53,
+    "role": "值池与静态校验接口",
+    "desc": "定义 UlinCoreScope（inputs/constants/variables/steps）与 $ref 解析、模板渲染、条件、引用校验、参数绑定、schema 生成。",
+    "points": [
+      "resolveValue / resolveArguments 递归替换 $ref。",
+      "renderTemplate 处理字符串或数组模板。",
+      "validateIntentReferences / validateRuleDependent 做落盘前校验。"
+    ],
+    "uses": "Intent.h",
+    "usedBy": "Kernel、IntentRunner"
+  },
+  {
+    "id": "IntentPlanner.cpp",
+    "path": "intent/resolve/IntentPlanner.cpp",
+    "layer": "intent",
+    "lines": 444,
+    "role": "策略与入口分发",
+    "desc": "plan 产出 InvocationPlan；dispatch 按计划调 RunnerSet；planCall 是纯决策。",
+    "points": [
+      "caller=user / agent / chain 决定 Content / PromptTurn / Native / Chain。",
+      "不执行、不碰会话；执行交给 runner。"
+    ],
+    "uses": "Binding 的校验函数、IntentStore",
+    "usedBy": "Kernel::dispatch、callIntent"
+  },
+  {
+    "id": "IntentPlanner.h",
+    "path": "intent/resolve/IntentPlanner.h",
+    "layer": "intent",
+    "lines": 95,
+    "role": "/it 策略计划接口",
+    "desc": "定义 DispatchRoute / ExecutionShape / ContentPick 与 InvocationPlan；并提供 validateTags / validateInvocation 两个语义校验入口。",
+    "points": [
+      "输入 Invocation + IntentStore，输出 Kernel 可直接 switch 的计划。",
+      "不执行、不落盘、不碰会话，纯策略，可单测。",
+      "三组枚举分别描述路由、执行形态、内容读取方式。"
+    ],
+    "uses": "Intent、Invocation、IntentStore",
+    "usedBy": "Kernel::dispatch、callIntent"
+  },
+  {
+    "id": "InvocationParser.cpp",
+    "path": "intent/resolve/InvocationParser.cpp",
+    "layer": "intent",
+    "lines": 416,
+    "role": "/it 语法实现",
+    "desc": "解析 /it 名称、参数体、-> 元数据体，支持宽松 JSON（单引号、裸键）；不判断标签语义。",
+    "points": [
+      "parseKeyValueBody 是自写的小型宽松解析器。",
+      "tags 原样收集；caller/generationMode 只做类型检查。",
+      "所有组合规则、Intent 冲突与路由都在 Planner。"
+    ],
+    "uses": "Invocation、Qt JSON",
+    "usedBy": "Kernel（run 入口）"
+  },
+  {
+    "id": "InvocationParser.h",
+    "path": "intent/resolve/InvocationParser.h",
+    "layer": "intent",
+    "lines": 15,
+    "role": "/it 文本解析接口",
+    "desc": "把 /it 文本拆成 Invocation：只做结构拆分，不校验标签组合与语义。",
+    "points": [
+      "普通文本返回 Prompt，不构成 Intent 调用。",
+      "标签原样进入 Invocation；未知/重复/互斥由 Planner 校验。",
+      "解析不查 IntentStore，也不决定执行路径。"
+    ],
+    "uses": "Invocation",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "BuiltinExecutors.cpp",
+    "path": "executor/BuiltinExecutors.cpp",
+    "layer": "executor",
+    "lines": 281,
+    "role": "内置执行器实现（四个文件工具 + output）",
+    "desc": "read_file / list_dir / write_file / search_text：路径钉在 workspaceRoot，按类型截断，搜索跳过依赖与构建目录。",
+    "points": [
+      "resolveInside 拒绝 .. 与越界绝对路径。",
+      "read_file 默认限 1MB；list_dir 限 2000 项；search_text 有结果上限。",
+      "write_file 受 allowWrites 控制；allowFullAccess 可放开工作区限制。",
+      "output 只拼接 template，不读写文件、不执行命令。"
+    ],
+    "uses": "NativeExecutor.h、Qt 文件系统",
+    "usedBy": "NativeRegistry::addBuiltins"
+  },
+  {
+    "id": "BuiltinExecutors.h",
+    "path": "executor/BuiltinExecutors.h",
+    "layer": "executor",
+    "lines": 10,
+    "role": "内置执行器注册声明",
+    "desc": "声明 registerBuiltinExecutors(registry)，把 builtin.read_file / list_dir / write_file / search_text / output 挂进注册表。",
+    "points": [
+      "头文件只有一行声明，实现全在 .cpp。"
+    ],
+    "uses": "NativeExecutor.h",
+    "usedBy": "NativeExecutor.cpp"
+  },
+  {
+    "id": "BuiltinIntents.cpp",
+    "path": "executor/BuiltinIntents.cpp",
+    "layer": "executor",
+    "lines": 56,
+    "role": "内置 Intent 定义",
+    "desc": "构造六个内置 Intent：四个工具 + null（空操作/变量载体）+ output（模板拼接输出）。",
+    "points": [
+      "参数 schema 与 executor 的读取键保持一致。",
+      "output 的 executor 是 builtin.output，走 Native 路径。"
+    ],
+    "uses": "Intent.h",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "BuiltinIntents.h",
+    "path": "executor/BuiltinIntents.h",
+    "layer": "executor",
+    "lines": 11,
+    "role": "内置 Intent 声明",
+    "desc": "声明 builtinIntents()，返回 read_file / list_dir / write_file / search_text / null / output。",
+    "points": [
+      "只描述声明，不含执行代码。"
+    ],
+    "uses": "Intent.h",
+    "usedBy": "Kernel::installBuiltinIntents"
+  },
+  {
+    "id": "NativeExecutor.cpp",
+    "path": "executor/NativeExecutor.cpp",
+    "layer": "executor",
+    "lines": 32,
+    "role": "注册表实现",
+    "desc": "add/remove/contains/findShared 与 addBuiltins 的转发。",
+    "points": [
+      "shared_ptr 持有执行器，扩展注销即释放。"
+    ],
+    "uses": "NativeExecutor.h、BuiltinExecutors",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "NativeExecutor.h",
+    "path": "executor/NativeExecutor.h",
+    "layer": "executor",
+    "lines": 42,
+    "role": "原生执行器抽象与注册表",
+    "desc": "定义 NativeExecutor 接口、ExecutorContext（工作区、会话、写权限、变量）与 UlinCoreNativeRegistry。",
+    "points": [
+      "注册表按完整 ID 查找（builtin.read_file），不做去前缀回退。",
+      "addBuiltins 注册内置执行器：四个文件工具 + output。"
+    ],
+    "uses": "Types",
+    "usedBy": "Kernel、IntentRunner、MasterAgent（扩展注册）"
+  },
+  {
+    "id": "EchoModel.cpp",
+    "path": "model/EchoModel.cpp",
+    "layer": "model",
+    "lines": 72,
+    "role": "Echo 模型实现",
+    "desc": "首次调用按脚本发 IntentCall，之后回显最后一条用户消息；所有回调异步排队。",
+    "points": [
+      "用代次号丢弃 cancel 后的回调。"
+    ],
+    "uses": "Model.h",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "EchoModel.h",
+    "path": "model/EchoModel.h",
+    "layer": "model",
+    "lines": 32,
+    "role": "确定性测试模型接口",
+    "desc": "无网络回显模型，可脚本化一次工具调用，用于跑通内核回路与单测。",
+    "points": [
+      "name() 固定为 echo。",
+      "setScriptedIntentCall 控制首步工具。"
+    ],
+    "uses": "UlinCoreModel",
+    "usedBy": "Kernel、测试"
+  },
+  {
+    "id": "Model.h",
+    "path": "model/Model.h",
+    "layer": "model",
+    "lines": 41,
+    "role": "模型适配层接口",
+    "desc": "ModelRequest / ModelCallbacks / UlinCoreModel：内核只要求流式增量、最终工具调用、用量三件事。",
+    "points": [
+      "onDelta / onComplete / onError 是唯一回调面。",
+      "tools 使用 OpenAI function schema 数组。"
+    ],
+    "uses": "Types",
+    "usedBy": "Kernel、MasterAgent、Echo/OpenAi 实现"
+  },
+  {
+    "id": "OpenAiModel.cpp",
+    "path": "model/OpenAiModel.cpp",
+    "layer": "model",
+    "lines": 300,
+    "role": "HTTP/SSE 流式实现",
+    "desc": "发 /chat/completions 请求，逐行解析 SSE，聚合文本、思考与 tool_calls，最后回调 onComplete。",
+    "points": [
+      "对 [DONE]、空行、半包做缓冲处理。",
+      "网络错误统一走 fail → onError。",
+      "cancel 会 abort 并递增代次，避免晚到的回调。"
+    ],
+    "uses": "Model.h、QtNetwork",
+    "usedBy": "MasterAgent"
+  },
+  {
+    "id": "OpenAiModel.h",
+    "path": "model/OpenAiModel.h",
+    "layer": "model",
+    "lines": 58,
+    "role": "OpenAI 兼容流式模型接口",
+    "desc": "配置 baseUrl / apiKey / model / temperature / maxTokens；内部维护 SSE 缓冲、工具调用聚合与用量。",
+    "points": [
+      "兼容 DeepSeek reasoning_content。",
+      "完成时统一聚合 tool_calls 增量。"
+    ],
+    "uses": "UlinCoreModel、QtNetwork",
+    "usedBy": "MasterAgent（按设置创建）"
+  },
+  {
+    "id": "ModelProtocol.cpp",
+    "path": "model/protocol/ModelProtocol.cpp",
+    "layer": "model",
+    "lines": 144,
+    "role": "协议编解码实现",
+    "desc": "把 . 等非法 function name 编码为 intent_<base64url>；给 schema 注入 metadata 定义；从返回参数中剥离保留键。",
+    "points": [
+      "metadataSchema 显式列出 caller/tags/Intent/defConst/defVar/generationMode。",
+      "caller 枚举包含 user/agent/chain/filler。"
+    ],
+    "uses": "Qt JSON",
+    "usedBy": "Kernel、OpenAiModel"
+  },
+  {
+    "id": "ModelProtocol.h",
+    "path": "model/protocol/ModelProtocol.h",
+    "layer": "model",
+    "lines": 27,
+    "role": "模型边界协议常量",
+    "desc": "定义保留键 __ulincore_meta、wire name 编解码、tool schema 注入与 arguments 编解码接口。",
+    "points": [
+      "协议字段只存在于模型边界，不进 Intent/Executor。"
+    ],
+    "uses": "Qt JSON",
+    "usedBy": "OpenAiModel、Kernel"
+  },
+  {
+    "id": "PromptBuilder.cpp",
+    "path": "prompt/PromptBuilder.cpp",
+    "layer": "prompt",
+    "lines": 164,
+    "role": "分阶段提示词文本",
+    "desc": "按 Chat / Generation / Authoring / SkillAuthoring 拼系统提示：规则片段、Intent 目录、workflow_skill、填充提示与修复提示。",
+    "points": [
+      "Rule fragments：allowBareLiterals / requireVariableDescription / requireConstantDescription。",
+      "生成阶段强调“建可复用任务”，要求真正调用工具并以 output 收尾。",
+      "fill 阶段要求只回一个 null 调用 + caller=filler。"
+    ],
+    "uses": "PromptContract.h",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "PromptBuilder.h",
+    "path": "prompt/PromptBuilder.h",
+    "layer": "prompt",
+    "lines": 30,
+    "role": "提示词构建接口",
+    "desc": "PromptContext（phase / base / mode / rules / catalog / workflowSkill）与 buildSystemPrompt / buildRuleFragments / buildRepairHint / buildFillPrompt。",
+    "points": [
+      "把提示词从 Kernel 里抽出来后，Kernel 只负责选阶段。"
+    ],
+    "uses": "PromptContract",
+    "usedBy": "Kernel"
+  },
+  {
+    "id": "PromptContract.h",
+    "path": "prompt/PromptContract.h",
+    "layer": "prompt",
+    "lines": 25,
+    "role": "提示词协议常量",
+    "desc": "统一 metadata 键名、generationMode 取值与 Phase 枚举，避免协议与提示词各写一套。",
+    "points": [
+      "Phase：Chat / Generation / Authoring / SkillAuthoring。"
+    ],
+    "uses": "无",
+    "usedBy": "PromptBuilder、Kernel"
+  },
+  {
+    "id": "Settings.cpp",
+    "path": "settings/Settings.cpp",
+    "layer": "settings",
+    "lines": 656,
+    "role": "设置读写与模型拉取",
+    "desc": "负责默认 provider、增删改查、选中回退、写文件与 /models 请求；数据目录决定 settings.json 位置。",
+    "points": [
+      "首次启动写入默认 provider（DeepSeek/OpenAI 兼容）。",
+      "fetchModels 用当前 Key 请求 {baseUrl}/models 并合并新 id。",
+      "allowFullAccess 与 allowWrites 分开控制。"
+    ],
+    "uses": "Qt Network、Qt JSON",
+    "usedBy": "MasterAgent、设置页"
+  },
+  {
+    "id": "Settings.h",
+    "path": "settings/Settings.h",
+    "layer": "settings",
+    "lines": 126,
+    "role": "设置门面接口",
+    "desc": "settings.json 的读写门面：providers[]/models[]、选中项、systemPrompt、workspaceRoot、线程数、步数、写权限。",
+    "points": [
+      "以 Q_PROPERTY 暴露给 QML 设置页。",
+      "单例 instance()，保存后发 saved 信号触发内核重建。"
+    ],
+    "uses": "Qt Core/Network",
+    "usedBy": "MasterAgent、BridgeUlinCoreSettings"
+  },
+  {
+    "id": "Types.cpp",
+    "path": "types/Types.cpp",
+    "layer": "types",
+    "lines": 336,
+    "role": "类型序列化与结果截断",
+    "desc": "所有类型的 JSON 读写、Message 工厂、Usage 累加，以及 IntentResult 的分类型截断逻辑。",
+    "points": [
+      "IntentResult 保留 content/data/error/display/kind。",
+      "截断按 text/file/search/error 不同上限执行。"
+    ],
+    "uses": "Types.h",
+    "usedBy": "全部模块"
+  },
+  {
+    "id": "Types.h",
+    "path": "types/Types.h",
+    "layer": "types",
+    "lines": 117,
+    "role": "内核基础数据类型",
+    "desc": "Role、Message、IntentCall、ExecuteResult、IntentResult、Usage、TurnResult；刻意不依赖 DSH wire 格式。",
+    "points": [
+      "Message 带 intentCalls / intentCallId，支撑工具协议。",
+      "IntentResult.toJson(maxChars) 按 kind 截断后给模型。"
+    ],
+    "uses": "Qt JSON",
+    "usedBy": "全部模块"
+  },
+  {
+    "id": "README.md",
+    "path": "README.md",
+    "layer": "docs",
+    "lines": 275,
+    "role": "模块说明与用法",
+    "desc": "ulincore 的目录职责、统一 Intent 模型、一轮 turn 的时序、模型契约、工具安全、DSH 集成与本地数据布局。",
+    "points": [
+      "适合作为第一次读代码的入口。",
+      "其中的部分示例仍保留 chain.constants 旧写法，以代码为准。"
+    ],
+    "uses": "—",
+    "usedBy": "人"
+  }
+];
+
+const byId = Object.fromEntries(FILES.map(f => [f.id, f]));
+let currentFile = null;
+const totalLines = FILES.reduce((a,b)=>a+b.lines,0);
+const totalFiles = FILES.length;
+
+document.getElementById('stats').innerHTML =
+  '<span><b>'+totalFiles+'</b> 文件</span><span><b>'+totalLines.toLocaleString()+'</b> 行</span><span><b>'+LAYERS.length+'</b> 个分层</span>';
+
+const treeEl = document.getElementById('tree');
+const panelEl = document.getElementById('panel');
+
+function renderTree(){
+  let html = '<div class="hint">点击文件查看职责 · 顶部可搜索</div>';
+  for (const layer of LAYERS) {
+    const files = FILES.filter(f => f.layer === layer.key);
+    if (!files.length) continue;
+    const lines = files.reduce((a,b)=>a+b.lines,0);
+    html += '<details class="layer" open data-layer="'+layer.key+'">'
+         +  '<summary><span class="dot" style="background:'+layer.color+'"></span>'
+         +  '<span class="layer-name">'+layer.label+'/</span>'
+         +  '<span class="layer-count">'+files.length+' · '+lines.toLocaleString()+' 行</span></summary>';
+
+    const rootFiles = files.filter(f => f.path.split('/').length === 2);
+    const subs = {};
+    for (const f of files) {
+      const parts = f.path.split('/').slice(1);
+      if (parts.length > 1) (subs[parts[0]] = subs[parts[0]] || []).push(f);
+    }
+    html += '<div class="files">';
+    for (const f of rootFiles) html += fileRow(f);
+    for (const [name, list] of Object.entries(subs)) {
+      html += '<details class="sub" open><summary>'+name+'/</summary><div class="files">';
+      for (const f of list) html += fileRow(f);
+      html += '</div></details>';
+    }
+    html += '</div></details>';
+  }
+  treeEl.innerHTML = html;
+}
+
+function fileRow(f){
+  return '<button class="file" data-id="'+f.id+'" title="'+f.role+'">'
+       + '<span class="dot" style="background:'+layerColor(f.layer)+';width:6px;height:6px"></span>'
+       + '<span>'+f.id+'</span><span class="ln">'+f.lines.toLocaleString()+'</span></button>';
+}
+
+function layerColor(key){
+  const l = LAYERS.find(x=>x.key===key);
+  return l ? l.color : 'var(--dim)';
+}
+
+function layerLabel(key){
+  const l = LAYERS.find(x=>x.key===key);
+  return l ? l.label : key;
+}
+
+function overview(){
+  const flow = [
+    ['/it 输入','Parser'], ['Kernel','分流'], ['Model','流式 + 工具调用'],
+    ['IntentRunner','Native / Chain'], ['Executor','文件·搜索·写'],
+    ['IntentResult','结构化结果'], ['UI / DSH','session/event']
+  ];
+  let flowHtml = '';
+  flow.forEach((f,i)=>{
+    if (i) flowHtml += '<span class="arrow">→</span>';
+    flowHtml += '<div class="box">'+f[0]+'<small>'+f[1]+'</small></div>';
+  });
+
+  let cards = '';
+  for (const l of LAYERS){
+    const files = FILES.filter(f=>f.layer===l.key);
+    if (!files.length) continue;
+    cards += '<div class="card" style="--c:'+l.color+'" data-jump="'+l.key+'">'
+          +  '<h3>'+l.label+'<span>'+files.length+' 文件</span></h3>'
+          +  '<p>'+l.hint+'</p></div>';
+  }
+
+  panelEl.innerHTML =
+    '<div class="overview">'
+    + '<h1>ULinCore 目录与文件地图</h1>'
+    + '<p class="lead">ULinCore 是 ULin Hub 自研的 Agent 内核：模型只负责补全与工具调用，内核负责消息账本、工具执行、回合状态、生成固化与提示词分层。下面是全部 '+totalFiles+' 个文件的职责地图。</p>'
+    + '<div class="banner"><div>⚑</div><div><b>2026-11-30 拆分完成。</b> Kernel 只保留装配、Store、信号与生命周期；模型回合归 <b>TurnInvoker</b>，形态执行归 <b>ShapeRunner</b>，直接执行归 <b>DirectExecutionRunner</b>，填充归 <b>FillRunner</b>，生成归 <b>GenerationRunner</b>，渲染归 <b>ContentRunner</b>。Kernel 2,116 → 414 行，Release x64 构建通过。行数含注释与空行。</div></div>'
+    + '<p class="section-title">一次调用的主线</p>'
+    + '<div class="flow">'+flowHtml+'</div>'
+    + '<p class="section-title">分层</p>'
+    + '<div class="cards">'+cards+'</div>'
+    + '<p class="section-title">阅读建议</p>'
+    + '<ol class="reading">'
+    + '<li>先看 <b>types/</b> 与 <b>intent/Intent.h</b>，建立 Message / Intent 两个核心结构。</li>'
+    + '<li>再看 <b>intent/resolve/IntentPlanner.cpp</b> 的分流判定，然后看 <b>core/Kernel.cpp</b> 的 run → Planner::dispatch → RunnerSet 主线。</li>'
+    + '<li>模型回合看 <b>intent/runner/TurnInvoker.cpp</b>；执行细节看 <b>intent/runner/ShapeRunner.cpp</b>、<b>intent/runner/DirectExecutionRunner.cpp</b> 与 <b>intent/IntentRunner.cpp</b>。</li>'
+    + '<li>模型与提示词分别看 <b>model/</b> 与 <b>prompt/</b>；DSH 对接看 <b>MasterAgent.cpp</b>。</li>'
+    + '</ol>'
+    + '<p class="note">说明：本页由代码快照生成，用于人工审查；行数为物理行，不是有效代码行。语义以源码与字典为准。</p>'
+    + '</div>';
+}
+
+function renderFlow(){
+  const rail = [
+    ['01','输入'],['02','解析'],['03','分流'],['04','绑定'],['05','执行'],
+    ['06','工具循环'],['07','填充'],['08','收尾'],['09','上屏']
+  ];
+  let railHtml = '';
+  rail.forEach((r,i)=>{
+    if (i) railHtml += '<span class="sep">→</span>';
+    railHtml += '<div class="node"><b>'+r[0]+'</b>'+r[1]+'</div>';
+  });
+
+  panelEl.innerHTML = '<div class="flow-wrap">'
+  + '<div class="flow-head">'
+  +   '<h1>一次 <code>/it</code> 的执行流程</h1>'
+  +   '<p class="lead">以 <code>/it summary {path:"docs/a.md"}</code> 为例：从输入框到 turn/end，中间经过解析、分流、绑定、执行、循环、收尾六段。下面按真实调用顺序展开。</p>'
+  +   '<div class="sample">/it summary {path:"docs/a.md"}  -&gt;  {tags:["asPrompt"]}</div>'
+  + '</div>'
+  + '<div class="rail">'+railHtml+'</div>'
+
+  + '<div class="timeline">'
+
+  + '<div class="step"><div class="num">01</div><div class="body">'
+  +   '<h3>输入进内核 <span class="actor">UI → MasterAgent</span></h3>'
+  +   '<p>输入框不是直接调 Kernel：它以 <code>session/prompt</code> 的形式发给当前 Master Agent，由适配层取出纯文本。</p>'
+  +   '<div class="code">ChatController → session/prompt → UlinCoreMasterAgent::OnOutboundRequest → m_kernel-&gt;run(text)</div>'
+  +   '<div class="out">先写本地账本：turn/start、user/message；再进内核。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">02</div><div class="body">'
+  +   '<h3>解析 /it <span class="actor">UlinCoreInvocationParser</span></h3>'
+  +   '<p>只做结构解析：名称、参数体、元数据体；tags 原样收集，不判断组合合法性。</p>'
+  +   '<div class="code">run(text) → InvocationParser::parse(rawText) → UlinCoreInvocation</div>'
+  +   '<div class="out">语法错误直接 errorOccurred，流程结束，不会进模型。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">03</div><div class="body">'
+  +   '<h3>四路分流 <span class="actor">UlinCoreIntentPlanner</span></h3>'
+  +   '<p>Parser 只给结构；planner 先 validateInvocation（标签/caller/generationMode/definition 冲突），再结合 IntentStore 判定路由。</p>'
+  +   '<div class="code">planner.plan(invocation) → DispatchRoute{Definition, Generation, Execution, Prompt}</div>'
+  +   '<div class="out">执行型继续往下；定义型先落库；生成型转入生成回合；Prompt 直接进模型。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">04</div><div class="body">'
+  +   '<h3>绑定参数 <span class="actor">Binding::bindParameters</span></h3>'
+  +   '<p>执行前按 Intent.parameters 补默认值、检查必填；错误在这里直接结束，不会进入执行器。</p>'
+  +   '<div class="code">bindParameters(intent, invocation.args) → params</div>'
+  +   '<div class="out">内容读取、Prompt 回合、Native/Chain 都用同一份 params。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">05</div><div class="body">'
+  +   '<h3>按计划执行 <span class="actor">ShapeRunner::run</span></h3>'
+  +   '<p>ShapeRunner 只按计划里的 shape 执行：内容读取、Prompt 回合、Native、Chain 或空回合；不再自己判断标签。</p>'
+  +   '<div class="code">shape=Content → ContentRunner::renderContent → GenerationRunner::finishGeneratedTurn<br>shape=PromptTurn → ContentRunner → ModelRunner → TurnInvoker::runPromptText<br>shape=Native/Chain → DirectExecutionRunner → CallScheduler → IntentRunner::call<br>shape=Empty → TurnInvoker::runEmpty</div>'
+  +   '<div class="out">链式调用会 emit intentCallStarted，并写 tool/call 日志。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">06</div><div class="body">'
+  +   '<h3>模型 ↔ 工具循环 <span class="actor">TurnInvoker</span></h3>'
+  +   '<p>模型回包先落 assistant 消息；没有工具调用就收尾，有就逐个执行，再带着工具结果问下一轮。</p>'
+  +   '<div class="code">onComplete → TurnInvoker::handleComplete → callIntent(0) → completeIntentCall → callIntent(n+1) → startStep → model-&gt;start</div>'
+  +   '<div class="out">生成期在这里应用 defConst、查裸字面量、登记 stepId、校验 output 必须引用 steps/variables。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">07</div><div class="body">'
+  +   '<h3>缺变量时插一个填充回合 <span class="actor">FillRunner</span></h3>'
+  +   '<p>链执行到某个 defVar 没有现成值时，IntentRunner 回调 filler，FillRunner 在主线程同步起一个小回合让模型只补这个值。</p>'
+  +   '<div class="code">applyStepVariables → filler(request) → FillRunner::runFillBlocking → 模型回 null + caller=filler + defVar[{name,value}]</div>'
+  +   '<div class="out">最多 32 轮；只填当前目标；结果只进本次变量池，不落盘。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">08</div><div class="body">'
+  +   '<h3>收尾与生成固化 <span class="actor">TurnInvoker::finishTurn / GenerationRunner</span></h3>'
+  +   '<p>成功结束才固化生成结果：把本轮工具调用参数化成 $ref、补 defConst、校验 output，再写进 intents.json。</p>'
+  +   '<div class="code">TurnInvoker::finishTurn → GenerationRunner::finishPendingGeneration(ok) → 参数化 / 补 defConst / validate → addIntent → emit turnFinished</div>'
+  +   '<div class="out">失败或取消不固化；取消通过代次号让旧回调全部失效。</div>'
+  + '</div></div>'
+
+  + '<div class="step"><div class="num">09</div><div class="body">'
+  +   '<h3>翻成前端事件 <span class="actor">MasterAgent::forward*</span></h3>'
+  +   '<p>内核信号统一包成 <code>session/event</code>，前端按事件类型分别渲染。</p>'
+  +   '<div class="code">assistantDelta → assistant/chunk（text-delta / reasoning-delta）<br>intentCallStarted / Finished → tool/call、tool/result<br>turnFinished → turn/end（含 usage）</div>'
+  +   '<div class="out">本地账本同时追加，session/follow 时回放。</div>'
+  + '</div></div>'
+
+  + '</div>'
+
+  + '<p class="sub-title">四类 /it 的去向</p>'
+  + '<div class="branch-grid">'
+
+  + '<div class="branch"><h3>执行型：名字已存在</h3><ol>'
+  +   '<li>bindParameters 校验参数</li>'
+  +   '<li>按标签选 asSkill / withSkill / asPrompt</li>'
+  +   '<li>无标签：prompt-only 走模型；native/chain 走 IntentRunner</li>'
+  +   '<li>结果回 DirectExecutionRunner::finish / TurnInvoker::finishTurn</li>'
+  + '</ol></div>'
+
+  + '<div class="branch"><h3>定义型：带 Intent 元数据</h3><ol>'
+  +   '<li>validateIntentReferences / validateChainClassification / validateRuleDependent</li>'
+  +   '<li>addIntent（save 决定是否落盘）</li>'
+  +   '<li>defineOnly：到此结束，不执行</li>'
+  +   '<li>否则继续按执行型走一遍</li>'
+  + '</ol></div>'
+
+  + '<div class="branch"><h3>生成型：名字不存在</h3><ol>'
+  +   '<li>genSkill + 无外部 skill → 先写 skill 文本</li>'
+  +   '<li>generationMode=agentDependent → 作者化一个完整 Intent</li>'
+  +   '<li>generateOnly → 只生成落库，不执行</li>'
+  +   '<li>默认 ruleDependent → 跑生成回合，成功后在 finishPendingGeneration 固化成 chain</li>'
+  + '</ol></div>'
+
+  + '<div class="branch"><h3>普通 Prompt：没有 /it</h3><ol>'
+  +   '<li>InvocationKind::Prompt / Empty</li>'
+  +   '<li>直接 runPromptText</li>'
+  +   '<li>不查 IntentStore，不产生 chain</li>'
+  +   '<li>仍走完整的 turn 与事件</li>'
+  + '</ol></div>'
+
+  + '</div>'
+
+  + '<p class="sub-title">工具循环什么时候停</p>'
+  + '<div class="loop"><b>callIntent</b> 逐个执行本批调用 → <b>completeIntentCall</b> 写回结果并递归下一个 → 本批结束 <b>startStep</b> 再问模型。<br>'
+  + '出口：模型不再返回工具调用、达到 <b>maxSteps</b>（默认 24）、同一错误重复 3 次或累计 6 次工具失败、用户取消。</div>'
+
+  + '<p class="sub-title">标签对流程的影响</p>'
+  + '<table class="tags"><tr><th>标签</th><th>走哪条路</th><th>关键约束</th></tr>'
+  + '<tr><td>asPrompt</td><td>执行型：只读内置 prompt</td><td>不能带外部 prompt；单独使用时不能带外部 skill</td></tr>'
+  + '<tr><td>asSkill</td><td>执行型：Agent 只读 skill；用户需外部 prompt</td><td>同名 Intent；Agent 必须有内置 skill；用户执行必须有外部 prompt</td></tr>'
+  + '<tr><td>withSkill</td><td>执行型：内置 prompt + 内置/外部 skill</td><td>必须叠加 asPrompt；禁止外部 prompt</td></tr>'
+  + '<tr><td>save</td><td>定义 / 生成：落盘</td><td>执行型禁止；defineOnly / generateOnly 必需</td></tr>'
+  + '<tr><td>defineOnly</td><td>定义型：只落库不执行</td><td>必须带 Intent 与 save</td></tr>'
+  + '<tr><td>generateOnly</td><td>生成型：只生成不执行</td><td>必须有 prompt + save</td></tr>'
+  + '<tr><td>genSkill</td><td>生成型：先让模型写 skill 文本</td><td>必须 generationMode=agentDependent + prompt，且禁止外部 skill</td></tr>'
+  + '</table>'
+
+  + '<p class="note">对应源码：MasterAgent::OnOutboundRequest · IntentPlanner::plan / planExecution · Kernel::run / dispatch / ShapeRunner::run / callIntent / finishTurn · Parser::parse · Binding::bindParameters · IntentRunner::call · PromptBuilder::buildSystemPrompt。</p>'
+  + '</div>';
+
+  panelEl.scrollTop = 0;
+  document.body.classList.add('flow-mode');
+  history.replaceState(null, '', '#flow');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'flow'));
+}
+
+function showFile(id){
+  const f = byId[id];
+  if (!f) return;
+  currentFile = id;
+  document.body.classList.remove('flow-mode');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'map'));
+  document.querySelectorAll('.file').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  const color = layerColor(f.layer);
+  panelEl.innerHTML = '<div class="detail">'
+    + '<div class="crumb">source/…/ulincore/'+f.path+'</div>'
+    + '<h1>'+f.id+'</h1>'
+    + '<div class="meta">'
+    +   '<span class="chip c" style="--c:'+color+'">'+layerLabel(f.layer)+'</span>'
+    +   '<span class="chip">'+f.lines.toLocaleString()+' 行</span>'
+    +   '<span class="chip">'+f.role+'</span>'
+    + '</div>'
+    + '<p class="desc">'+f.desc+'</p>'
+    + '<div class="block"><h2>关键内容</h2><ul>'+f.points.map(p=>'<li>'+p+'</li>').join('')+'</ul></div>'
+    + '<div class="block"><h2>关系</h2><dl class="rel">'
+    +   '<dt>依赖</dt><dd>'+f.uses+'</dd>'
+    +   '<dt>被使用</dt><dd>'+f.usedBy+'</dd>'
+    + '</dl></div>'
+    + '<div class="pathline">实际路径：<code>'+f.path.replace(/\//g,'\\')+'</code>（相对 ulincore/）</div>'
+    + '</div>';
+  panelEl.scrollTop = 0;
+  history.replaceState(null, '', '#' + encodeURIComponent(id));
+}
+
+treeEl.addEventListener('click', e => {
+  const btn = e.target.closest('.file');
+  if (btn) showFile(btn.dataset.id);
+});
+
+panelEl.addEventListener('click', e => {
+  const card = e.target.closest('[data-jump]');
+  if (!card) return;
+  const layer = card.dataset.jump;
+  const details = treeEl.querySelector('details[data-layer="'+layer+'"]');
+  if (details) {
+    details.open = true;
+    details.scrollIntoView({block:'start', behavior:'smooth'});
+    details.style.transition = 'background .4s';
+    details.style.background = 'rgba(240,163,94,.07)';
+    setTimeout(()=>details.style.background='', 900);
+  }
+});
+
+document.getElementById('q').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('#tree .layer').forEach(layerEl => {
+    let visible = 0;
+    layerEl.querySelectorAll('.file').forEach(btn => {
+      const f = byId[btn.dataset.id];
+      const hay = (f.id+' '+f.path+' '+f.role+' '+f.desc+' '+f.points.join(' ')).toLowerCase();
+      const hit = !q || hay.includes(q);
+      btn.style.display = hit ? '' : 'none';
+      if (hit) visible++;
+    });
+    layerEl.style.display = (!q || visible) ? '' : 'none';
+    if (q) layerEl.open = true;
+  });
+});
+
+renderTree();
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    if (tab.dataset.view === 'flow') { renderFlow(); return; }
+    document.body.classList.remove('flow-mode');
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === 'map'));
+    if (currentFile && byId[currentFile]) showFile(currentFile);
+    else { history.replaceState(null, '', '#'); overview(); }
+  });
+});
+
+const deepLink = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
+if (deepLink === 'flow') renderFlow();
+else if (deepLink && byId[deepLink]) showFile(deepLink);
+else overview();
+</script>
+</body>
+</html>
