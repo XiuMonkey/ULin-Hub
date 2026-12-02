@@ -1,7 +1,7 @@
 {
   "_readme": "语法高亮规则。引擎见 source/src/shared/common/util/CodeHighlighter.cpp：对每个位置在所有规则里取\"最早命中、同位置最长者胜\"的一条，命中段套 <span style=\"color:...\">，其余原样转义。language 先经 aliases 归一（大小写不敏感、只取 fence 标签的第一个词），再查 languages；查不到就用 default。",
   "_source": "配色 = DSH 官方版 Shiki 调色板（dsh-client-ui-theme 的 shiki.css，light/dark 两套取中间值）；语言/别名集对齐官方 @deepseek-ai/dsh-client-ui-primitives 的 LANG_ALIASES（官方用 Shiki 的 TextMate 语法，本版用等价的手写正则规则，见 docs/UI-OFFICIAL-ALIGNMENT.zh-CN.md）。",
-  "_generated": "⚠️ 本文件由 misc/tools/gen-highlight-rules.js 生成，不要手改；改词表请改那个脚本再重跑。",
+  "_generated": "⚠️ 本文件由 misc/tools/gen-highlight-rules.py 生成，不要手改；改词表请改那个脚本再重跑。",
   "aliases": {
     "typescript": "typescript",
     "ts": "typescript",

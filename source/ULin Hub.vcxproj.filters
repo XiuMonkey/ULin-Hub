@@ -25,21 +25,6 @@
     <Filter Include="include\shared\common\util">
       <UniqueIdentifier>{398417ff-c127-4d9f-80e7-73656f100898}</UniqueIdentifier>
     </Filter>
-    <Filter Include="include\core">
-      <UniqueIdentifier>{170eaf9d-0ad6-434c-b26d-94f95e656d54}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="include\ExtensionSystem">
-      <UniqueIdentifier>{f53c1c6d-3782-48a2-ab5b-416fac10b347}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="include\network">
-      <UniqueIdentifier>{d4e52ece-d1fb-492a-aab9-73aa676d06e0}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="include\viewmodel">
-      <UniqueIdentifier>{5e478cc6-a51a-4332-8b90-3321b1a9cc8d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="include\VirtualClass">
-      <UniqueIdentifier>{0aad2c3a-78c8-4ad1-9e91-4b283d498364}</UniqueIdentifier>
-    </Filter>
     <Filter Include="qml">
       <UniqueIdentifier>{e6f3adb2-e6c9-4ac8-a085-2161f7d303ee}</UniqueIdentifier>
     </Filter>
@@ -61,15 +46,6 @@
     <Filter Include="src\core">
       <UniqueIdentifier>{032c04c8-3d79-4cca-8e81-4e295bd8bc72}</UniqueIdentifier>
     </Filter>
-    <Filter Include="src\ExtensionSystem">
-      <UniqueIdentifier>{f01932ce-6709-4a19-b357-fb42670a767b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="src\network">
-      <UniqueIdentifier>{663e8e98-e4bb-494d-9c5a-2859868a061b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="src\viewmodel">
-      <UniqueIdentifier>{0da4c455-2315-4db7-80a7-4f19a3a9ae8f}</UniqueIdentifier>
-    </Filter>
     <Filter Include="3rdparty\libvterm">
       <UniqueIdentifier>{b1a7c0de-4f01-4a10-8c01-000000000001}</UniqueIdentifier>
     </Filter>
@@ -84,6 +60,111 @@
     </Filter>
     <Filter Include="src\shared\common\terminal">
       <UniqueIdentifier>{b1a7c0de-4f01-4a10-8c01-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\qmlbridge">
+      <UniqueIdentifier>{DAD008E6-F2EF-5E49-BFC1-0341EAF94C8B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\ExtensionSystem">
+      <UniqueIdentifier>{FAA338AE-877B-53C2-B7A2-ADDEB0B33924}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\VirtualClass">
+      <UniqueIdentifier>{ADF781B1-EB10-53C2-AF11-102449D6BE73}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent">
+      <UniqueIdentifier>{9221F4D1-AB73-51E2-AE33-BF1CEA939297}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent\dsh">
+      <UniqueIdentifier>{8236D51E-C24B-52EA-A2EB-D043C5ED143F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent\ulincore\executor">
+      <UniqueIdentifier>{84CA3E52-DB70-5D94-B7F9-49AFB94971A0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent\ulincore\intent">
+      <UniqueIdentifier>{48F46B7C-FD4D-5537-B4ED-EEAA3EE3855E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent\ulincore\intent\resolve">
+      <UniqueIdentifier>{9E70AB44-3FA3-59BA-8490-D39D66A9EE10}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent\ulincore\intent\runner">
+      <UniqueIdentifier>{7DD676ED-0420-54F9-BB79-BCE9C855D1B2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent\ulincore\model\protocol">
+      <UniqueIdentifier>{37FE31F2-6C33-559E-A366-BE9B55DAE979}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\agent\ulincore\prompt">
+      <UniqueIdentifier>{1AE31880-A0EB-5F59-9823-94AECF5115C4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\files">
+      <UniqueIdentifier>{BBEA45D8-F0CD-523D-B52B-968ECC9E125C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\platform\win">
+      <UniqueIdentifier>{1AA2A9AF-65C7-5982-85C7-F4466BFED386}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\session\chat">
+      <UniqueIdentifier>{F5521134-A4C0-52E1-929F-1B6C87F65016}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\shell">
+      <UniqueIdentifier>{BFCEE7C0-30C1-5139-88AF-0FD790FA0269}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\common\terminal">
+      <UniqueIdentifier>{C5A64C5F-53D1-5FFB-B996-317AFA45A604}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\network">
+      <UniqueIdentifier>{8C526678-A4A1-5FA4-A955-65E3073861F0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\shared\qmlbridge">
+      <UniqueIdentifier>{C49EB9FE-D1DC-5CCD-AA29-7243F1F7C089}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\windows-64\ExtensionSystem">
+      <UniqueIdentifier>{E0D0B842-9A87-536D-B578-4C85C3942CFA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\windows-64\common\files">
+      <UniqueIdentifier>{C2A70495-1C73-5020-BB54-8AEB0FD4757B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\qmlbridge">
+      <UniqueIdentifier>{D3658CAC-206E-5D27-A9F5-0540928071E2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\ExtensionSystem">
+      <UniqueIdentifier>{120843D3-4DEF-55BF-8442-9894C8DDD89B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent">
+      <UniqueIdentifier>{6662E565-FE71-55B6-A2DB-2A262A3A5C8C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\dsh">
+      <UniqueIdentifier>{E9A8377C-BC31-5BD3-848C-5ED2F5225161}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\ulincore\executor">
+      <UniqueIdentifier>{5833811E-55B9-5C26-AB41-46076BF2C60D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\ulincore\intent">
+      <UniqueIdentifier>{F4292810-20A6-517D-BD71-FDC9E823C9CB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\ulincore\intent\resolve">
+      <UniqueIdentifier>{D691508F-2B19-5016-B083-A06F9D0FA1C0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\ulincore\intent\runner">
+      <UniqueIdentifier>{4564D7E1-4EB3-55AE-A5E2-E20CE8BDB18A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\ulincore\model\protocol">
+      <UniqueIdentifier>{7C61746D-B4A9-5AFB-A7BA-C744993B1244}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\ulincore\prompt">
+      <UniqueIdentifier>{EAC98D47-1205-5F3F-95EB-E5848F63B2CE}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\files">
+      <UniqueIdentifier>{3DF67AE1-55E1-5B36-975C-4097B48CB1E2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\platform\win">
+      <UniqueIdentifier>{C29AA78C-BEB2-5928-AF9E-87DD05549A48}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\shell">
+      <UniqueIdentifier>{38288A3F-9C9A-5B9B-B57B-387C178C59C7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\qmlbridge">
+      <UniqueIdentifier>{4B0CFD40-3CCC-52B7-AC2D-8A13139B0FFB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\windows-64\common\files">
+      <UniqueIdentifier>{268FA44F-DE3A-5CF3-BC5B-3F7ED6D16016}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -183,9 +264,6 @@
     <ClCompile Include="src\shared\common\util\CommonRegistry.cpp">
       <Filter>src\shared\common\util</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\util\MarkdownPreprocess.cpp">
-      <Filter>src\shared\common\util</Filter>
-    </ClCompile>
     <ClCompile Include="src\shared\common\appearance\InteractionHandler.cpp">
       <Filter>src\shared\common\appearance</Filter>
     </ClCompile>
@@ -219,9 +297,6 @@
     <ClCompile Include="src\shared\common\agent\ModelSelectionService.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\tool\UlinCoreBuiltinTools.cpp">
-      <Filter>src\shared\common\agent</Filter>
-    </ClCompile>
     <ClCompile Include="src\shared\common\agent\ulincore\model\EchoModel.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
@@ -232,9 +307,6 @@
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
     <ClCompile Include="src\shared\common\agent\ulincore\core\Session.cpp">
-      <Filter>src\shared\common\agent</Filter>
-    </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\tool\UlinCoreTool.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
     <ClCompile Include="src\shared\common\agent\ulincore\types\Types.cpp">
@@ -324,6 +396,43 @@
     <ClCompile Include="src\shared\qmlbridge\TerminalVtModel.cpp">
       <Filter>src\qmlbridge</Filter>
     </ClCompile>
+    <ClCompile Include="src\shared\common\agent\AgentManager.cpp"><Filter>src\shared\common\agent</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\dsh\CommandController.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\dsh\DshMasterAgent.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\dsh\DshPromptClient.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\executor\BuiltinExecutors.cpp"><Filter>src\shared\common\agent\ulincore\executor</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\executor\BuiltinIntents.cpp"><Filter>src\shared\common\agent\ulincore\executor</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\executor\JsExecutor.cpp"><Filter>src\shared\common\agent\ulincore\executor</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\executor\NativeExecutor.cpp"><Filter>src\shared\common\agent\ulincore\executor</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\executor\TerminalExecutor.cpp"><Filter>src\shared\common\agent\ulincore\executor</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\Intent.cpp"><Filter>src\shared\common\agent\ulincore\intent</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\IntentRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\IntentStore.cpp"><Filter>src\shared\common\agent\ulincore\intent</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\Binding.cpp"><Filter>src\shared\common\agent\ulincore\intent\resolve</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\IntentPlanner.cpp"><Filter>src\shared\common\agent\ulincore\intent\resolve</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\InvocationParser.cpp"><Filter>src\shared\common\agent\ulincore\intent\resolve</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\CallScheduler.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\ContentRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\DefinitionRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\DirectExecutionRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\FillRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\FillerRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\GenerationRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\ModelRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\ShapeRunner.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\TurnInvoker.cpp"><Filter>src\shared\common\agent\ulincore\intent\runner</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\model\protocol\ModelProtocol.cpp"><Filter>src\shared\common\agent\ulincore\model\protocol</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\prompt\PromptBuilder.cpp"><Filter>src\shared\common\agent\ulincore\prompt</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\files\FileBrowserService.cpp"><Filter>src\shared\common\files</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\shell\PanelBarDockModel.cpp"><Filter>src\shared\common\shell</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\util\ArchiveExtractor.cpp"><Filter>src\shared\common\util</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\util\Debugger.cpp"><Filter>src\shared\common\util</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\util\UrlInput.cpp"><Filter>src\shared\common\util</Filter></ClCompile>
+    <ClCompile Include="src\shared\qmlbridge\FileBrowserBridge.cpp"><Filter>src\shared\qmlbridge</Filter></ClCompile>
+    <ClCompile Include="src\shared\qmlbridge\TerminalBridge.cpp"><Filter>src\shared\qmlbridge</Filter></ClCompile>
+    <ClCompile Include="src\shared\qmlbridge\UrlInputBridge.cpp"><Filter>src\shared\qmlbridge</Filter></ClCompile>
+    <ClCompile Include="src\windows-64\common\files\OfficeConverter.cpp"><Filter>src\windows-64\common\files</Filter></ClCompile>
+    <ClCompile Include="src\windows-64\common\files\OfficeTextExtractor.cpp"><Filter>src\windows-64\common\files</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\shared\common\agent\AgentEventParser.h">
@@ -350,9 +459,6 @@
     <ClInclude Include="include\windows-64\ExtensionSystem\ExtensionInstallTask.h">
       <Filter>src\core</Filter>
     </ClInclude>
-    <ClInclude Include="include\windows-64\ExtensionSystem\ExtensionToolHost.h">
-      <Filter>src\core</Filter>
-    </ClInclude>
     <ClInclude Include="include\shared\common\util\CodeHighlighter.h">
       <Filter>include\shared\common\util</Filter>
     </ClInclude>
@@ -373,9 +479,6 @@
     </ClInclude>
     <ClInclude Include="include\windows-64\ExtensionSystem\HostExports.h">
       <Filter>src\core</Filter>
-    </ClInclude>
-    <ClInclude Include="include\windows-64\ExtensionSystem\DshHostPlugin.h">
-      <Filter>include\ExtensionSystem</Filter>
     </ClInclude>
     <ClInclude Include="include\shared\common\util\HostIndex.h">
       <Filter>include\shared\common\util</Filter>
@@ -407,13 +510,7 @@
     <ClInclude Include="include\shared\common\agent\ModelSelectionService.h">
       <Filter>include\shared\common\agent</Filter>
     </ClInclude>
-    <ClInclude Include="include\shared\common\agent\ulincore\tool\UlinCoreBuiltinTools.h">
-      <Filter>include\shared\common\agent</Filter>
-    </ClInclude>
     <ClInclude Include="include\shared\common\agent\ulincore\core\Journal.h">
-      <Filter>include\shared\common\agent</Filter>
-    </ClInclude>
-    <ClInclude Include="include\shared\common\agent\ulincore\tool\UlinCoreTool.h">
       <Filter>include\shared\common\agent</Filter>
     </ClInclude>
     <ClInclude Include="include\shared\common\agent\ulincore\types\Types.h">
@@ -507,6 +604,59 @@
     <ClInclude Include="include\shared\qmlbridge\BridgeCommon.h"><Filter>include\qmlbridge</Filter></ClInclude>
     <ClInclude Include="include\shared\common\appearance\ThemeTokens.h"><Filter>include\shared\common\appearance</Filter></ClInclude>
     <ClInclude Include="include\shared\common\terminal\TerminalProtocolState.h"><Filter>include\shared\common\terminal</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualBlockBackendHost.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualConnectionManager.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualHostServices.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualMain.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualMasterAgent.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualPlugin.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualTheme.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualTranslation.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualUiHost.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualUlinCoreExecutorHost.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\BuiltinMarker.h"><Filter>include\shared\common\agent\dsh\pluginmarket</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PluginMarketProgress.h"><Filter>include\shared\common\agent\dsh\pluginmarket</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\executor\BuiltinExecutors.h"><Filter>include\shared\common\agent\ulincore\executor</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\executor\BuiltinIntents.h"><Filter>include\shared\common\agent\ulincore\executor</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\executor\JsExecutor.h"><Filter>include\shared\common\agent\ulincore\executor</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\executor\NativeExecutor.h"><Filter>include\shared\common\agent\ulincore\executor</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\executor\TerminalExecutor.h"><Filter>include\shared\common\agent\ulincore\executor</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\Intent.h"><Filter>include\shared\common\agent\ulincore\intent</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\IntentInvocation.h"><Filter>include\shared\common\agent\ulincore\intent</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\IntentRunner.h"><Filter>include\shared\common\agent\ulincore\intent</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\IntentStore.h"><Filter>include\shared\common\agent\ulincore\intent</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\resolve\Binding.h"><Filter>include\shared\common\agent\ulincore\intent\resolve</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\resolve\IntentPlanner.h"><Filter>include\shared\common\agent\ulincore\intent\resolve</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\resolve\InvocationParser.h"><Filter>include\shared\common\agent\ulincore\intent\resolve</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\CallScheduler.h"><Filter>include\shared\common\agent\ulincore\intent\runner</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\ContentRunner.h"><Filter>include\shared\common\agent\ulincore\intent\runner</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\FillerRunner.h"><Filter>include\shared\common\agent\ulincore\intent\runner</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\RunnerSet.h"><Filter>include\shared\common\agent\ulincore\intent\runner</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\RunnerSupport.h"><Filter>include\shared\common\agent\ulincore\intent\runner</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\TurnInvoker.h"><Filter>include\shared\common\agent\ulincore\intent\runner</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\model\protocol\ModelProtocol.h"><Filter>include\shared\common\agent\ulincore\model\protocol</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\prompt\PromptBuilder.h"><Filter>include\shared\common\agent\ulincore\prompt</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\prompt\PromptContract.h"><Filter>include\shared\common\agent\ulincore\prompt</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\session\EventRecord.h"><Filter>include\shared\common\session</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\session\SessionProjectionState.h"><Filter>include\shared\common\session</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\session\chat\ChatControllerInternal.h"><Filter>include\shared\common\session\chat</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\ArchiveExtractor.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\ColorText.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\Debugger.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\EnvPath.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\FileOps.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\Format.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\Json.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\Process.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\RuntimeDirs.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\Thread.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\UrlInput.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\util\WebEngineEnv.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\network\SessionCommands.h"><Filter>include\shared\network</Filter></ClInclude>
+    <ClInclude Include="include\shared\qmlbridge\BridgeControllers.h"><Filter>include\shared\qmlbridge</Filter></ClInclude>
+    <ClInclude Include="include\windows-64\ExtensionSystem\ExtensionDllLoader.h"><Filter>include\windows-64\ExtensionSystem</Filter></ClInclude>
+    <ClInclude Include="include\windows-64\common\files\OfficeConverter.h"><Filter>include\windows-64\common\files</Filter></ClInclude>
+    <ClInclude Include="include\windows-64\common\files\OfficeTextExtractor.h"><Filter>include\windows-64\common\files</Filter></ClInclude>
     <QtMoc Include="include\shared\qmlbridge\ThemeController.h">
       <Filter>include\qmlbridge</Filter>
     </QtMoc>
@@ -554,6 +704,15 @@
     <QtMoc Include="include\shared\qmlbridge\TerminalVtModel.h">
       <Filter>include\qmlbridge</Filter>
     </QtMoc>
+    <QtMoc Include="include\shared\common\agent\AgentManager.h"><Filter>include\shared\common\agent</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\agent\dsh\CommandController.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\agent\dsh\DshMasterAgent.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\agent\dsh\DshPromptClient.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\files\FileBrowserService.h"><Filter>include\shared\common\files</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\shell\PanelBarDockModel.h"><Filter>include\shared\common\shell</Filter></QtMoc>
+    <QtMoc Include="include\shared\qmlbridge\FileBrowserBridge.h"><Filter>include\shared\qmlbridge</Filter></QtMoc>
+    <QtMoc Include="include\shared\qmlbridge\TerminalBridge.h"><Filter>include\shared\qmlbridge</Filter></QtMoc>
+    <QtMoc Include="include\shared\qmlbridge\UrlInputBridge.h"><Filter>include\shared\qmlbridge</Filter></QtMoc>
   </ItemGroup>
   <ItemGroup>
     <QtRcc Include="..\assets\resources\ulinhub.qrc">

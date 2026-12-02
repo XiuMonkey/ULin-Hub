@@ -180,7 +180,7 @@ $node = 'assets\resources\server\node.exe'          # 仓库自带 node，不用
 | `source/qml/skin/chat/CodeBlock.qml` | 官方块形态：radius 16、banner 34px（11px 等宽字 + 复制键 + 0.5 分隔线）、正文 padding 16、代码 **11px**、去掉 1px 硬描边、底色 `codeBlockBg` | `markdown/CodeBlock.module.css` |
 | `source/qml/skin/chat/AgentBubble.qml` / `UserBubble.qml` | 正文字号：试过 14px（官方 markdown base），按用户口径**已还原为 13px** | 见 §4.1 |
 | `assets/resources/config/highlight-rules.json` | 语法高亮：从手写 18 语言/110 条规则，改为**生成器产物** 39 语言 / 377 规则 / 134 别名（配色全部走官方 Shiki 9 色）；C++ 侧新增 fence 标签别名归一（`py`/`js`/`c++` 等一律落位）。详见 [SYNTAX-HIGHLIGHTING.zh-CN.md](SYNTAX-HIGHLIGHTING.zh-CN.md) | `shiki.css` + 官方 `LANG_ALIASES` |
-| `misc/tools/gen-highlight-rules.js`（新） | 高亮规则生成器：改词表 → 重跑 → 产物 JSON（避免手改 54 KB 规则表） | 同上 |
+| `misc/tools/gen-highlight-rules.py`（新） | 高亮规则生成器：改词表 → 重跑 → 产物 JSON（避免手改 54 KB 规则表）；`--check` 给 CI 校验产物与脚本是否一致 | 同上 |
 | `source/qml/basic/chat/MessageListView.qml` | 「加载更多」胶囊 0.5px 环 | 同上 |
 
 ### 4.1 按用户要求还原的三处（别再改回去）

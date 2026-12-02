@@ -27,7 +27,6 @@ Window {
     property real dropT: fileDropArea.containsDrag ? 1 : 0
     Behavior on dropT { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
-
     Component.onCompleted: {
         // 高 DPI 小屏（2560x1600 @200% => 逻辑仅 1280x800）上任何写死的宽/高都会让窗口超出屏幕，
         // 一律以可用桌面为上限
@@ -69,7 +68,6 @@ Window {
             anchors.fill: parent
             source: Style.url("skin/window/Backdrop.qml")
         }
-
 
         Column {
             id: mainColumn

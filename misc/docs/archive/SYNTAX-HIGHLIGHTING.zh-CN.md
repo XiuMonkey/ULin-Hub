@@ -82,7 +82,7 @@ light + dark 两套）。本版把这 9 组色按 light/dark 取中间值落进�
 | --- | --- |
 | `assets/resources/config/highlight-rules.json` | **生成产物**（39 语言 / 377 规则 / 134 别名 / 54 KB），编进 qrc：`:/ULinHub/config/highlight-rules.json`。**规则只写角色，不写颜色** |
 | `assets/resources/styles/theme-{light,dark}.json` | **颜色的唯一来源**：`syntaxKeyword / syntaxString / syntaxComment / syntaxConstant / syntaxFunction / syntaxVariable / syntaxPunct` 七个键，亮/暗各一套 |
-| `misc/tools/gen-highlight-rules.js` | **规则生成器**（改词表只改这里，再重跑） |
+| `misc/tools/gen-highlight-rules.py` | **规则生成器**（改词表只改这里，再重跑；`--check` 供 CI 校验产物有没有被手改） |
 | `source/src/common/util/CodeHighlighter.cpp` | 引擎：加载规则 + 别名归一 + 角色→颜色（按当前主题）+ 贪心扫描 + 缓存 |
 | `source/src/common/session/MessageListModel.cpp` | `invalidateSegmentParts()`：换肤后让代码块按新配色重建 |
 | `source/src/qmlbridge/ThemeBridge.cpp` | 主题装载/切换时把 `syntax*` 推给高亮器（`setThemeColors`） |
@@ -168,11 +168,10 @@ dockerfile  make  cmake  proto  graphql  hcl（tf）  http  bat（batch/cmd）  
 ## 3. 加一门语言（三步）
 
 ```powershell
-# ① 改词表：misc/tools/gen-highlight-rules.js 里加一个 def('mylang', () => […rules])
-#    或者复用 cFamily('mylang', { preprocessor, call, member, consts, types, kws, builtins })
+# ① 改词表：misc/tools/gen-highlight-rules.py 里加一个 def_lang('mylang', _mylang)
+#    或者复用 c_family({ preprocessor, call, member, consts, types, kws, builtins })
 #    （同时把 fence 别名加进 ALIASES）
-$node = 'assets\resources\server\node.exe'
-& $node misc\tools\gen-highlight-rules.js          # ② 重新生成 JSON
+python misc/tools/gen-highlight-rules.py           # ② 重新生成 JSON
 ```
 ```powershell
 # ③ 自检（会验证所有规则能被 PCRE2 编译 + 别名归一 + 若干回归点）

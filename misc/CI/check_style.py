@@ -2,7 +2,7 @@
 """ULin Hub 代码规范静态检查。
 
 规则来源：misc/docs/Regulation/CODE-STYLE.md 第 6 节。
-本脚本只报告，不修改文件。
+默认只报告；加 --fix 时只修「改完不可能改变语义」的规则（F-2 / F-4 / EOL）。
 
 默认检查：
   F-1  函数签名 / 调用跨行（'(' 在行尾，')' 在后续行）
@@ -20,6 +20,7 @@
   python misc/CI/check_style.py source/qml              # 检查目录
   python misc/CI/check_style.py --changed-only          # 只检查本次改动
   python misc/CI/check_style.py --ci                    # 本地提交前 / CI 通用入口
+  python misc/CI/check_style.py --fix --changed-only     # 先修再报，修完的样子就是会入库的样子
   python misc/CI/check_style.py --strict --layout       # 告警也当失败
 """
 
@@ -531,20 +532,27 @@ def check_f3(path: Path, lines: list[str], rel: str, max_line: int) -> list[Issu
     return issues
 
 
+def comment_needs_space(body: str) -> bool:
+    """`//` 之后是否缺那 1 个空格。
+
+    check_f4 与 --fix 共用同一判定，避免"报告说缺、修的时候判成不缺"。
+    """
+    if not body:
+        return False
+    if body[0] in (" ", "\t"):
+        return False
+    if body.startswith(("/", "!", "<")):
+        return False
+    return not COMMENT_DIRECTIVE.match(body)
+
+
 def check_f4(infos: list[LineInfo], rel: str) -> list[Issue]:
     issues: list[Issue] = []
     for index, info in enumerate(infos):
         for _column, body in info.comments:
-            if not body:
-                continue
-            if body[0] in (" ", "\t"):
-                continue
-            if body.startswith(("/", "!", "<")):
-                continue
-            if COMMENT_DIRECTIVE.match(body):
-                continue
-            issues.append(Issue(rel, index + 1, "F-4", "warning",
-                                "注释符号后应保留 1 个空格：// 说明"))
+            if comment_needs_space(body):
+                issues.append(Issue(rel, index + 1, "F-4", "warning",
+                                    "注释符号后应保留 1 个空格：// 说明"))
     return issues
 
 
@@ -585,6 +593,114 @@ def check_file(path: Path, root: Path, args: argparse.Namespace,
         ]
 
     return issues
+
+
+# ------------------------------------------------------------------
+# 自动修复
+# ------------------------------------------------------------------
+# 只收"改完不可能改变语义"的规则：
+#   F-2  连续空行 → 折叠成 1 行
+#   F-4  //说明   → // 说明
+#   EOL  行尾     → 按 .gitattributes 归一
+# 其余规则（F-1 跨行签名、F-3 行宽/缩进、C-3 注释位置、C-4 注释密度）
+# 要么需要重新排版、要么需要判断"注释该不该留"，交给人和格式化工具。
+FIXABLE_RULES = {"F-2", "F-4", "EOL"}
+MAX_FIX_PASSES = 5
+
+
+def desired_newline(path: Path, data: bytes) -> str:
+    ext = path.suffix.lower()
+    if ext in CRLF_EXTS:
+        return "\r\n"
+    if ext in LF_EXTS:
+        return "\n"
+    return "\r\n" if data.count(b"\r\n") else "\n"
+
+
+def split_for_fix(text: str) -> tuple[list[str], bool]:
+    """切行并记住"原文是否以换行结尾"，写回时原样保留。"""
+    return text.splitlines(), text.endswith(("\n", "\r"))
+
+
+def apply_line_fixes(lines: list[str], infos: list[LineInfo],
+                     issues: list[Issue]) -> tuple[list[str], set[str]]:
+    """按报告的行号修 F-2 / F-4；返回新行与命中过的规则。
+
+    行号来自本轮扫描，所以一轮只动一类问题，多轮由调用方循环。
+    """
+    applied: set[str] = set()
+    drop: set[int] = set()
+    spacing: set[int] = set()
+    for issue in issues:
+        index = issue.line - 1
+        if not 0 <= index < len(lines):
+            continue
+        if issue.rule == "F-2":
+            drop.add(index)
+            applied.add("F-2")
+        elif issue.rule == "F-4":
+            spacing.add(index)
+            applied.add("F-4")
+
+    for index in spacing:
+        line = lines[index]
+        inserts = [
+            column + 2
+            for column, body in infos[index].comments
+            if comment_needs_space(body)
+        ]
+        # 从右往左插，避免前面的插入把后面的列号挤偏。
+        for column in sorted(inserts, reverse=True):
+            line = line[:column] + " " + line[column:]
+        lines[index] = line
+
+    if drop:
+        lines = [line for index, line in enumerate(lines) if index not in drop]
+    return lines, applied
+
+
+def fix_file(path: Path, root: Path, args: argparse.Namespace,
+             ranges: set[tuple[int, int]] | None = None) -> tuple[list[Issue], set[str]]:
+    """就地修复能修的，返回（修完后仍存在的问题，修过的规则集合）。"""
+    applied: set[str] = set()
+
+    for _ in range(MAX_FIX_PASSES):
+        issues = check_file(path, root, args, ranges)
+        fixable = [issue for issue in issues if issue.rule in FIXABLE_RULES]
+        if not fixable:
+            break
+
+        data = path.read_bytes()
+        bom = data.startswith(b"\xef\xbb\xbf")
+        text = read_text(path)
+        if text is None:
+            break
+
+        lines, trailing = split_for_fix(text)
+        scanner = LineScanner(path.suffix.lower())
+        infos = [scanner.scan(line) for line in lines]
+
+        eol = any(issue.rule == "EOL" for issue in fixable)
+        lines, line_rules = apply_line_fixes(lines, infos, fixable)
+        applied |= line_rules
+
+        newline = desired_newline(path, data)
+        body = newline.join(lines) + (newline if trailing and lines else "")
+        out = body.encode("utf-8")
+        if bom:
+            out = b"\xef\xbb\xbf" + out
+        # 工作区已经是对的（比如 EOL 只是索引里的旧字节）时不再写，避免空转。
+        if out == data:
+            if eol:
+                applied.add("EOL")
+                print(f"{relative(path, root)}：EOL 问题在 git 索引里，"
+                      f"跑一次 `git add --renormalize .` 再复查")
+            break
+        path.write_bytes(out)
+        if eol:
+            applied.add("EOL")
+
+    return check_file(path, root, args, ranges), applied
 
 
 def print_report(issues: list[Issue], files: int, summary: bool = False) -> tuple[int, int]:
@@ -642,6 +758,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="只报告，始终返回 0")
     parser.add_argument("--summary", action="store_true",
                         help="错误逐条列出，警告只输出按规则汇总")
+    parser.add_argument("--fix", action="store_true",
+                        help="就地修复可机械修的规则（F-2 连续空行、F-4 注释空格、EOL 行尾）")
     parser.add_argument("--layout", action="store_true",
                         help="同时检查 F-3 行宽/缩进")
     parser.add_argument("--no-eol", dest="eol", action="store_false",
@@ -681,11 +799,34 @@ def main(argv: list[str]) -> int:
         return 0
 
     all_issues: list[Issue] = []
+    fixed: list[tuple[str, set[str]]] = []
     for path in files:
-        all_issues.extend(check_file(path, root, args, ranges_by_file.get(path)))
+        if args.fix:
+            remaining, applied = fix_file(path, root, args, ranges_by_file.get(path))
+            if applied:
+                fixed.append((relative(path, root), applied))
+            all_issues.extend(remaining)
+        else:
+            all_issues.extend(check_file(path, root, args, ranges_by_file.get(path)))
+
+    if fixed:
+        print(f"已自动修复 {len(fixed)} 个文件：")
+        for rel, rules in sorted(fixed):
+            print(f"  {rel}  ({'、'.join(sorted(rules))})")
+        print()
 
     errors, warnings = print_report(all_issues, len(files), args.summary)
 
+    if errors:
+        if not args.fix:
+            auto = sorted({issue.rule for issue in all_issues
+                           if issue.severity == "error" and issue.rule in FIXABLE_RULES})
+            if auto:
+                print(f"可自动修复：{'、'.join(auto)} —— 重跑时加 --fix")
+        manual = sorted({issue.rule for issue in all_issues
+                         if issue.severity == "error" and issue.rule not in FIXABLE_RULES})
+        if manual:
+            print(f"需人工处理（--fix 不覆盖）：{'、'.join(manual)}")
     if args.report_only:
         return 0
     if errors:

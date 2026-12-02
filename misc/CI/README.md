@@ -79,21 +79,41 @@ python misc/CI/check_style.py source/src/windows-64
 
 # 告警也当失败；同时检查 F-3 行宽/缩进
 python misc/CI/check_style.py --strict --layout
+
+# 先把能机械修的修掉，再报告剩下的
+python misc/CI/check_style.py --fix --changed-only
 ```
 
 退出码：`0` 无错误；`1` 有错误（`--strict` 时告警也算）；`--report-only` 始终返回 `0`。
 
+### `--fix` 修什么、不修什么
+
+只收「改完不可能改变语义」的规则，其余必须人看：
+
+| 规则 | `--fix` | 怎么修 |
+|---|---|---|
+| F-2 连续空行 | ✅ | 折叠成 1 行 |
+| F-4 `//说明` | ✅ | 补 1 个空格；`///`、`//!`、`//NOLINT` 不动 |
+| EOL 行尾 | ✅ | 按 `.gitattributes` 归一（LF / CRLF） |
+| F-1 跨行签名 | ❌ | 合并成一行可能超行宽，需要重新排版 |
+| F-3 行宽/缩进 | ❌ | 断行位置得看语义 |
+| C-3 注释位置 | ❌ | 该上移还是删掉，只有作者知道 |
+| C-4 注释密度 | ❌ | 补注释不是格式化能做的事 |
+
+修完会重扫一遍再输出，所以「`--fix` 之后还剩什么」就是提交后 CI 会看到的东西。
+EOL 如果只在 git 索引里（工作区已经是对的），脚本会提示跑 `git add --renormalize .`。
+
 ## 检查项
 
-| 规则 | 内容 | 级别 | 说明 |
-|---|---|---|---|
-| F-1 | 函数签名/调用跨行（`(` 在行尾，`)` 在后续行） | error | 控制语句、强转、跨行字符串字面量不报 |
-| F-2 | 连续空行超过 1 行 | error | 对应 CODE-STYLE F-2 |
-| C-4 | 单文件注释密度超出 [10%, 30%] | warning | `.h` 低于 10% 按 C-4 豁免处理 |
-| C-3 | 纯注释行夹在连续代码行之间 | warning | 结构行（`{`、`}`、`public:` 等）不算代码行 |
-| F-4 | 注释符号后缺少空格（`//说明`） | warning | `///`、`//!`、`//NOLINT` 等工具指令除外 |
-| EOL | 源码行尾不符合 `.gitattributes` | error | 读 git 索引，不按本地 checkout 的 CRLF 误报；未跟踪文件跳过 |
-| F-3 | 行宽 > 140、C++ 空格缩进、QML Tab 缩进 | warning | 仅 `--layout` 时启用 |
+| 规则 | 内容 | 级别 | `--fix` | 说明 |
+|---|---|---|---|---|
+| F-1 | 函数签名/调用跨行（`(` 在行尾，`)` 在后续行） | error | 否 | 控制语句、强转、跨行字符串字面量不报 |
+| F-2 | 连续空行超过 1 行 | error | 是 | 对应 CODE-STYLE F-2 |
+| C-4 | 单文件注释密度超出 [10%, 30%] | warning | 否 | `.h` 低于 10% 按 C-4 豁免处理 |
+| C-3 | 纯注释行夹在连续代码行之间 | warning | 否 | 结构行（`{`、`}`、`public:` 等）不算代码行 |
+| F-4 | 注释符号后缺少空格（`//说明`） | warning | 是 | `///`、`//!`、`//NOLINT` 等工具指令除外 |
+| EOL | 源码行尾不符合 `.gitattributes` | error | 是 | 读 git 索引，不按本地 checkout 的 CRLF 误报；未跟踪文件跳过 |
+| F-3 | 行宽 > 140、C++ 空格缩进、QML Tab 缩进 | warning | 否 | 仅 `--layout` 时启用 |
 
 `--changed-only` 只报告本次 diff 新增/修改行上的问题；`C-4`、`EOL`、`IO` 是文件级规则，仍按整文件检查。未跟踪的新文件会整文件检查。
 
@@ -101,19 +121,65 @@ python misc/CI/check_style.py --strict --layout
 
 ## CI
 
-`ci.yml` 现在三个 job，每个 job 只有一行调用：
+`ci.yml` 现在五个 job，每个 job 只有一行调用：
 
 | job | 平台 | 调用 |
 |---|---|---|
 | `test` | `windows-latest` | `pwsh -File misc/CI/run-tests.ps1 -Config Release` |
 | `style` | `ubuntu-latest` | `bash misc/CI/run-style.sh` |
 | `stats` | `ubuntu-latest` | `python3 misc/CI/line_stats.py --top 10` |
+| `build-files` | `ubuntu-latest` | `python3 misc/tools/vcxproj-sync.py` |
+| `generated` | `ubuntu-latest` | `python3 misc/tools/gen-highlight-rules.py --check` |
 
 action 只负责装工具链（Qt 完整安装、MSVC 环境），怎么用工具链由脚本决定。
 `style` job 用 `fetch-depth: 0` 检出，才能按 `BASE_SHA` 做 diff；浅克隆时脚本会退到
 `HEAD^` 或全量报告。
 
+CI 里**只检查、不回写**：runner 的工作区是临时的，改动推不回去；要真自动提交就得给
+`contents: write` 令牌、处理 fork PR 没有权限的情况，还会让每次 push 多一次机器人提交并
+再次触发流水线。规范问题的修复留在提交前：本地跑 `--fix`，改完的样子就是入库的样子。
+
+`build-files` 盯的是另一件事：CMake 侧用 `GLOB_RECURSE` 自动收文件，`.vcxproj` 靠手工列举，
+新增一个 `.cpp` 时很容易只改一边。工具在 `misc/tools/vcxproj-sync.py`：
+
+```bash
+python misc/tools/vcxproj-sync.py                       # 检查（CI 跑的就是这条）
+python misc/tools/vcxproj-sync.py --fix                 # 补齐/删除条目，顺带同步 .filters
+python misc/tools/vcxproj-sync.py --fix --fix-headers   # 连未引用的头也补上
+```
+
+它把磁盘当事实源，两个方向都查，而不只是"文件在不在"：
+
+| 方向 | 规则 | 级别 |
+|---|---|---|
+| 该列没列 | `MISSING-UNIT` 少编一个单元、`MISSING-MOC` 缺 moc、`UNREFERENCED` 头完全没被引用 | error |
+| 列了不该列 | `STALE` 文件不存在、`EXTRA-UNIT` 超出本工程扫描范围、`KIND-MISMATCH` item 类型与文件种类不符 | error |
+| 重复引用 | `DUPLICATE` 同类型重复、`DUPLICATE-KIND` 同一文件挂在多种 item 上 | error |
+| 写法 | `PATH-STYLE` 用 `/` 或 `..` 相对段、`CASE-MISMATCH` 大小写与磁盘不符 | warning |
+| 分组 | `FILTERS-MISS/ORPHAN/DUP/NODEF/EMPTY`（只影响 VS 里的显示） | warning |
+| 范围 | `ROOTS-DRIFT` 工具的扫描目录与 CMake glob 不一致 | error |
+
+`UNREFERENCED` 默认按错误处理（要求工程把头文件也列全），确认只是内部头时加
+`--allow-unlisted-headers` 降为警告。重复判定按归一化路径（斜杠、大小写、`..` 段都折算），
+所以同一文件写成两种样子也能识别。
+
+`filters` 的分组是**手写分类**（`测试用例\跨平台`），不等于文件所在目录：工具按条目里真实的
+`<Filter>` 比对，只有新建条目才用目录兜底；GUID 由分组名派生，重复跑不会改出新的。
+
+`generated` 管的是生成产物：`assets/resources/config/highlight-rules.json` 由
+`misc/tools/gen-highlight-rules.py` 展开词表得到（39 种语言 / 377 条规则 / 54 KB），
+运行时从 qrc 装载，是代码块高亮的唯一来源。
+
+```bash
+python misc/tools/gen-highlight-rules.py            # 改完词表后重新生成
+python misc/tools/gen-highlight-rules.py --check    # 只比对，不写文件（CI 跑的就是这条）
+```
+
+手改那个 JSON 能跑，但下次有人改词表重跑就会把手改冲掉，而且没有任何提示 —— 所以 CI 用
+`--check` 比对「脚本渲染出来的文本」与「磁盘上的文件」，不一致直接失败。`--check` 不写文件，
+runner 上没有副作用。
+
 ## 注意
 
-- 工具只报告，不自动修改文件；修复仍按 CODE-STYLE.md 由人工或子代理执行。
+- 默认只报告；`--fix` 只覆盖 F-2 / F-4 / EOL 三条，其余仍按 CODE-STYLE.md 由人工处理。
 - 注释密度按“非空行中的纯注释行 /（纯注释行 + 代码行）”计算；块注释、QML 字符串里的 `//` 不会被误判为行注释。

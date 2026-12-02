@@ -1,6 +1,6 @@
 name: CI
 
-# 工作流只做三件事：检出、装工具链（action）、调 misc/CI 下的入口脚本。
+# 工作流只做五件事：检出、装工具链（action）、调 misc/CI 下的入口脚本。
 # 具体怎么找 Qt/ninja/cl、怎么配 CMake、怎么跑 ctest、基线怎么选，
 # 全在 misc/CI/run-tests.ps1 与 misc/CI/check_style.py --ci 里，
 # 本地跑同一条命令得到同样的行为。
@@ -73,3 +73,32 @@ jobs:
       # 这里不需要再 echo 一遍。只读，不阻断。
       - name: Count lines
         run: python3 misc/CI/line_stats.py --top 10
+
+  build-files:
+    name: Build file alignment
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # CMake 侧是 GLOB_RECURSE，天然跟磁盘一致；这里盯的是手工维护的 .vcxproj。
+      # 双向比对：该列的有没有漏（ClCompile / QtMoc / ClInclude）、列了的有没有失效或超范围、
+      # 同一文件有没有重复挂在多种 item 上、写法是否规范、filters 分组是否对齐，
+      # 以及工具的扫描范围是否还与 CMake 的 glob 一致。
+      # 不装 Qt/MSVC，纯文本比对，几秒跑完。
+      - name: Check vcxproj against disk
+        run: python3 misc/tools/vcxproj-sync.py
+
+  generated:
+    name: Generated files in sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # highlight-rules.json 是生成产物（54 KB / 377 条规则），手改会静默偏离脚本，
+      # 下一个人改词表重跑时又把他的手改冲掉。这里只比对，不写文件。
+      - name: Check highlight rules
+        run: python3 misc/tools/gen-highlight-rules.py --check
