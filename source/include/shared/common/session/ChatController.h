@@ -359,9 +359,6 @@ private:
 	// 是否发生过行数收束（本地记录里可能还藏着未显示的旧行）。
 	// 加载更多时如果服务端已经没有更早记录，就用它把藏起来的行重新展开。
 	bool m_rowsTrimmed = false;
-	// 模型行 → 创建该行时的 record seq；收束时据此把旧行的原始 records 也裁掉（只留本地文件）。
-	// 与 MessageListModel 的 m_rows 一一对应（重建/追加时维护，收束时同步裁剪）。
-	QVector<int> m_rowSeqs;
 	bool m_sessionLoading = false;
 	bool m_streaming = false;
 	bool m_cancelPending = false;

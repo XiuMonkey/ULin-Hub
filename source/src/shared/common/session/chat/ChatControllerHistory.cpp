@@ -119,51 +119,42 @@ void ChatController::loadOlder()
 			m_loadingOlder = false;
 
 			const QJsonArray older = SessionCommands::legacyRecords(page.value(QStringLiteral("records")).toArray());
-			if (older.isEmpty()) {
-				if (m_rowsTrimmed) {
-					// 服务端没有更早的记录了，但本地记录里还藏着被 60 行收束裁掉的行：
-					// 重新按全量记录 rebuild 一次，把它们展开，否则这部分历史永远翻不出来。
-					m_hasOlder = false;
-					emit olderPrepended();
-					rebuildFromRecords(m_historyRecords, false);
+			const bool hasOlderPage = !older.isEmpty();
+			if (hasOlderPage) {
+				// 服务端分页在边界上可能回带已经存在的记录；按 seq 去重后再前置。
+				QSet<int> seenSeqs;
+				for (const QJsonValue& value : m_historyRecords) {
+					const int seq = recordSeq(value);
+					if (seq > 0)
+						seenSeqs.insert(seq);
+				}
+				QJsonArray merged;  // 旧页拼到头部（服务端按 seq 升序给，直接前置即可）
+				for (const QJsonValue& value : older) {
+					const int seq = recordSeq(value);
+					if (seq > 0 && seenSeqs.contains(seq))
+						continue;
+					if (seq > 0)
+						seenSeqs.insert(seq);
+					merged.append(value);
+				}
+				for (const QJsonValue& value : m_historyRecords)
+					merged.append(value);
+				m_historyRecords = merged;
+				m_hasOlder = page.value(QStringLiteral("hasMore")).toBool();
+				m_trace->prependRecords(older);
+				qInfo().noquote() << "[Chat] 上翻一页 records=" << older.size() << "hasMore=" << m_hasOlder;
+			} else {
+				m_hasOlder = false;
+				// 服务端没有更早记录了：如果本地行被 60 行收束过，再按保留的 records 展开一次。
+				if (!m_rowsTrimmed) {
 					emit olderChanged();
-					qInfo().noquote() << "[Chat] 加载更多：服务端无更早记录，展开本地收束的行 records="
-						<< m_historyRecords.size();
 					return;
 				}
-				m_hasOlder = false;
-				emit olderChanged();
-				return;
+				qInfo().noquote() << "[Chat] 加载更多：服务端无更早记录，展开本地收束的行 records="
+					<< m_historyRecords.size();
 			}
-
-			// 服务端分页在边界上可能回带已经存在的记录；按 seq 去重后再前置。
-			// 不去重的话 rebuildFromRecords 会把同一条消息画两遍，而且越上翻重复越多。
-			QSet<int> seenSeqs;
-			for (const QJsonValue& value : m_historyRecords) {
-				const int seq = recordSeq(value);
-				if (seq > 0)
-					seenSeqs.insert(seq);
-			}
-			QJsonArray merged;  // 旧页拼到头部（服务端按 seq 升序给，直接前置即可）
-			for (const QJsonValue& value : older) {
-				const int seq = recordSeq(value);
-				if (seq > 0 && seenSeqs.contains(seq))
-					continue;
-				if (seq > 0)
-					seenSeqs.insert(seq);
-				merged.append(value);
-			}
-			for (const QJsonValue& value : m_historyRecords)
-				merged.append(value);
-			m_historyRecords = merged;
-			m_hasOlder = page.value(QStringLiteral("hasMore")).toBool();
-			// 同样把整份账本交给轨迹视图（旧页已拼到头部，行序不变）
-			m_trace->prependRecords(older);
-
-			qInfo().noquote() << "[Chat] 上翻一页 records=" << older.size() << "hasMore=" << m_hasOlder;
 
 			emit olderPrepended();  // 先通知 QML 记下"插入前的内容高"，再重建（重建会换掉所有行）
-			// 上翻是用户主动动作：不要把刚拉到的旧页立刻按 60 行收束裁掉。
 			rebuildFromRecords(m_historyRecords, false);
 			emit olderChanged();
 		},
@@ -174,9 +165,9 @@ void ChatController::loadOlder()
 		});
 }
 
-// 收束到 kRowKeep：丢掉模型最前面的行（连同它们的段/Markdown 缓存一起释放）。
-// 同时按行→seq 映射裁掉这些行对应的 m_historyRecords（只保留本地 session 文件里的原始记录，
-// 加载更多时再用 session/page 拉回来）；TraceModel 不参与这次内存收束。
+// 收束到 kRowKeep：只丢掉模型最前面的行（连同它们的段/Markdown 缓存一起释放），
+// 不改 m_historyRecords。原始记录保留后，加载更多/服务端无更早页时都能按记录重建，
+// 不会再因为行→seq 映射误差把历史裁到只剩最后一行。TraceModel 不参与这次收束。
 int ChatController::trimRowsToKeep()
 {
 	if (!m_messages)
@@ -188,42 +179,8 @@ int ChatController::trimRowsToKeep()
 	if (remove <= 0)
 		return 0;
 
-	// 有些提示行由错误/取消路径直接 append，没有经过 onMuxFrame/rebuild 的 seq 记录；
-	// 在这里补齐/裁齐，保证 m_rowSeqs 与模型行一一对应（补的用 0 = 无服务端记录）。
-	while (m_rowSeqs.size() < count)
-		m_rowSeqs.append(0);
-	if (m_rowSeqs.size() > count)
-		m_rowSeqs.resize(count);
-
 	m_messages->removeFirstRows(remove);
 	m_rowsTrimmed = true;
-	// 同步裁剪行→seq 映射，并据此把“被收掉的行”对应的原始 records 也从内存里卸掉。
-	// 注意：只裁 ChatController 的 m_historyRecords；TraceModel 保留全量（轨迹不参与这次内存收束）。
-	int cutSeq = 0;
-	if (m_rowSeqs.size() > remove) {
-		for (int i = remove; i < m_rowSeqs.size(); ++i) {
-			if (m_rowSeqs.at(i) > 0) {
-				cutSeq = m_rowSeqs.at(i);
-				break;
-			}
-		}
-	}
-	if (remove < m_rowSeqs.size())
-		m_rowSeqs.remove(0, remove);
-	else
-		m_rowSeqs.clear();
-	if (cutSeq > 0) {
-		QJsonArray kept;
-		for (const QJsonValue& value : m_historyRecords) {
-			const int seq = recordSeq(value);
-			if (seq <= 0 || seq >= cutSeq)   // 无 seq 的本地记录保留；有 seq 的裁掉被收束行之前的
-				kept.append(value);
-		}
-		if (kept.size() != m_historyRecords.size()) {
-			m_historyRecords = kept;
-			m_rowsTrimmed = false;   // 原始记录已经不在了，不能再靠本地 rebuild 把旧行翻回来
-		}
-	}
 	if (m_turnRow >= 0) {
 		if (m_turnRow < remove)
 			m_turnRow = -1;
@@ -259,7 +216,6 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 	m_messages->beginBatchRebuild();
 	// 从头重建会把记录里所有行重新画出来，先清"有隐藏行"的标记；若本次仍触发收束，trimRowsToKeep 会重新置 true。
 	m_rowsTrimmed = false;
-	m_rowSeqs.clear();
 	m_turnRow = -1;   // 整表重建：行号全失效，本轮归属也要重来
 
 	QStringList types;  // 诊断用：首帧快照里有哪些事件类型（"空白"是没消息还是解析漏了，一眼可辨）
@@ -271,7 +227,6 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 	m_goalRunRow = -1;
 	m_turnIsGoalRound = false;
 	bool turnHadOutput = false;
-	int lastRowSeq = 0;
 	qint64 turnStartMs = 0;      // 当前 turn 的 start 事件时间；用于给历史 Agent 行写耗时
 	qint64 lastTurnStartMs = 0;  // 最近一次 turn/start 的时间；快照恢复仍在跑的回合时用它续计时
 	for (const QJsonValue& value : records) {
@@ -280,7 +235,6 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 			if (seenSeqs.contains(seq))
 				continue;   // 重复记录（分页/重连快照重叠）只画一次
 			seenSeqs.insert(seq);
-			lastRowSeq = seq;
 		}
 		const QJsonObject event = unwrapRecord(value);
 		const QString type = event.value(QStringLiteral("type")).toString();
@@ -300,11 +254,7 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 				|| type == QStringLiteral("tool/result"))) {
 			turnHadOutput = true;   // 历史回放只有整段 assistant/message，没有 chunk 增量
 		}
-		const int before = m_messages->rowCount();
 		applyHistoryEvent(event);
-		const int added = m_messages->rowCount() - before;
-		for (int i = 0; i < added; ++i)
-			m_rowSeqs.append(lastRowSeq);
 		if (type == QStringLiteral("turn/end") && turnStartMs > 0 && eventMs > turnStartMs) {
 			const int row = (m_turnRow >= 0 && m_turnRow < m_messages->rowCount())
 				? m_turnRow : m_messages->lastAgentRow();
@@ -325,7 +275,6 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 			m_pendingUserImages.clear();
 		} else {
 			m_messages->appendUserWithImages(m_pendingUserText, m_pendingUserImages);
-			m_rowSeqs.append(0);   // 本地补回的消息没有服务端 seq
 		}
 	}
 	// pending 用户消息可能让行数回到 70：补一次非批量的收束。

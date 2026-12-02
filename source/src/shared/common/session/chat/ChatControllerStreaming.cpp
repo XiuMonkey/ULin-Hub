@@ -63,13 +63,7 @@ void ChatController::onMuxFrame(const QJsonObject& frame)
 	// 轨迹视图：账本事件逐条追加（assistant/chunk 这类增量分片由 TraceModel 自己筛掉）
 	m_trace->appendEvent(event);
 
-	const int eventSeq = event.value(QStringLiteral("seq")).toInt();
-	const int rowsBefore = m_messages ? m_messages->rowCount() : 0;
 	applyStreamEvent(event);
-	// 维护行→record seq 映射，供用户发消息时的收束/内存卸载决定裁掉哪些记录。
-	const int added = (m_messages ? m_messages->rowCount() : 0) - rowsBefore;
-	for (int i = 0; i < added; ++i)
-		m_rowSeqs.append(eventSeq > 0 ? eventSeq : m_cursor);
 	// 收束只在用户发消息时做一次；流式 chunk / turn 事件不再触发行数判断。
 }
 

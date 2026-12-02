@@ -215,7 +215,6 @@ void ChatController::sendRawPrompt(const QString& sessionId, const QString& text
 	beginTurn();
 	if (m_messages)
 		m_messages->appendUserWithImages(promptText, imageRefs);
-	m_rowSeqs.append(0);   // 本地刚发的消息；服务端记录回来前不知道 seq
 	// 运行期唯一一次收束判断：用户发消息时检查，行数 >60 就收到 60。
 	// 不再跟随流式事件/新增行频繁触发，避免收束和高频事件互相打架。
 	enforceRowCap();
@@ -391,7 +390,6 @@ void ChatController::setSession(const QString& sessionId)
 	m_hasOlder = false;
 	m_loadingOlder = false;
 	m_rowsTrimmed = false;
-	m_rowSeqs.clear();
 	emit olderChanged();
 	// 名册是会话级的：不先清掉的话，切到新会话的头几百毫秒里顶栏还挂着上一个会话的任务
 	if (!m_jobs.isEmpty()) {

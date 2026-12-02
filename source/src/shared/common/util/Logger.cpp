@@ -63,7 +63,6 @@ namespace {
 		{ "MessageHost", "session" },
 		{ "MessageQuery", "session" },
 		{ "CacheManager", "session" },
-		{ "SessionPrefetcher", "session" },
 		{ "ModelSelector", "model" },   // 模型选择
 		{ "ModelList", "model" },
 		{ "ModelSelection", "model" },

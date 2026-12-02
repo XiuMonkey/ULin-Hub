@@ -108,8 +108,8 @@
     <ClCompile Include="src\shared\qmlbridge\QmlBridge.cpp">
       <Filter>src\qmlbridge</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\qmlbridge\BridgeUlinCoreSettings.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\shared\qmlbridge\BridgeSettings.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
+    <ClCompile Include="src\shared\qmlbridge\BridgeUlinCoreSettings.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\shared\qmlbridge\BridgePluginMarket.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\shared\qmlbridge\BridgeCommand.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\shared\qmlbridge\SessionsBridge.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
@@ -222,38 +222,35 @@
     <ClCompile Include="src\shared\common\agent\ulincore\tool\UlinCoreBuiltinTools.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\model\UlinCoreEchoModel.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\model\EchoModel.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\core\UlinCoreJournal.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\core\Journal.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\core\UlinCoreKernel.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\core\Kernel.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\core\UlinCoreSession.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\core\Session.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
     <ClCompile Include="src\shared\common\agent\ulincore\tool\UlinCoreTool.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\types\UlinCoreTypes.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\types\Types.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\core\UlinCoreMasterAgent.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\core\MasterAgent.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\model\UlinCoreOpenAiModel.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\model\OpenAiModel.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ulincore\settings\UlinCoreSettings.cpp">
+    <ClCompile Include="src\shared\common\agent\ulincore\settings\Settings.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
     <ClCompile Include="src\shared\common\appearance\TranslationManager.cpp">
       <Filter>src\shared\common\appearance</Filter>
-    </ClCompile>
-    <ClCompile Include="src\shared\network\SessionPrefetcher.cpp">
-      <Filter>src\core</Filter>
     </ClCompile>
     <ClCompile Include="src\shared\common\appearance\ThemeManager.cpp">
       <Filter>src\shared\common\appearance</Filter>
@@ -413,13 +410,13 @@
     <ClInclude Include="include\shared\common\agent\ulincore\tool\UlinCoreBuiltinTools.h">
       <Filter>include\shared\common\agent</Filter>
     </ClInclude>
-    <ClInclude Include="include\shared\common\agent\ulincore\core\UlinCoreJournal.h">
+    <ClInclude Include="include\shared\common\agent\ulincore\core\Journal.h">
       <Filter>include\shared\common\agent</Filter>
     </ClInclude>
     <ClInclude Include="include\shared\common\agent\ulincore\tool\UlinCoreTool.h">
       <Filter>include\shared\common\agent</Filter>
     </ClInclude>
-    <ClInclude Include="include\shared\common\agent\ulincore\types\UlinCoreTypes.h">
+    <ClInclude Include="include\shared\common\agent\ulincore\types\Types.h">
       <Filter>include\shared\common\agent</Filter>
     </ClInclude>
     <ClInclude Include="include\windows-64\common\platform\win\NativeWindowFilter.h">
@@ -466,9 +463,6 @@
     <QtMoc Include="include\windows-64\ExtensionSystem\ExtensionToolHost.h">
       <Filter>src\core</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\network\SessionPrefetcher.h">
-      <Filter>src\core</Filter>
-    </QtMoc>
     <QtMoc Include="include\shared\common\agent\dsh\pluginmarket\PluginMarketClient.h">
       <Filter>include\shared\common\agent\dsh\pluginmarket</Filter>
     </QtMoc>
@@ -502,8 +496,8 @@
     <QtMoc Include="include\shared\qmlbridge\QmlBridge.h">
       <Filter>include\qmlbridge</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\qmlbridge\BridgeUlinCoreSettings.h"><Filter>include\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\BridgeSettings.h"><Filter>include\qmlbridge</Filter></QtMoc>
+    <QtMoc Include="include\shared\qmlbridge\BridgeUlinCoreSettings.h"><Filter>include\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\BridgePluginMarket.h"><Filter>include\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\BridgeCommand.h"><Filter>include\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\SessionsBridge.h"><Filter>include\qmlbridge</Filter></QtMoc>
@@ -528,25 +522,25 @@
     <QtMoc Include="include\shared\common\agent\ToolsFilter.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ulincore\model\UlinCoreEchoModel.h">
+    <QtMoc Include="include\shared\common\agent\ulincore\model\EchoModel.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ulincore\core\UlinCoreKernel.h">
+    <QtMoc Include="include\shared\common\agent\ulincore\core\Kernel.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ulincore\model\UlinCoreModel.h">
+    <QtMoc Include="include\shared\common\agent\ulincore\model\Model.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ulincore\core\UlinCoreSession.h">
+    <QtMoc Include="include\shared\common\agent\ulincore\core\Session.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ulincore\core\UlinCoreMasterAgent.h">
+    <QtMoc Include="include\shared\common\agent\ulincore\core\MasterAgent.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ulincore\model\UlinCoreOpenAiModel.h">
+    <QtMoc Include="include\shared\common\agent\ulincore\model\OpenAiModel.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ulincore\settings\UlinCoreSettings.h">
+    <QtMoc Include="include\shared\common\agent\ulincore\settings\Settings.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
     <QtMoc Include="include\shared\common\settings\SettingsController.h">
