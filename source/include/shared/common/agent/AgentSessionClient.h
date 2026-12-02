@@ -28,6 +28,7 @@ public:
 	void followSession(const QString& sessionId, const QString& parentSessionId = QString(), const QString& mode = QString());
 	void unfollowSession();
 	void pageSession(const QString& sessionId, int throughSeq, int maxMessages = 0, int beforeSeq = 0,
+		int minMessages = 0, int minTurns = 0,
 		std::function<void(const QJsonObject& value)> onSuccess = {},
 		std::function<void(const DshApiClient::RpcError& error)> onError = {});
 

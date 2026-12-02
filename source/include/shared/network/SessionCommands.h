@@ -102,7 +102,13 @@ namespace SessionCommands
 		return address;
 	}
 
-	// session/follow -> args { request: { address, assistantStream? } }。
+	// DSH 官方首屏/上翻历史窗口：至少 50 条 user/assistant 消息、跨 2 个 turn，
+	// 500 只是上限；服务端在满足两个下限后的 turn 边界截断。
+	inline constexpr int kHistoryMaxMessages = 500;
+	inline constexpr int kHistoryMinMessages = 50;
+	inline constexpr int kHistoryMinTurns = 2;
+
+	// session/follow -> args { request: { address, assistantStream?, maxMessages?, turnWindow? } }。
 	// assistantStream = true 才有实时分片（不带只发已提交的整段消息）；流的生命周期在 DshApiClient。
 	inline QJsonObject sessionFollow(const QString& sessionId, const QString& parentSessionId = QString(), const QString& mode = QString(), bool assistantStream = true)
 	{
@@ -110,17 +116,22 @@ namespace SessionCommands
 		request.insert(QStringLiteral("address"), sessionAddress(sessionId, parentSessionId, mode));
 		if (assistantStream)
 			request.insert(QStringLiteral("assistantStream"), true);
+		request.insert(QStringLiteral("maxMessages"), kHistoryMaxMessages);
+		QJsonObject turnWindow;
+		turnWindow.insert(QStringLiteral("minMessages"), kHistoryMinMessages);
+		turnWindow.insert(QStringLiteral("minTurns"), kHistoryMinTurns);
+		request.insert(QStringLiteral("turnWindow"), turnWindow);
 
 		QJsonObject args;
 		args.insert(QStringLiteral("request"), request);
 		return args;
 	}
 
-	// session/page -> args { request: { address, throughSeq, beforeSeq?, maxMessages? } }。throughSeq 必填（缺则回 gateway/input-invalid），
+	// session/page -> args { request: { address, throughSeq, beforeSeq?, maxMessages?, turnWindow? } }。throughSeq 必填（缺则回 gateway/input-invalid），
 	// 取 follow 快照的 cursor 或 session/list 行的 projections.asOfSeq（两者相等）；不传 beforeSeq = 预取"throughSeq 往前最近一页"，
 	// 传 = 首屏上翻（取当前内容里最早一条的 seq）；maxMessages 数的是**消息**而不是事件。
 	// parentSessionId 非空 = 子代理会话（见 sessionAddress 的说明）。
-	inline QJsonObject sessionPage(const QString& sessionId, int throughSeq, int maxMessages = 0, int beforeSeq = 0, const QString& parentSessionId = QString(), const QString& mode = QString())
+	inline QJsonObject sessionPage(const QString& sessionId, int throughSeq, int maxMessages = 0, int beforeSeq = 0, const QString& parentSessionId = QString(), const QString& mode = QString(), int minMessages = 0, int minTurns = 0)
 	{
 		QJsonObject request;
 		request.insert(QStringLiteral("address"), sessionAddress(sessionId, parentSessionId, mode));
@@ -129,6 +140,12 @@ namespace SessionCommands
 			request.insert(QStringLiteral("maxMessages"), maxMessages);
 		if (beforeSeq > 0)
 			request.insert(QStringLiteral("beforeSeq"), beforeSeq);
+		if (minMessages > 0 && minTurns > 0) {
+			QJsonObject turnWindow;
+			turnWindow.insert(QStringLiteral("minMessages"), minMessages);
+			turnWindow.insert(QStringLiteral("minTurns"), minTurns);
+			request.insert(QStringLiteral("turnWindow"), turnWindow);
+		}
 
 		QJsonObject args;
 		args.insert(QStringLiteral("request"), request);

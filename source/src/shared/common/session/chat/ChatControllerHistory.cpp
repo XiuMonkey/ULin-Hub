@@ -112,9 +112,9 @@ void ChatController::loadOlder()
 	m_loadingOlder = true;
 	emit olderChanged();
 
-	// 上翻一页按“消息”计，实际会展开成多条事件；200 条一次重建太重，
-	// 改成 60 条，翻页次数多了但每次 UI 重建小很多。
-	m_agentSession->pageSession(m_sessionId, m_cursor, 60, beforeSeq,
+	// 上翻同样使用官方历史窗口：最多 500 条消息，至少 50 条/2 个 turn 后在 turn 边界截断。
+	m_agentSession->pageSession(m_sessionId, m_cursor, SessionCommands::kHistoryMaxMessages, beforeSeq,
+		SessionCommands::kHistoryMinMessages, SessionCommands::kHistoryMinTurns,
 		[this](const QJsonObject& page) {
 			m_loadingOlder = false;
 

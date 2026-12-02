@@ -61,14 +61,14 @@ void AgentSessionClient::unfollowSession()
 	m_followedMode.clear();
 }
 
-void AgentSessionClient::pageSession(const QString& sessionId, int throughSeq, int maxMessages, int beforeSeq, std::function<void(const QJsonObject&)> onSuccess, std::function<void(const DshApiClient::RpcError&)> onError)
+void AgentSessionClient::pageSession(const QString& sessionId, int throughSeq, int maxMessages, int beforeSeq, int minMessages, int minTurns, std::function<void(const QJsonObject&)> onSuccess, std::function<void(const DshApiClient::RpcError&)> onError)
 {
 	if (!m_api)
 		return;
 	const bool sameTarget = sessionId == m_followedSessionId;
 	const QString parentSessionId = sameTarget ? m_followedParentSessionId : QString();
 	const QString mode = sameTarget ? m_followedMode : QString();
-	m_api->callMethod(QStringLiteral("session/page"), SessionCommands::sessionPage(sessionId, throughSeq, maxMessages, beforeSeq, parentSessionId, mode), std::move(onSuccess), std::move(onError));
+	m_api->callMethod(QStringLiteral("session/page"), SessionCommands::sessionPage(sessionId, throughSeq, maxMessages, beforeSeq, parentSessionId, mode, minMessages, minTurns), std::move(onSuccess), std::move(onError));
 }
 
 void AgentSessionClient::openSessionStreams()
@@ -150,7 +150,8 @@ void AgentSessionClient::handleSessionItem(const QJsonObject& frame)
 		// surfaceOp=replace 表示整表替换：按 seq 重取一页记录覆盖列表，而不是追加。
 		if (surfaceOp.value(QStringLiteral("op")).toString() == QStringLiteral("replace")) {
 			const int cursor = event.value(QStringLiteral("seq")).toInt();
-			pageSession(sessionId, cursor, 200, 0,
+			pageSession(sessionId, cursor, SessionCommands::kHistoryMaxMessages, 0,
+				SessionCommands::kHistoryMinMessages, SessionCommands::kHistoryMinTurns,
 				[this, sessionId, cursor](const QJsonObject& page) {
 					const QJsonArray records = SessionCommands::legacyRecords(page.value(QStringLiteral("records")).toArray());
 					emit sessionSnapshotReady(sessionId, cursor, records, page.value(QStringLiteral("hasMore")).toBool());
