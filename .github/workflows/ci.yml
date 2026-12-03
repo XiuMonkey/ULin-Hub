@@ -44,6 +44,12 @@ jobs:
           version: "6.11.2"
           arch: win64_msvc2022_64
           cache: true
+          # 缓存键跟着模块走，否则会命中上一轮只装了 base 的那份。
+          cache-key-prefix: install-qt-action-6112-websockets
+          # aqt 默认只装 base 归档（Core/Gui/Widgets/Network/Qml/Quick），
+          # 其余都是独立 addon，必须点名。测试工程 find_package 要 WebSockets
+          # （DshApiClient、DshNamedPipeBridge 用到），漏了就是配置期 find_package 失败。
+          modules: "qtwebsockets"
           aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
 
       # 脚本自己也会兜底进 DevShell；这里先注入能省一次进程启动。
