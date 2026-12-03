@@ -52,8 +52,24 @@ jobs:
         with:
           arch: x64
 
+      # 失败时把日志尾巴抬成 annotation：公开仓库读 job 日志要鉴权（403），
+      # 而 annotation 有公开 API，不用给 CI 加任何权限就能定位问题。
       - name: Run tests
-        run: pwsh -NoProfile -ExecutionPolicy Bypass -File misc/CI/run-tests.ps1 -Config Release
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'tests.log'
+          & ./misc/CI/run-tests.ps1 -Config Release *> $log
+          $code = $LASTEXITCODE
+          Get-Content $log
+          if ($code -ne 0) {
+            Get-Content $log -Tail 8 | ForEach-Object {
+              $line = $_.TrimEnd()
+              if ($line) {
+                Write-Host ("::error::" + ($line -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'))
+              }
+            }
+          }
+          exit $code
 
   style:
     name: Code style
