@@ -125,7 +125,7 @@ void QmlBridge::init()
 	m_runtime = new ClientRuntime(this);
 	m_runtime->start();
 
-	// 侧栏列表模型只读 core 的目录（数据不归它所有，见 SessionListModel.h）
+	// 会话栏列表模型只读 core 的目录（数据不归它所有，见 SessionListModel.h）
 	m_sessions = new SessionListModel(m_runtime->catalog(), this);
 	m_sessionsBridge = new SessionsBridge(m_sessions,
 		[this](const QString& id) { selectSession(id); },
@@ -134,7 +134,7 @@ void QmlBridge::init()
 
 	DshApiClient* api = m_runtime->apiClient();
 
-	// 设置页（模型 / API key），侧栏 ⚙ 打开；必须在 api 之后（它要拿 api 发 RPC）
+	// 设置页（模型 / API key），会话栏 ⚙ 打开；必须在 api 之后（它要拿 api 发 RPC）
 	m_settings = new SettingsController(api, this);
 	m_settingsBridge = new SettingsBridge(m_settings, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kSettingsController, m_settings);
@@ -169,7 +169,7 @@ void QmlBridge::init()
 		if (ok)
 			QTimer::singleShot(180, this, &QmlBridge::refreshPermissionPreset);
 	});
-	// 右栏「终端」块：会话对象由 TerminalBridge 按块 id 管，这里只把唯一的出站客户端交给它
+	// 面板栏「终端」块：会话对象由 TerminalBridge 按块 id 管，这里只把唯一的出站客户端交给它
 	TerminalBridge::instance().init(api);
 
 	// 用户保存服务器地址后重启内置服务端
@@ -317,7 +317,7 @@ void QmlBridge::wireRuntime()
 		if (m_masterSwitching)
 			return;
 
-		// 启动/刷新后的目标会话：优先保留当前已选，其次保持侧栏选中，最后用
+		// 启动/刷新后的目标会话：优先保留当前已选，其次保持会话栏选中，最后用
 		// SessionCatalog::autoSelectSessionId()（= updatedAt 最新的未归档会话，含运行中）。
 		QString target = m_currentSessionId;
 		if (target.isEmpty()) {
@@ -598,7 +598,7 @@ void QmlBridge::createSession(const QString& workspaceId)
 void QmlBridge::createWorkspace()
 {
 	// 目录选择是控件层的活（QFileDialog），RPC 交给 runtime
-	const QString path = QFileDialog::getExistingDirectory(nullptr, qtTrId("sidebar_new_workspace"), QDir::homePath());
+	const QString path = QFileDialog::getExistingDirectory(nullptr, qtTrId("sessionBar_choose_workspace"), QDir::homePath());
 	if (path.isEmpty())
 		return;
 	m_runtime->createWorkspace(path);
@@ -893,7 +893,7 @@ QString QmlBridge::currentSessionTitle() const
 
 	const SessionCatalog* catalog = m_sessions->catalog();
 	QString title = catalog->titleFor(m_currentSessionId);
-	if (title.isEmpty())   // 当前会话可能是子代理（不进侧栏，标题在另一张表里）
+	if (title.isEmpty())   // 当前会话可能是子代理（不进会话栏，标题在另一张表里）
 		title = catalog->childTitleFor(m_currentSessionId);
 	return title.isEmpty() ? qtTrId("session_untitled") : title;
 }
@@ -1511,7 +1511,7 @@ void QmlBridge::openSkillPath(const QString& path)
 		qWarning().noquote() << "[Skills] failed to launch shell handler for" << target;
 }
 
-// ---- 右侧栏：纯界面开关（不涉及数据，也就不需要会话/服务端）----
+// ---- 面板栏：纯界面开关（不涉及数据，也就不需要会话/服务端）----
 void QmlBridge::togglePanelBar()
 {
 	// 与 openToolsFilter 同理：只允许被调一次。顶栏那颗按钮只发信号、由 Shell 接到这里，

@@ -62,7 +62,7 @@ set(QT_FIND_PRIVATE_MODULES ON)
 # .vcxproj 上用的是 6.11.2_msvc2022_64。
 #
 # Qml/Quick：QML 壳（docs/ui-qml-migration-plan.md）跑在 QQmlApplicationEngine 上，必须显式链。
-# WebChannel：TerminalBridge.cpp 把桥注册到 QWebChannel（右栏终端的页面通道），vcxproj 侧
+# WebChannel：TerminalBridge.cpp 把桥注册到 QWebChannel（面板栏终端的页面通道），vcxproj 侧
 # 由 webenginequick 带进来，CMake 侧必须显式声明，否则编到 TerminalBridge.cpp 就 C1083。
 # WebEngineQuick：main.cpp 在 QApplication 之前调 QtWebEngineQuick::initialize()（网页/终端块
 # 要真视图），同样必须显式列，否则链接期缺符号。

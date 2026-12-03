@@ -1,4 +1,4 @@
-// 图标按钮（侧栏底部那排图标、标题栏/卡片上的小按钮都走它）。
+// 图标按钮（会话栏底部那排图标、标题栏/卡片上的小按钮都走它）。
 // 外观（形状/底色/悬停/按下/字形色）全部取 token；点击只发 clicked()，动作归调用方。
 
 import QtQuick
@@ -12,7 +12,7 @@ Item {
     property string label: ""          // 可选文字
 
     // 图标资源（qrc:/ULinHub/*.png 旧 PNG，或 assets/resources/icons/ui/*.svg 单色图标）：
-    // 给了就画图片，不再画字形/文字 —— 用 QIcon 的地方都走这里（发送/中止、侧栏入口…）。
+    // 给了就画图片，不再画字形/文字 —— 用 QIcon 的地方都走这里（发送/中止、会话栏入口…）。
     property string iconSource: ""
 
     // 可选染色：alpha > 0 时把 iconSource 当"白色单色图标"，用 MultiEffect 按亮度刷成该颜色。
@@ -21,7 +21,7 @@ Item {
     property color iconColor: "transparent"
 
     // 可选悬停/按下底色。默认走官方 iconButtonHoverBg / iconButtonPressedBg；
-    // 侧栏折叠这类"只想让图标变亮、不要深色方块"的按钮可以把两者都设成 transparent。
+    // 会话栏折叠这类"只想让图标变亮、不要深色方块"的按钮可以把两者都设成 transparent。
     property color hoverBackground: Theme.color.iconButtonHoverBg
     property color pressedBackground: Theme.color.iconButtonPressedBg
     property int iconSize: Math.round(boxSize * 0.72)

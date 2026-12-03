@@ -96,7 +96,7 @@ Window {
             Loader {
                 width: parent.width
                 height: parent.height - titleBar.height
-                source: Style.url("basic/shell/Shell.qml")   // M3 起客户区是壳层（侧栏 + 顶栏 + 会话区占位）；同样走 Style 以便整块被风格包覆盖
+                source: Style.url("basic/shell/Shell.qml")   // M3 起客户区是壳层（会话栏 + 顶栏 + 会话区占位）；同样走 Style 以便整块被风格包覆盖
             }
         }
 

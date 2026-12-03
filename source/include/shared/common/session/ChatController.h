@@ -156,7 +156,7 @@ public:
 	// 图片走内联 base64；普通文件先落成待发卡片，正文里带本地路径。
 	void addFiles(const QVariantList& urls);
 	void addImageFiles(const QVariantList& urls);   // 兼容旧调用，等价 addFiles
-	// 浏览器上下文卡片（侧栏浏览器右键「询问 Agent」产生）：
+	// 浏览器上下文卡片（面板栏浏览器右键「询问 Agent」产生）：
 	// {kind:"browser", ref, url, title, selector, prompt} —— 发送时拼成一段「用工具读取」的提示。
 	void addBrowserContext(const QVariantMap& card);
 	// 消息区右键「引用文本」：暂存一条引用，输入框显示卡片，发送时拼成 Markdown blockquote。

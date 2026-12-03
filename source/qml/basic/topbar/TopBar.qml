@@ -13,13 +13,13 @@ Item {
     Component.onCompleted: HostUi.registerItem("topBar", this)
 
     signal toolsFilterRequested()   // ⚠️ 保留这个信号：Shell 在 onToolsFilterRequested 里调 Hub.openToolsFilter()，删了按钮就没反应
-    signal panelBarRequested()   // 右侧栏开合（面板本体在 basic/panel/PanelBar.qml，由 Shell.qml 装载；这里只发"点了一下"）
+    signal panelBarRequested()   // 面板栏开合（面板本体在 basic/panel/PanelBar.qml，由 Shell.qml 装载；这里只发"点了一下"）
 
-    // 左侧栏开合：只在侧栏**收起**时露出（展开时那颗收起键在侧栏自己右上角）。
-    // 语义与 panelBarRequested 对称，动作归 Shell（左边列宽 / 侧栏位置都是壳层的布局）
+    // 左会话栏开合：只在会话栏**收起**时露出（展开时那颗收起键在会话栏自己右上角）。
+    // 语义与 panelBarRequested 对称，动作归 Shell（左边列宽 / 会话栏位置都是壳层的布局）
     signal sessionBarRequested()
 
-    property bool sessionBarCollapsed: false   // 左侧栏是否已收起（Shell 注入）：收起时标题/页签行右移，给"展开侧栏"键腾出位置
+    property bool sessionBarCollapsed: false   // 左会话栏是否已收起（Shell 注入）：收起时标题/页签行右移，给"展开会话栏"键腾出位置
 
     // 展开键占的位置（键宽 + 一个 buttonGap；收起才占，展开时归零 ⇒ 展开态布局与改动前逐像素一致）
     // 取按钮的 implicitWidth 而不是写死 26：按钮尺寸改了这里自动跟上
@@ -48,7 +48,7 @@ Item {
     signal jobsRequested()
     signal peerSelected(string sessionId)   // 点主/子页签（或子智能体列表里的一行）：Shell 接到 Hub.selectSession(id)
 
-    // 内容列宽度是否正被外层驱动（右栏开合 / 拖右栏宽度，由 Shell 注入 contentWidthDriven）。
+    // 内容列宽度是否正被外层驱动（面板栏开合 / 拖面板栏宽度，由 Shell 注入 contentWidthDriven）。
     // 这一档里列宽每帧在变，`chipsWrap` 可能中途翻档 —— 若仍让两条 Behavior 补间，顶栏高度/
     // 入口行的过渡会拖到开合动画之后（motion.fast≈100ms），列表跟着再变一次高、再贴一次底。
     // 动画期间直接禁掉补间：变化全部落在开合的那 200ms 里，落定后不再二次布局。
@@ -234,9 +234,9 @@ Item {
             onSelected: (sessionId) => topBar.peerSelected(sessionId)
         }
 
-        // 左侧栏展开键：**只在侧栏收起时出现**（展开时收起入口是侧栏右上角那颗）。
-        // 图标沿用 panel-collapse.svg：顶栏那颗右栏开关也是开/合同一个图标，这里保持一致；
-        // 图标本身是"左栏 + 朝左的箭头"，这里不镜像 —— 点击的语义由 tooltip 说清楚（展开侧栏）。
+        // 左会话栏展开键：**只在会话栏收起时出现**（展开时收起入口是会话栏右上角那颗）。
+        // 图标沿用 panel-collapse.svg：顶栏那颗面板栏开关也是开/合同一个图标，这里保持一致；
+        // 图标本身是"会话栏 + 朝左的箭头"，这里不镜像 —— 点击的语义由 tooltip 说清楚（展开会话栏）。
         IconButton {
             id: sessionBarButton
             visible: topBar.sessionBarCollapsed
@@ -251,7 +251,7 @@ Item {
             onClicked: topBar.sessionBarRequested()
         }
 
-        // 右侧栏开关：开合状态直接读 Hub.panelBarOpen（面板开着时高亮，当开关的手感）。
+        // 面板栏开关：开合状态直接读 Hub.panelBarOpen（面板开着时高亮，当开关的手感）。
         // 工具过滤退到它左边。顺序 = 触发对象离它所影响的区域越近越靠右，视觉上更好找。
         IconButton {
             id: panelBarButton

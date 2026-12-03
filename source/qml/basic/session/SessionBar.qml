@@ -1,5 +1,5 @@
-// 侧栏（Quiet Rail 版）：200×69 Logo + 唯一主按钮「新建工作区」+ 搜索 + 置顶/工作区/会话列表 + 底部工具条。
-// 视觉与结构照 build/temp/sidebar-redesign/index.html（concept a）+ styles.css 落地；
+// 会话栏（Quiet Rail 版）：200×69 Logo + 唯一主按钮「新建工作区」+ 搜索 + 置顶/工作区/会话列表 + 底部工具条。
+// 视觉与结构按设计原型（concept a）落地；
 // 外层圆角卡片（radius 12、窗口留白、Card 阴影）仍由 Shell.qml 的 sessionBarCard 提供，这里只排卡片内部。
 // 数据仍是 Hub.sessions（摊平的工作区/会话行模型，见 common/session/SessionListModel.h）：
 // UpdatedAtRole（updatedAtMs）/ filterText / setFilterText 都由模型直接提供；置顶段由模型给 kind="pinned"。
@@ -42,7 +42,7 @@ Item {
         Hub.clearAllSessions()
     }
 
-    signal notify(string text)   // 侧栏自己不弹 Toast：只把文案抛给壳层（Shell.qml 里统一放一个 Toast）
+    signal notify(string text)   // 会话栏自己不弹 Toast：只把文案抛给壳层（Shell.qml 里统一放一个 Toast）
 
     // 操作失败（新建/删除工作区、目录非法…）：core 发 operationFailed，这里转成壳层 Toast。
     // ⚠️ 缺了它，操作失败没有任何提示（用户只看到"点了没反应"）。
@@ -63,8 +63,8 @@ Item {
     signal openPluginMarketRequested()
     signal clearSessionsRequested()   // 清空会话（危险动作）：同样不直连，谁响应由连接表决定
 
-    // 收起侧栏：只发请求，开合的落点在壳层（Shell.setSessionBarCollapsed —— 侧栏往窗口左缘外滑、
-    // 内容列吃回它的宽度，与右栏开合同一套动效）。形态与其它入口一致：这里不自己改布局。
+    // 收起会话栏：只发请求，开合的落点在壳层（Shell.setSessionBarCollapsed —— 会话栏往窗口左缘外滑、
+    // 内容列吃回它的宽度，与面板栏开合同一套动效）。形态与其它入口一致：这里不自己改布局。
     signal collapseRequested()
 
     function startNewSession() {
@@ -141,7 +141,7 @@ Item {
         }
     }
 
-    // 收起侧栏：浮在 Logo 右上角，不跟品牌抢位置（开合由壳层实现，见 Shell.setSessionBarCollapsed）
+    // 收起会话栏：浮在 Logo 右上角，不跟品牌抢位置（开合由壳层实现，见 Shell.setSessionBarCollapsed）
     // 悬停只让图标直接变亮：不要 iconButtonHoverBg/PressedBg 那块深色方块 ——
     // 否则鼠标移入/按下时会先出现一块深色底再恢复，视觉上"先变深再变浅"。
     IconButton {
@@ -440,13 +440,13 @@ Item {
     Popup {
         id: archivedPopup
         parent: sessionBar
-        width: Math.min(320, sessionBar.width + 360)   // 放在侧栏右侧，不占列表本身
+        width: Math.min(320, sessionBar.width + 360)   // 放在会话栏右侧，不占列表本身
         height: Math.min(430, sessionBar.height - 40)
         padding: 0
         modal: false
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        // 锚在侧栏右侧、靠近底部“已归档会话”入口的位置。
+        // 锚在会话栏右侧、靠近底部“已归档会话”入口的位置。
         x: sessionBar.width + 8
         y: Math.max(8, Math.min(sessionBar.height - height - 8,
             sessionBar.height - footer.height - height - 24))

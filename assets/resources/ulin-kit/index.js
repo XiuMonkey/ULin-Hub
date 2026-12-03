@@ -45,7 +45,7 @@ const GETTOOLS_DESCRIPTION = 'Load tools that are missing from your current tool
 // groups (see discoveryCatalogText / the assemble handler).
 const DISCOVERY_CATALOG_CONTEXT_NAME = "toolsfilter:catalog";
 
-// 浏览器上下文（宿主从侧栏浏览器右键「询问 Agent」推来）：工具名 + 存储上限。
+// 浏览器上下文（宿主从面板栏浏览器右键「询问 Agent」推来）：工具名 + 存储上限。
 const BROWSER_CONTEXT_TOOL_NAME = "browser_context";
 const BROWSER_CONTEXT_MAX_CHARS = 20000;
 const BROWSER_CONTEXT_MAX_ITEMS = 20;

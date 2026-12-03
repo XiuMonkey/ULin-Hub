@@ -29,7 +29,7 @@ public:
 	void applyNativeStyle(QWindow* window);
 
 	// 自绘标题栏的拖动区（QML 的 TitleBar item），为空 = 没有拖动区。
-	// 按 item 所属窗口生效：本类服务多扇窗（主窗口 + 右栏副窗口），登记项只影响自己那扇窗。
+	// 按 item 所属窗口生效：本类服务多扇窗（主窗口 + 面板栏副窗口），登记项只影响自己那扇窗。
 	void setCaptionItem(QQuickItem* item);
 	// 窗口按钮：落在这些 item 上不交给系统当标题栏。kind 见 WindowControlKind
 	void addWindowControl(QQuickItem* item, int kind);

@@ -36,7 +36,7 @@ Copy-Item -Path "assets\style-example\Fluent\*" -Destination "x64\Release\resour
 |---|---|
 | `preview.html` | 定稿样张（设置页 + 会话页 + 深浅色），QML 的视觉依据 |
 | `skin/window/Backdrop.qml` | Mica 近似：蓝调渐变 #F2F5FC→#DDE6F4 + 噪点（无光晕）；圆角裁剪 + 1px 描边 |
-| `skin/shell/SidebarSurface.qml` | 侧栏去卡片：透明底 + 右侧发丝线（与背景共用） |
+| `skin/shell/SessionSurface.qml` | 会话栏去卡片：透明底 + 右侧发丝线（与背景共用） |
 | `skin/shell/TopBarSurface.qml` | 顶栏去卡片：透明底 + 底部发丝线 |
 | `skin/window/TitleBar.qml` | Win11 标题栏：12px 次要色标题、46×32 方形窗口键、关闭悬停红 |
 | `widgets/Card.qml` | 1px 描边 + 半透明面，无渐变、无默认阴影 |

@@ -1,5 +1,5 @@
-// Fluent · 侧栏面（覆盖内置 skin/shell/SidebarSurface.qml）
-// 样张里侧栏不是一个卡片，而是"贴在窗口左缘的导航列"：
+// Fluent · 会话栏面（覆盖内置 skin/shell/SessionSurface.qml）
+// 样张里会话栏不是一个卡片，而是"贴在窗口左缘的导航列"：
 // 透明底 + 右侧一条发丝分隔线，和会话区共用一个背景。
 import QtQuick
 import ULinHub 1.0

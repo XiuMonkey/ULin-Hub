@@ -42,7 +42,7 @@ public:
 	// 无边框副窗口的拖动/缩放交给系统 sizing loop：不逐帧写 win.x/width，避免 QML 跟手抖动。
 	Q_INVOKABLE void startWindowMove(QObject* window);
 	Q_INVOKABLE void startWindowResize(QObject* window, int edges);
-	// 副窗口（右栏脱出窗口）的窗口行为：几何、最大化/还原、四边缩放。
+	// 副窗口（面板栏脱出窗口）的窗口行为：几何、最大化/还原、四边缩放。
 	// QML 只画热区和按钮，状态与几何都在 C++ 侧维护。
 	Q_INVOKABLE void auxApplyGeometry(qreal x, qreal y, qreal w, qreal h);
 	Q_INVOKABLE void auxPrepareLift(qreal x, qreal y, qreal w, qreal h);

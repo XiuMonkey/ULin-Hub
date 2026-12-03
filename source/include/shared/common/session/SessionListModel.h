@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-// 侧栏列表的行模型（QML 侧经 Hub.sessions 读）：把 SessionCatalog 的"工作区分组 + 会话"摊平成行。
+// 会话栏列表的行模型（QML 侧经 Hub.sessions 读）：把 SessionCatalog 的"工作区分组 + 会话"摊平成行。
 // 它不 import 任何 QML 概念（只用 QtCore），可脱离 QML 引擎单测；QML 面（Hub.sessions、类型注册）在
 // qmlbridge/QmlBridge.* 与 src/core/main.cpp，那边只接线、不放算法。
 // 为什么摊平而不是嵌套 ListView：嵌套滚动会互相抢滚轮/惯性；摊平后行数只有几十，整份重建更简单。
@@ -21,7 +21,7 @@ class SessionListModel : public QAbstractListModel
 {
 	Q_OBJECT
 		Q_PROPERTY(int count READ rowCount NOTIFY rebuilt)
-		// 侧栏搜索框的文本：空串 = 不过滤；非空 = 大小写不敏感匹配会话标题，未命中的会话/分组隐藏。
+		// 会话栏搜索框的文本：空串 = 不过滤；非空 = 大小写不敏感匹配会话标题，未命中的会话/分组隐藏。
 		// 置顶段与各工作区分组都跟着它一起重建（行数只有几十，整份重建最简单、也不会和折叠态打架）。
 		Q_PROPERTY(QString filterText READ filterText WRITE setFilterText NOTIFY rebuilt)
 

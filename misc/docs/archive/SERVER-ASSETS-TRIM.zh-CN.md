@@ -20,7 +20,7 @@
 
 ### A. 整包删除 54 个（每处 28 + 182 = 210 MB）
 
-**`@deepseek-ai/libreoffice-kit-win32-x64`（182 MB）** —— LibreOffice 转换引擎，服务端把 docx 转 PDF 供**官方 Web 前端**预览。客户端右栏预览由 Qt 自绘，源码里零处 pdf/office 调用；该包本身是 `optionalDependencies`，只在真正执行转换时惰性 resolve。
+**`@deepseek-ai/libreoffice-kit-win32-x64`（182 MB）** —— LibreOffice 转换引擎，服务端把 docx 转 PDF 供**官方 Web 前端**预览。客户端面板栏预览由 Qt 自绘，源码里零处 pdf/office 调用；该包本身是 `optionalDependencies`，只在真正执行转换时惰性 resolve。
 
 **`@deepseek-ai/dsh-client-ui-*` 共 53 个（28 MB）** —— React 写的浏览器界面插件：
 

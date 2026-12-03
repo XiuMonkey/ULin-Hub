@@ -1,4 +1,4 @@
-// 侧栏会话搜索框（Quiet Rail 版，原型 styles.css 的 .sb-search）。
+// 会话栏搜索框（Quiet Rail 版，原型 styles.css 的 .sb-search）。
 // 只负责"长什么样"：32px 高、inputBg 面 + inputBorder 环、左侧放大镜、右侧 Ctrl K 键帽。
 // 过滤动作归调用方（SessionBar 负责调 Hub.sessions.setFilterText），本组件只发 textEdited(text)。
 // 输入本身由 TextInput 承担（不用 TextField：这里不要它自带的背景/内边距体系）。

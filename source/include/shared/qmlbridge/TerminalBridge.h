@@ -1,6 +1,6 @@
 #pragma once
 
-// TerminalBridge —— 右栏面板坞「终端」块的接线层（QML 单例名 `Terminal`）。
+// TerminalBridge —— 面板栏「终端」块的接线层（QML 单例名 `Terminal`）。
 // 引擎只给原始 PTY 字节流 + 一份序列化的 VT 重放串（terminal/follow 的 snapshot.screen 是
 // @xterm/addon-serialize 的产物），没有单元格网格接口，所以渲染交给页面里内嵌的 xterm.js 6.0.0：
 // qrc 页面不发任何网络请求（引擎要求 Origin == Host），传输留在 C++ —— 本类经 DshApiClient 代发
@@ -30,7 +30,7 @@ class QWebChannel;
 class TerminalVtModel;
 
 // 一个「终端块」的会话状态：终端 id / attachmentId / 尺寸 / 帧序 / 待投队列 / 输入队列。
-// 块被切走或右栏收起时页面会销毁，但本对象常驻（终端进程继续跑），重新绑定页面时换新 attachment 取快照恢复画面。
+// 块被切走或面板栏收起时页面会销毁，但本对象常驻（终端进程继续跑），重新绑定页面时换新 attachment 取快照恢复画面。
 class TerminalSession : public QObject
 {
 	Q_OBJECT
@@ -57,7 +57,7 @@ public:
 
 	Q_INVOKABLE TerminalVtModel* viewModel();
 	Q_INVOKABLE TerminalVtModel* vtModel() const { return m_vt; }
-	// 视图销毁（切块/收右栏）：只断附着，**不关终端**
+	// 视图销毁（切块/收面板栏）：只断附着，**不关终端**
 	void viewGone();
 	// 视图键盘编好的字节 → 写队列（Terminal.flushInput 转进来）
 	void flushViewModelInput();
@@ -71,7 +71,7 @@ public:
 	// 而字节面的 hostStart(blockId, sessionId) 仍需要这个 id。
 	void noteSession(const QString& sessionId);
 
-	void pageGone();                  // 页面要销毁/换绑了（切块/收右栏），**不关终端**
+	void pageGone();                  // 页面要销毁/换绑了（切块/收面板栏），**不关终端**
 	void write(const QString& data);  // 键盘/粘贴：与扩展后端同形状的入口 → terminal/write
 	void writeBytes(const QByteArray& data);   // 键盘编好的字节（UTF-8 串走 write 就行）
 	void resize(int cols, int rows);  // 视图量出来的尺寸 → terminal/resize（限幅/去重）
@@ -219,7 +219,7 @@ public:
 	Q_INVOKABLE void closeBlock(const QString& blockId);
 
 	Q_INVOKABLE TerminalVtModel* bindView(const QString& blockId);
-	// 视图收起来了（切块/收右栏）：只解绑附着，终端进程继续跑
+	// 视图收起来了（切块/收面板栏）：只解绑附着，终端进程继续跑
 	Q_INVOKABLE void viewGone(const QString& blockId);
 	// 视图的键盘：模型攒好的字节取出来写 PTY（terminal/write 的串行化/记账仍在会话里）
 	Q_INVOKABLE void flushInput(const QString& blockId);

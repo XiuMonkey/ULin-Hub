@@ -1,4 +1,4 @@
-// 见 PanelBarDockModel.h：右栏面板坞的块（页签）列表。行为逐条对齐的 JS 数组。
+// 见 PanelBarDockModel.h：面板栏的块（页签）列表。行为逐条对齐的 JS 数组。
 
 #include "common/shell/PanelBarDockModel.h"
 
@@ -139,7 +139,7 @@ QVariantList PanelBarDockModel::launcherItems() const
 	items.append(launcherRow(QStringLiteral("terminal"),
 		QStringLiteral("在当前会话的工作目录里运行命令")));
 	items.append(launcherRow(QStringLiteral("browser"),
-		QStringLiteral("在右栏浏览网页")));
+		QStringLiteral("在面板栏浏览网页")));
 	items.append(launcherRow(QStringLiteral("files"),
 		QStringLiteral("浏览当前工作区的文件")));
 	items.append(m_extraLaunchers);

@@ -44,10 +44,10 @@ public:
 	void refreshSessions();
 	// 轻量重拉：只更新每个会话的 running（子代理页签的"运行中"点靠它），不重建列表、不动选中项。
 	void refreshSessionStates();
-	// workspaceId 传空 = 未分组（服务端用默认 cwd）；侧栏的界面 key 在这里换算，UI 不用管
+	// workspaceId 传空 = 未分组（服务端用默认 cwd）；会话栏的界面 key 在这里换算，UI 不用管
 	void createSession(const QString& workspaceId);
-	// 清空会话（侧栏 danger 按钮）：抹掉本地会话数据与工作区注册表，再逐个 workspace/delete，
-	// 删完建一个新的默认会话。与 Sidebar::clearAllSessions → deleteAllThen → callSessionCreate 同路。
+	// 清空会话（会话栏 danger 按钮）：抹掉本地会话数据与工作区注册表，再逐个 workspace/delete，
+	// 删完建一个新的默认会话。调用链为 deleteAllThen → callSessionCreate。
 	void clearAllSessions();
 	void archiveSession(const QString& sessionId);
 	// 还原已归档会话（workspace/unarchiveSession）

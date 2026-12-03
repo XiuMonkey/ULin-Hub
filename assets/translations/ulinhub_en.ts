@@ -695,7 +695,7 @@
         <translation>New workspace</translation>
     </message>
     <!-- Native directory picker title from QmlBridge::createWorkspace -->
-    <message id="sidebar_new_workspace">
+    <message id="sessionBar_choose_workspace">
         <translation>Choose workspace folder</translation>
     </message>
     <message id="sessionBar_clear_sessions">
@@ -824,10 +824,10 @@ Click “New chat” above to start</translation>
         <translation>Pinned</translation>
     </message>
     <message id="sessionBar_collapse">
-        <translation>Collapse sidebar</translation>
+        <translation>Collapse session bar</translation>
     </message>
     <message id="sessionBar_expand">
-        <translation>Expand sidebar</translation>
+        <translation>Expand session bar</translation>
     </message>
     <message id="sessionBar_more">
         <translation>More</translation>

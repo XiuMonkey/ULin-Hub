@@ -11,10 +11,10 @@ namespace
 	{
 		QVariantMap map;
 		map.insert(QStringLiteral("window"), 12);      // main-window.qss #dshhubCentral { border-radius: 12px }
-		map.insert(QStringLiteral("panel"), 12);       // chat #chatPanel/#agentBubble/#userUnit/#interactionPanel、sidebar #sidebar、topbar #topBar（14 处）
+		map.insert(QStringLiteral("panel"), 12);       // chat #chatPanel/#agentBubble/#userUnit/#interactionPanel、面板栏、topbar #topBar（14 处）
 		map.insert(QStringLiteral("card"), 10);        // topbar #toolsFilterDirectory、model-list #modelListEntry/#modelListForm、settings #agentPresetButton、plugin-market 卡片（17 处 10px）
 		map.insert(QStringLiteral("inner"), 9);        // 卡片内部面（#modelListEntryHeader 等）恒为「所在卡片圆角 − 1」，与 card 成对改
-		map.insert(QStringLiteral("control"), 8);      // defaults #dshhubCentral QLineEdit/QPushButton、chat #codeBlockView、sidebar 按钮（31 处 8px）
+		map.insert(QStringLiteral("control"), 8);      // defaults #dshhubCentral QLineEdit/QPushButton、chat #codeBlockView、面板栏按钮（31 处 8px）
 		map.insert(QStringLiteral("input"), 8);        // defaults #dshhubCentral QLineEdit、settings #serverUrlEdit、model-list #modelListField
 		map.insert(QStringLiteral("small"), 6);        // main-window 三个窗口按钮 6px、popups #popupCloseButton、topbar #toolsFilterToolRow
 		map.insert(QStringLiteral("check"), 5);        // chat #interactionPanel QCheckBox::indicator
@@ -100,11 +100,11 @@ namespace
 		QVariantMap map;
 		map.insert(QStringLiteral("sessionBarWidth"), 240);            // Main.cpp kSessionBarWidth
 
-		// 右侧栏（面板坞）宽度。⚠️ 新 token 必须**先在这里**登记：metrics.json 只是覆盖层，
+		// 面板栏（面板坞）宽度。⚠️ 新 token 必须**先在这里**登记：metrics.json 只是覆盖层，
 		// 未知键会被 overlayGroup 直接忽略 —— 只加 metrics.json 的话运行时读到 undefined，
 		// 表现是"面板不出现、压窄量算成 NaN"（踩过一次，日志/布局都正常但界面毫无反应）。
 		map.insert(QStringLiteral("panelBarWidth"), 300);
-		map.insert(QStringLiteral("panelBarMinWidth"), 260);   // 右侧栏拖拽下限：再窄标题和关闭键就挤在一起了；上限由 Shell 按"会话区最小宽度"现算
+		map.insert(QStringLiteral("panelBarMinWidth"), 260);   // 面板栏拖拽下限：再窄标题和关闭键就挤在一起了；上限由 Shell 按"会话区最小宽度"现算
 		map.insert(QStringLiteral("titleBarHeight"), 42);           // TitleBar::kHeight
 		map.insert(QStringLiteral("titleBarPadLeft"), 14);          // TitleBar.cpp:56 布局左边距
 		map.insert(QStringLiteral("windowButtonWidth"), 46);        // kButtonWidth

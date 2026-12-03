@@ -8,7 +8,7 @@
     "覆盖件：Backdrop（Mica 近似）、Card（实面 + 1px 描边）、ActionButton（6px 圆角、发丝描边、强调色主按钮）、SessionRow（左侧 3px 强调条）、TitleBar（46×32 窗口键）。",
     "色板要点：浅色底 #F9FAFD→#E9EFF9、强调 #0066CC；深色 #232428→#1A1B20、强调 #60CDFF（按钮近黑字）。",
     "preview.html 是设计样张，与 QML 数值一一对应。恢复默认：设置 → 外观 → 重置界面包。",
-    "新增壳层覆盖：skin/shell/SidebarSurface（透明侧栏 + 右侧发丝线）、skin/shell/TopBarSurface（顶栏去卡片 + 底部发丝线）——对齐样张的\"消息直接坐在背景上\"。",
+    "新增壳层覆盖：skin/shell/SessionSurface（透明会话栏 + 右侧发丝线）、skin/shell/TopBarSurface（顶栏去卡片 + 底部发丝线）——对齐样张的\"消息直接坐在背景上\"。",
     "1.4.1：删除 skin/chat/UserBubble 覆盖件（旧版拷贝，图片加载有绑定死循环，且缺 attachments/browsers 卡片）；内置气泡已按 radius.panel + userBubbleBg 呈现。"
   ]
 }

@@ -22,7 +22,7 @@ Item {
 
     property bool followBottom: true   // 是否贴底跟随新记录（滚轮或拖动离开底部即关闭）
 
-    // 列表宽度是否正被外层驱动（右栏开合 / 拖右栏宽度；Shell 注入 shell.contentWidthDriven）。
+    // 列表宽度是否正被外层驱动（面板栏开合 / 拖面板栏宽度；Shell 注入 shell.contentWidthDriven）。
     // 与 MessageListView 同一语义：动画期间宽度持续在变，旧行为是每次变化都重排后立刻 pinToBottom
     // （一次定位 = 多一整趟布局）；动画期间只欠着，落定补一次。
     property bool widthAnimating: false

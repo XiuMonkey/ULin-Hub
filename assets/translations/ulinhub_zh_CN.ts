@@ -695,7 +695,7 @@
         <translation>新建工作区</translation>
     </message>
     <!-- QmlBridge::createWorkspace 的原生目录选择框标题 -->
-    <message id="sidebar_new_workspace">
+    <message id="sessionBar_choose_workspace">
         <translation>选择工作区文件夹</translation>
     </message>
     <message id="sessionBar_clear_sessions">
@@ -795,10 +795,10 @@
         <translation>从下方输入任务，或使用 / 命令选择技能。</translation>
     </message>
     <message id="panelBar_title">
-        <translation>右栏</translation>
+        <translation>面板栏</translation>
     </message>
     <message id="panelBar_empty_hint">
-        <translation>右栏还没有内容。
+        <translation>面板栏还没有内容。
 终端、文件与预览会显示在这里。</translation>
     </message>
     <message id="sessionBar_no_sessions">
@@ -824,10 +824,10 @@
         <translation>置顶</translation>
     </message>
     <message id="sessionBar_collapse">
-        <translation>收起侧栏</translation>
+        <translation>收起会话栏</translation>
     </message>
     <message id="sessionBar_expand">
-        <translation>展开侧栏</translation>
+        <translation>展开会话栏</translation>
     </message>
     <message id="sessionBar_more">
         <translation>更多</translation>
@@ -887,7 +887,7 @@
         <translation>清空</translation>
     </message>
     <message id="topbar_panelBar_tip">
-        <translation>右栏</translation>
+        <translation>面板栏</translation>
     </message>
     <message id="topbar_view_conversation">
         <translation>对话</translation>

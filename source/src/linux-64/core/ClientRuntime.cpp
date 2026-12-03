@@ -138,7 +138,7 @@ void ClientRuntime::start()
 		});
 
 	// 工作区基线（workspace/follow 首帧）：分组、归档集合与置顶集合都在这里，会话列表本身不返回工作区。
-	// pinnedSessionIds 是**有序**的（最近置顶的在前），侧栏"置顶"段直接按这个顺序排 ⇒ 用 QStringList 转一道。
+	// pinnedSessionIds 是**有序**的（最近置顶的在前），会话栏"置顶"段直接按这个顺序排 ⇒ 用 QStringList 转一道。
 	connect(m_api, &DshApiClient::workspaceSnapshotReady, this,
 		[this](const QJsonArray& items, const QJsonArray& archivedSessionIds, const QJsonArray& pinnedSessionIds) {
 			m_catalog.setArchivedSessionIds(idSetFromJsonArray(archivedSessionIds));
@@ -147,7 +147,7 @@ void ClientRuntime::start()
 			emit catalogChanged();
 		});
 
-	// workspace/follow 的 archived 增量帧：整体替换归档集合。少了这条，归档 / 删除之后侧栏都不会跟着变。
+	// workspace/follow 的 archived 增量帧：整体替换归档集合。少了这条，归档 / 删除之后会话栏都不会跟着变。
 	connect(m_api, &DshApiClient::workspaceArchiveChanged, this,
 		[this](const QJsonArray& archivedSessionIds) {
 			m_catalog.setArchivedSessionIds(idSetFromJsonArray(archivedSessionIds));
@@ -155,7 +155,7 @@ void ClientRuntime::start()
 		});
 
 	// workspace/follow 的 pinned 增量帧：同样整体替换（服务端每次给完整集合，最近置顶的在前）。
-	// 置顶只影响侧栏排序 / 分组（会话可见性不变），但"置顶"段的出现/顺序/消失都得靠它刷新。
+	// 置顶只影响会话栏排序 / 分组（会话可见性不变），但"置顶"段的出现/顺序/消失都得靠它刷新。
 	connect(m_api, &DshApiClient::workspacePinnedChanged, this,
 		[this](const QJsonArray& pinnedSessionIds) {
 			m_catalog.setPinnedSessionIds(idListFromJsonArray(pinnedSessionIds));
@@ -163,7 +163,7 @@ void ClientRuntime::start()
 		});
 
 	// workspace/follow 的分组增量帧（upserted / removed / reordered）：三条共用一份 catalog 基线，
-	// 改完通知侧栏重建；缺了 reordered 拖拽后的顺序就不生效。
+	// 改完通知会话栏重建；缺了 reordered 拖拽后的顺序就不生效。
 	connect(m_api, &DshApiClient::workspaceUpserted, this, [this](const QJsonObject& workspace) {
 		m_catalog.upsertWorkspace(workspace);
 		emit catalogChanged();
@@ -262,7 +262,7 @@ void ClientRuntime::refreshSessionStates()
 
 void ClientRuntime::createSession(const QString& workspaceId)
 {
-	// 侧栏"未分组"表头传下来的是界面 key（SessionListModel::ungroupedWorkspaceKey），不是服务端工作区 id：
+	// 会话栏"未分组"表头传下来的是界面 key（SessionListModel::ungroupedWorkspaceKey），不是服务端工作区 id：
 	// 原样发过去服务端查不到就回 workspace/not-found（"workspace \"#ungrouped\" not found"），点＋永远建不出会话。
 	// 未分组 == 没有工作区 ⇒ 按空 id 发。这个字面量必须与 SessionListModel::ungroupedWorkspaceKey() 一致。
 	const QString serverWorkspaceId = (workspaceId == QStringLiteral("#ungrouped")) ? QString() : workspaceId;
@@ -291,7 +291,7 @@ void ClientRuntime::createSessionIn(const QString& workspaceId)
 {
 	SessionService::createSession(m_api, workspaceId,
 		[this, workspaceId](const QString& sessionId) {
-			// 归属必须带上：addSession 的 workspaceId 为空时侧栏就把这条挂到"未分组"下面
+			// 归属必须带上：addSession 的 workspaceId 为空时会话栏就把这条挂到"未分组"下面
 			// （见 SessionListModel::rebuild 的分桶），而服务端其实已经把它挂到 workspaceId 了。
 			m_catalog.addSession(sessionId, qtTrId("session_untitled"), workspaceId);
 			emit catalogChanged();
@@ -382,7 +382,7 @@ void ClientRuntime::clearAllSessions()
 		if (m_server)
 			SessionService::clearAllSessionData(m_server->dshHome());
 
-		// ③ 本地目录：侧栏先空，也保证随后取不到旧分组。必须保留归档集合 —— 服务端那边这些会话仍是
+		// ③ 本地目录：会话栏先空，也保证随后取不到旧分组。必须保留归档集合 —— 服务端那边这些会话仍是
 		// 归档态，清掉的话随后 session/list 会把它们当"未归档"拉回来，而 workspace/delete 已把它们 detach。
 		m_catalog.clear(true);
 		emit catalogChanged();
@@ -439,7 +439,7 @@ void ClientRuntime::archiveSession(const QString& sessionId)
 	// 走同一条路：workspace/archiveSession（args { request: { sessionId } }）
 	m_api->callMethod(QStringLiteral("workspace/archiveSession"), SessionCommands::sessionArchive(sessionId),
 		[this, sessionId](const QJsonObject& value) {
-			// 回包里是完整的归档集合，必须立刻写进 SessionCatalog：侧栏靠 archivedSessionIds 过滤，
+			// 回包里是完整的归档集合，必须立刻写进 SessionCatalog：会话栏靠 archivedSessionIds 过滤，
 			// 只刷新列表而不更新归档集合，会话看上去就"删不掉"。
 			m_catalog.setArchivedSessionIds(SessionCatalog::parseArchivedSessionIds(value));
 			emit catalogChanged();
@@ -476,7 +476,7 @@ void ClientRuntime::deleteSessionPermanently(const QString& sessionId)
 		return;
 
 	// 服务端的 session/delete 真正删除会话存储；成功后目录也得同步移除，
-	// 否则下一次 session/list 之前侧栏还挂着一条已经没了的会话。
+	// 否则下一次 session/list 之前会话栏还挂着一条已经没了的会话。
 	m_api->callMethod(QStringLiteral("session/delete"),
 		SessionCommands::sessionDelete(sessionId),
 		[this, sessionId](const QJsonObject&) {
@@ -500,7 +500,7 @@ void ClientRuntime::deleteWorkspace(const QString& workspaceId)
 	if (workspaceId.isEmpty() || !m_api)
 		return;
 
-	// 侧栏的"未分组"是界面伪分组（key "#ungrouped"），服务端没有对应实体：
+	// 会话栏的"未分组"是界面伪分组（key "#ungrouped"），服务端没有对应实体：
 	// 它的"删除"应该等于"把这一档里的会话逐条归档"。
 	const bool ungrouped = (workspaceId == QStringLiteral("#ungrouped"));
 	const QString groupKey = ungrouped ? QString() : workspaceId;
@@ -535,7 +535,7 @@ void ClientRuntime::deleteWorkspace(const QString& workspaceId)
 }
 
 // 删除工作区前把组内会话逐条归档：服务端 workspace/delete 不会顺带删会话，
-// 不归档的话它们会变成"无归属"，在侧栏里全堆进删不掉的"未分组"。
+// 不归档的话它们会变成"无归属"，在会话栏里全堆进删不掉的"未分组"。
 void ClientRuntime::archiveSessionsThen(const QStringList& sessionIds, const std::function<void()>& onDone, bool notifyHost)
 {
 	if (sessionIds.isEmpty() || !m_api) {
@@ -554,7 +554,7 @@ void ClientRuntime::archiveSessionsThen(const QStringList& sessionIds, const std
 	for (const QString& sessionId : sessionIds) {
 		m_api->callMethod(QStringLiteral("workspace/archiveSession"), SessionCommands::sessionArchive(sessionId),
 			[this, sessionId, remaining, finish, notifyHost](const QJsonObject& value) {
-				m_catalog.setArchivedSessionIds(SessionCatalog::parseArchivedSessionIds(value));   // 回包是完整的归档集合，侧栏靠它过滤
+				m_catalog.setArchivedSessionIds(SessionCatalog::parseArchivedSessionIds(value));   // 回包是完整的归档集合，会话栏靠它过滤
 				emit catalogChanged();
 
 				// 与删单个会话同一条链路：宿主据此判断删的是不是当前会话、要不要切走
@@ -596,12 +596,12 @@ void ClientRuntime::createWorkspace(const QString& path)
 				<< "id=" << created << "created=" << isNew << "title=" << title;
 
 			if (created.isEmpty()) {
-				qWarning().noquote() << "[Shell] workspace/create 回包没有 workspaceId，侧栏不会出现新分组";
+				qWarning().noquote() << "[Shell] workspace/create 回包没有 workspaceId，会话栏不会出现新分组";
 				refreshSessions();
 				return;
 			}
 
-			// 本地先补一条分组：侧栏的分组来自 catalog，而 workspace/follow 的 upsert 帧是异步的
+			// 本地先补一条分组：会话栏的分组来自 catalog，而 workspace/follow 的 upsert 帧是异步的
 			QJsonObject local = workspace;
 			if (local.value(QStringLiteral("title")).toString().isEmpty())
 				local.insert(QStringLiteral("title"), QDir(path).dirName());

@@ -1,4 +1,4 @@
-// 壳层布局：左侧栏卡片，右侧顶栏卡片 + 会话卡片；卡片间留 panelGap，窗口边留 windowMargin。
+// 壳层布局：左会话栏卡片，右侧顶栏卡片 + 会话卡片；卡片间留 panelGap，窗口边留 windowMargin。
 // 本层只做装配与遮罩/Toast 宿主，具体内容由 Style.url() 装载。
 
 import QtQuick
@@ -25,7 +25,7 @@ Item {
     property rect dropZone: Qt.rect(0, 0, 0, 0)
     property bool dropHintActive: false
 
-    // 右栏整体：拖出后回附或脱离。内容不是副本，PanelBar 实例在槽位与独立窗口之间 reparent，
+    // 面板栏整体：拖出后回附或脱离。内容不是副本，PanelBar 实例在槽位与独立窗口之间 reparent，
     // 避免终端/网页各跑一份会话。时序：越过手感阈值先进入无边框临时窗口并 1:1 跟手，
     // 此时不改主窗口布局；松手落在原区域则回附，落在区域外才确认脱离并腾出空间。
     property bool panelBarDetached: false
@@ -44,7 +44,7 @@ Item {
     readonly property int dropSlack: 24   // 松手落点容差
     readonly property bool panelBarInWindow: panelBarDetached || panelBarFloating
 
-    // 用打开状态的几何现算右栏场景矩形，避免收起/脱离后读不到它应在的位置。
+    // 用打开状态的几何现算面板栏场景矩形，避免收起/脱离后读不到它应在的位置。
     function panelBarSceneRect() {
         return Qt.rect(shell.width - Theme.spacing.windowMargin - shell.panelBarEffW,
                        panelBarSlot.y, shell.panelBarEffW, panelBarSlot.height)
@@ -84,11 +84,11 @@ Item {
         panelBarWinH = h
     }
 
-    // 拿起右栏：搬进无边框临时窗口并 1:1 跟手，期间不碰主窗口布局。
+    // 拿起面板栏：搬进无边框临时窗口并 1:1 跟手，期间不碰主窗口布局。
     function liftPanelBarForDrag() {
         if (panelBarInWindow)
             return
-        // 窗口几何与右栏矩形逐像素一致，内容零跳变地落进新窗口。
+        // 窗口几何与面板栏矩形逐像素一致，内容零跳变地落进新窗口。
         const r = panelBarScreenRect()
         const w = Math.max(Math.round(r.width), Theme.size.panelBarMinWidth)
         const h = Math.max(Math.round(r.height), 240)
@@ -154,7 +154,7 @@ Item {
         endDetachPreview()
     }
 
-    // 回附：内容搬回槽位并关闭独立窗口；open 控制回附后是否展开右栏。
+    // 回附：内容搬回槽位并关闭独立窗口；open 控制回附后是否展开面板栏。
     function attachPanelBar(open) {
         if (!panelBarDetached)
             return
@@ -179,7 +179,7 @@ Item {
             panelBarWindow.toggleMaximize()
     }
 
-    // 抓手拖动时点亮落点提示；矩形按右栏附着时的几何现算。
+    // 抓手拖动时点亮落点提示；矩形按面板栏附着时的几何现算。
     function beginDetachPreview(over) {
         dropZone = panelBarSceneRect()
         dropHintActive = over
@@ -197,7 +197,7 @@ Item {
         onTriggered: shell.panelBarFollowTick()
     }
 
-    // 右侧栏宽度可拖；压窄量 = 宽度 + 间距，宽度归壳层所有。
+    // 面板栏宽度可拖；压窄量 = 宽度 + 间距，宽度归壳层所有。
     property bool resizing: false   // 拖动期间关闭压窄动画，避免布局追着光标爬
 
     // 宽度公式只做四则运算，不要取整：拖动需要逐像素跟手。
@@ -229,11 +229,11 @@ Item {
             easing.type: Easing.OutCubic
         }
     }
-    // 右栏开合期间内容列持续变宽，阴影与列表定位需要按停；阈值取半像素。
+    // 面板栏开合期间内容列持续变宽，阴影与列表定位需要按停；阈值取半像素。
     readonly property bool panelBarAnimating: !shell.resizing
         && Math.abs(panelBarInset - panelBarTargetInset) > 0.5
 
-    // 内容列宽度按 15px 分步跟随右栏；贴底阅读时逐帧跟随，把 contentY 锁在底部。
+    // 内容列宽度按 15px 分步跟随面板栏；贴底阅读时逐帧跟随，把 contentY 锁在底部。
     property real panelBarReflowStep: 15
     property real panelBarContentInset: 0
     function messageListAtBottom() {
@@ -254,7 +254,7 @@ Item {
         if (!shell.panelBarAnimating)   // 补间结束，补齐不足一档的余量
             shell.panelBarContentInset = shell.panelBarTargetInset
     }
-    // 内容列宽度正在被驱动：开合补间、拖右栏宽度或左栏收起展开。
+    // 内容列宽度正在被驱动：开合补间、拖面板栏宽度或会话栏收起展开。
     readonly property bool contentWidthDriven: shell.resizing || shell.panelBarAnimating
         || shell.sessionBarAnimating
 
@@ -269,7 +269,7 @@ Item {
         panelBarW = clampWidth(w, panelBarMinW, panelBarMaxW)
     }
 
-    // 左栏开合：卡片向窗口左缘外滑动并淡出，内容列同步收下让出的宽度。
+    // 会话栏开合：卡片向窗口左缘外滑动并淡出，内容列同步收下让出的宽度。
     property bool sessionBarCollapsed: false
     function setSessionBarCollapsed(collapsed) {
         sessionBarCollapsed = collapsed
@@ -284,7 +284,7 @@ Item {
         }
     }
     readonly property bool sessionBarAnimating: Math.abs(sessionBarInset - sessionBarTargetInset) > 0.5
-    // ⚠️ 与右栏方向相反，必须取反；直接除会让启动时左栏整块不可见。
+    // ⚠️ 与面板栏方向相反，必须取反；直接除会让启动时会话栏整块不可见。
     readonly property real sessionBarT: sessionBarFull > 0
         ? 1 - Math.min(1, sessionBarInset / sessionBarFull) : 1
     property real sessionBarContentInset: 0
@@ -298,7 +298,7 @@ Item {
             sessionBarContentInset = sessionBarTargetInset
     }
 
-    // 左侧侧栏（几何归壳层；外观面经 Style.url 装载，包可整件替换）
+    // 左侧会话栏（几何归壳层；外观面经 Style.url 装载，包可整件替换）
     Item {
         id: sessionBarCard
         // T = 1 贴左留白；T = 0 时右缘正好落在窗口左缘。
@@ -311,13 +311,13 @@ Item {
         anchors.topMargin: Theme.spacing.contentSideInset
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.spacing.contentSideInset
-        // 删除按钮/确认卡是侧栏内的浮层；侧栏本身默认 z=0，会被右侧输入卡盖住。
-        // 出现待删除项时把整张侧栏抬到内容区之上，确认卡才能跨出侧栏边界显示。
+        // 删除按钮/确认卡是会话栏内的浮层；会话栏本身默认 z=0，会被右侧输入卡盖住。
+        // 出现待删除项时把整张会话栏抬到内容区之上，确认卡才能跨出会话栏边界显示。
         z: (sessionBarView.pendingId.length > 0 || sessionBarView.confirmOpen) ? 50 : 0
 
         Loader {
             anchors.fill: parent
-            source: Style.url("skin/shell/SidebarSurface.qml")
+            source: Style.url("skin/shell/SessionSurface.qml")
         }
 
         SessionBar {
@@ -355,7 +355,7 @@ Item {
         }
     }
 
-    // 输入区最大宽度取左栏展开时的列宽：左栏收起后内容列变宽，输入框不应跟着无限拉长。
+    // 输入区最大宽度取会话栏展开时的列宽：会话栏收起后内容列变宽，输入框不应跟着无限拉长。
     readonly property real conversationInputMaxWidth: Math.max(Theme.size.minConversationWidth,
         contentColumn.width - shell.sessionBarContentInset
             - 2 * Theme.spacing.columnClearance)
@@ -363,7 +363,7 @@ Item {
     // 右侧顶栏卡片 + 会话卡片
     Item {
         id: contentColumn
-        // 不锚在侧栏卡片右缘上，避免侧栏滑动时内容列逐帧重排。
+        // 不锚在会话栏卡片右缘上，避免会话栏滑动时内容列逐帧重排。
         anchors.left: parent.left
         anchors.leftMargin: Theme.spacing.windowMargin + Theme.size.sessionBarWidth
                           + Theme.spacing.panelGap - shell.sessionBarContentInset
@@ -387,7 +387,7 @@ Item {
             Loader {
                 anchors.fill: parent
                 source: Style.url("skin/shell/TopBarSurface.qml")
-                // 顶栏阴影现在是共享九宫格，宽度动画期间也保持显示，避免右栏开合时忽隐忽现。
+                // 顶栏阴影现在是共享九宫格，宽度动画期间也保持显示，避免面板栏开合时忽隐忽现。
             }
 
             TopBar {
@@ -459,7 +459,7 @@ Item {
                         return
                     if (typeof item.widthAnimating !== "undefined")
                         item.widthAnimating = Qt.binding(function () { return shell.contentWidthDriven })
-                    // 拖右栏边框时禁止滚动锁底/夹取：0.1.1c 的 contentY Binding
+                    // 拖面板栏边框时禁止滚动锁底/夹取：0.1.1c 的 contentY Binding
                     // 会让 maxContentY→builtBottom→contentY 递归，主线程卡死。
                     if (typeof item.widthResizing !== "undefined")
                         item.widthResizing = Qt.binding(function () { return shell.resizing })
@@ -617,7 +617,7 @@ Item {
         }
     }
 
-    // 右侧栏从窗口右缘外滑入并淡入：开合动画只动 x/opacity，宽度变化归拖柄（panelBarW）。
+    // 面板栏从窗口右缘外滑入并淡入：开合动画只动 x/opacity，宽度变化归拖柄（panelBarW）。
     // 位置与尺寸放在附着槽位上，PanelBar 始终 anchors.fill，reparent 到独立窗口也无需改锚定。
     Item {
         id: panelBarSlot
@@ -656,7 +656,7 @@ Item {
                     shell.endDetachPreview()
             }
 
-            // 右栏内容：面板坞
+            // 面板栏内容：面板坞
             PanelBarDockView {
                 id: dock
                 anchors.fill: parent
@@ -664,13 +664,13 @@ Item {
         }
     }
 
-    // 独立窗口：右栏拿起后住在这里；PanelBar 实例在 panelSlot 间 reparent。
+    // 独立窗口：面板栏拿起后住在这里；PanelBar 实例在 panelSlot 间 reparent。
     PanelBarWindow {
         id: panelBarWindow
         host: shell
     }
 
-    // 拖回时的落点提示，画在原右栏位置，z 抬到面板之上。
+    // 拖回时的落点提示，画在原面板栏位置，z 抬到面板之上。
     DockDropHint {
         id: dropHint
         z: 30
@@ -680,7 +680,7 @@ Item {
         floating: shell.panelBarFloating
     }
 
-    // 右栏宽度拖柄：贴在面板左缘的 10px 热区，拖动的是 shell.panelBarW。
+    // 面板栏宽度拖柄：贴在面板左缘的 10px 热区，拖动的是 shell.panelBarW。
     // ⚠️ 可见性只挂 Hub.panelBarOpen，不能挂 panelBarT：宽度变化时 T 会瞬时抖动并取消鼠标抓取。
     // 拖动期间位置必须冻结，否则拖柄跟着面板移动也会打断抓取。
     Item {
@@ -800,7 +800,7 @@ Item {
         z: 20
     }
 
-    // 插件市场：整壳覆盖，侧栏 ◧ 打开；PageOverlay 负责遮罩与卡片展开。
+    // 插件市场：整壳覆盖，会话栏 ◧ 打开；PageOverlay 负责遮罩与卡片展开。
     PageOverlay {
         anchors.fill: parent
         z: 35
@@ -808,7 +808,7 @@ Item {
         source: Style.url("basic/plugins/PluginMarketPage.qml")
     }
 
-    // 扩展管理：整壳覆盖，侧栏扩展按钮打开。
+    // 扩展管理：整壳覆盖，会话栏扩展按钮打开。
     PageOverlay {
         anchors.fill: parent
         z: 35
@@ -825,7 +825,7 @@ Item {
         z: 40
     }
 
-    // 设置页：整壳覆盖，侧栏 ⚙ 打开。
+    // 设置页：整壳覆盖，会话栏 ⚙ 打开。
     PageOverlay {
         anchors.fill: parent
         z: 30
@@ -869,7 +869,7 @@ Item {
         }
     }
 
-    // 自动化任务：侧栏底排时钟按钮打开，数据面是 Hub.schedule*。
+    // 自动化任务：会话栏底排时钟按钮打开，数据面是 Hub.schedule*。
     PageOverlay {
         anchors.fill: parent
         z: 34

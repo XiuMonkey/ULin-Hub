@@ -1,5 +1,5 @@
 // 独立窗口拖到主窗口上时，主窗口里没有任何东西会提示"能不能放" —— 这块轮廓就是那句回答
-// （画的就是它将要回到的矩形）。矩形由 Shell 按右栏附着时的几何算（收起/脱离时读不到坐标），
+// （画的就是它将要回到的矩形）。矩形由 Shell 按面板栏附着时的几何算（收起/脱离时读不到坐标），
 // "要不要画"由正在拖的抓手推给 Shell（拖动中主窗口收不到 hover）。
 
 import QtQuick
@@ -8,10 +8,10 @@ import ULinHub 1.0
 Item {
     id: root
 
-    property rect zone: Qt.rect(0, 0, 0, 0)   // 要画的矩形（**本窗口场景坐标**）：由 Shell 按右栏附着时的几何算
+    property rect zone: Qt.rect(0, 0, 0, 0)   // 要画的矩形（**本窗口场景坐标**）：由 Shell 按面板栏附着时的几何算
     property bool active: false   // 光标是不是已经落在这块里面（里面的样式更实一点：能不能放要一眼看出来）
     property bool fromDock: false   // 两个方向的提示文案不一样：附着态往外拖（面板**已经在**这儿）vs 独立窗口往回拖（正要放回来）
-    property bool floating: false   // true = 已在临时跟手窗口里，提示要答"松手回哪儿"而不是"把三个点拖离右栏"
+    property bool floating: false   // true = 已在临时跟手窗口里，提示要答"松手回哪儿"而不是"把三个点拖离面板栏"
 
     readonly property bool anyZone: zone.width > 0 && zone.height > 0
 
@@ -21,7 +21,7 @@ Item {
     height: Math.max(1, zone.height)
     visible: anyZone
 
-    // 面与描边：与右栏卡片同一个圆角 token。颜色用浅灰（与三个点抓手同款）：
+    // 面与描边：与面板栏卡片同一个圆角 token。颜色用浅灰（与三个点抓手同款）：
     // 灰的对比度比蓝低，所以把填充透明度略微调高，保证"亮起"这一档仍然看得出来。
     Rectangle {
         anchors.fill: parent
@@ -41,10 +41,10 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 10
         text: root.floating
-              ? (root.active ? "松手：回到右栏" : "松手：面板成为独立窗口")
+              ? (root.active ? "松手：回到面板栏" : "松手：面板成为独立窗口")
               : (root.fromDock
-                 ? (root.active ? "松手：面板变成独立窗口" : "把三个点拖离右栏，面板就变成独立窗口")
-                 : (root.active ? "松手：重新附着回右栏" : "把面板拖到右栏位置即重新附着"))
+                 ? (root.active ? "松手：面板变成独立窗口" : "把三个点拖离面板栏，面板就变成独立窗口")
+                 : (root.active ? "松手：重新附着回面板栏" : "把面板拖到面板栏位置即重新附着"))
         color: Theme.color.textPrimary
         font.family: Theme.font.uiFamily
         font.pixelSize: Theme.font.caption

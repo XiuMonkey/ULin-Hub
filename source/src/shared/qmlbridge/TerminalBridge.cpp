@@ -1,4 +1,4 @@
-// 实现 TerminalBridge.h：右栏「终端」块的接线层（QML 单例 `Terminal`）。
+// 实现 TerminalBridge.h：面板栏「终端」块的接线层（QML 单例 `Terminal`）。
 // 本类只做协议状态：VT 解析与网格都不在这里 —— terminal/follow 的 snapshot/output 帧原样交给
 // TerminalSession 的 TerminalVtModel（→ TerminalVt），由 TerminalView.qml 逐格画；
 // 页面/xterm.js 那条路已经退役。
@@ -212,7 +212,7 @@ void TerminalSession::start(const QString& sessionId)
 		return;   // 正在开，别重复走一遍 mount
 
 	if (!m_terminalId.isEmpty() && m_sessionId == sessionId) {
-		attach();   // 同一个会话再来一次（页面重载/右栏收起又打开）= 重新附着，不新建终端
+		attach();   // 同一个会话再来一次（页面重载/面板栏收起又打开）= 重新附着，不新建终端
 		return;
 	}
 

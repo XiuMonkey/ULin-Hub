@@ -100,9 +100,9 @@ Item {
         renderNow()
     }
 
-    // 点正文里的 http(s) 链接：开/切到右侧栏的浏览器块。
+    // 点正文里的 http(s) 链接：开/切到面板栏的浏览器块。
     // PanelBarDock 已经是现成的单例（openUrl 会追加一块带 startUrl 的 browser 块），
-    // 这里只负责把地址递过去，并确保右栏展开。
+    // 这里只负责把地址递过去，并确保面板栏展开。
     function openLink(link) {
         const raw = String(link === undefined || link === null ? "" : link).trim()
         if (!/^https?:\/\//i.test(raw))

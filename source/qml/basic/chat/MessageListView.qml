@@ -18,7 +18,7 @@ ListView {
 
     // 宽度正被外层动画驱动时，不逐帧贴底，并暂停气泡阴影；由 Shell 的 messageLoader 注入。
     property bool widthAnimating: false
-    // Shell 在拖右栏边框时注入 true；拖动期间不锁底、不夹取，避免
+    // Shell 在拖面板栏边框时注入 true；拖动期间不锁底、不夹取，避免
     // contentY ↔ maxContentY/builtBottom 的递归绑定把主线程卡死。
     property bool widthResizing: false
 

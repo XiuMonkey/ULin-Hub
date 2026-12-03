@@ -18,7 +18,7 @@
         <file>icons/ulin-hub-icon-dark.png</file>
         <!-- 单色线性图标集（24×24 SVG：无填充、描边纯白 #FFFFFF、透明底、sw 1.6、圆头圆角）。
              运行期靠亮度染色（LineIcon.qml 的 name/size/color，或 IconButton.iconColor），
-             所以 SVG 里不要写死主题色。设计原型见 build/temp/sidebar-redesign/index.html 的 <symbol>。
+             所以 SVG 里不要写死主题色。图形取自设计原型中的 <symbol>。
              引用写法：qrc:/ULinHub/icons/ui/<name>.svg（与上面 PNG 一样无 alias）。 -->
         <file>icons/ui/search.svg</file>
         <file>icons/ui/plus.svg</file>
@@ -88,7 +88,7 @@
         <file alias="ulin-kit/package.json">ulin-kit/package.json</file>
         <file alias="ulin-kit/index.js">ulin-kit/index.js</file>
         <file alias="ulin-kit/example.ToolsFilterConfig.json">ulin-kit/example.ToolsFilterConfig.json</file>
-        <!-- 右栏「终端」块的页面与它的渲染引擎（Qt WebEngine 里跑 xterm.js）。
+        <!-- 面板栏「终端」块的页面与它的渲染引擎（Qt WebEngine 里跑 xterm.js）。
              这一份是**入库资产**，不从 :/qml 释放到 <exe>/ui（那是可被风格包覆盖的界面子树，
              660KB 的 xterm 不该跟着走）。三个 js/css 的来源、版本与抽取方式见
              misc/tools/extract-xterm.README.txt（@xterm/xterm 6.0.0 + addon-fit 0.11.0，MIT）。

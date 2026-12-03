@@ -5,7 +5,7 @@
 // （只用 QtCore 的 QAbstractListModel），可以脱离 QML 引擎单测（见 misc/tools/cpp-selfcheck 的 ②）。
 // QML 面（单例名 `PanelBarDock`、类型注册）在 src/core/main.cpp 与 qml/basic/shell/PanelBarDockView.qml，
 // 那边只接线、不放算法。
-// 面板坞（右栏顶部那些"块" = 页签）的模型 —— 从 basic/shell/PanelBarDockView.qml 的 JS 数组搬来。
+// 面板坞（面板栏顶部那些"块" = 页签）的模型 —— 从 basic/shell/PanelBarDockView.qml 的 JS 数组搬来。
 // 为什么进 C++（与仓库既有分层一致）：块的增删、同类编号、活动索引收敛、"关光了回主界面"
 // 都是能被字符串/数字独立描述、脱离窗口就能断言的东西。留在 QML 里既没法单测，
 // 也会随风格包被拷一份出来（PanelBarDockView.qml 是可被风格包覆盖的单元）。
@@ -23,7 +23,7 @@
 //  编号规则、追加即激活、离开主界面都不变；closeBlock(id) 按稳定 id 关（id 由 openUrl/open 产出）；
 //  · 通知语义与 QML 属性一致：值没变就不发通知（QML 赋同值不会发 changed，PanelBarDock 的
 //  内容重放动画正是挂在两个属性的 changed 上 —— 多发一次就会多播一次动画）。
-// 进程内一份（右栏只有一份面板坞，块列表要跨"右栏开合 / 风格包重载"活着），
+// 进程内一份（面板栏只有一份面板坞，块列表要跨"面板栏开合 / 风格包重载"活着），
 // 因此做成 QML 单例（QML 名 `PanelBarDock`，注册见 main.cpp）。
 
 #include <QAbstractListModel>
@@ -62,7 +62,7 @@ class PanelBarDockModel : public QAbstractListModel
 		Q_PROPERTY(QString activeViewUrl READ activeViewUrl NOTIFY activeViewChanged)
 	// 启动器目录（三种块的中文名与说明只有这一份，QML 不再拼）
 	Q_PROPERTY(QVariantList launcherItems READ launcherItems NOTIFY launcherItemsChanged)
-	// 已脱离为独立窗口的块 id 列表（它们暂时不在右栏标签条里）。
+	// 已脱离为独立窗口的块 id 列表（它们暂时不在面板栏标签条里）。
 	Q_PROPERTY(QStringList detachedBlocks READ detachedBlocks NOTIFY detachedBlocksChanged)
 
 public:
@@ -121,10 +121,10 @@ public:
 	bool closeBlock(const QString& blockId);
 	// 当前所有块的稳定 id（按打开顺序）。给"我这块还开着吗"这类判断用。
 	QStringList blockIds() const;
-	// 单块脱离/回附：脱离后从右栏标签条移除，blockInfo 仍可拿到视图路由给独立窗口。
+	// 单块脱离/回附：脱离后从面板栏标签条移除，blockInfo 仍可拿到视图路由给独立窗口。
 	bool detachBlock(const QString& blockId);
 	bool attachBlock(const QString& blockId);
-	// 关闭独立块窗口：丢弃已脱离的块，不回附右栏。
+	// 关闭独立块窗口：丢弃已脱离的块，不回附面板栏。
 	bool discardDetachedBlock(const QString& blockId);
 	QVariantMap blockInfo(const QString& blockId) const;
 	QStringList detachedBlocks() const;

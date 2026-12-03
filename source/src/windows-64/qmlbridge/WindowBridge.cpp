@@ -111,7 +111,7 @@ void WindowBridge::attachAuxWindow(QObject* window)
 #ifdef Q_OS_WIN
 	// QML 的 Window 若从 Item 里创建，Qt/Windows 可能带 WS_EX_TOOLWINDOW：
 	// 任务栏不会有入口，最小化看起来像“缩成一条贴在主窗口上”。
-	// 右栏副窗口是用户可管理的独立顶层窗口，显式改成 APPWINDOW。
+	// 面板栏副窗口是用户可管理的独立顶层窗口，显式改成 APPWINDOW。
 	if (HWND hwnd = reinterpret_cast<HWND>(quickWindow->winId())) {
 		LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
 		ex &= ~WS_EX_TOOLWINDOW;

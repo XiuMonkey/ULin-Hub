@@ -4,13 +4,13 @@
 // sessionId 的归属/标题/归档，并派生分组与自动选中结果。工作区不随 session.list 返回，只由
 // workspace/follow 的 baseline 提供。
 // 子代理（subagent）数据也归这里（与"会话目录"同一份语义，避免再开一份新类）：
-//  · 子代理会话本身（session.list 里 origin == subagent / 带 parentSessionId 的行）不进侧栏，
+//  · 子代理会话本身（session.list 里 origin == subagent / 带 parentSessionId 的行）不进会话栏，
 //  但顶栏的"主 ↔ 子"页签要拿它们的标题与运行态 ⇒ 单独存一份 m_childSessions；
 //  · "某个会话有哪些直接子代理"来自**会话投影 subagentCatalog**（引擎 @deepseek-ai/dsh-subagent
 //  注册的 parent-owned 目录投影），由 session/follow 快照、session/control 的 baseline/增量帧喂进来。
 //  投影是引擎权威数据，客户端**不自己造**成员关系（与官方 ui-subagent 一致）。
-// 侧栏列表的对外契约（visibleSessions / titleFor / autoSelectSessionId）刻意不变 —— 子代理仍不出现在
-// 侧栏、titleFor 对子代理仍返回空串（见 TestSessionCatalog 的用例）；页签要用子代理标题时走
+// 会话栏列表的对外契约（visibleSessions / titleFor / autoSelectSessionId）刻意不变 —— 子代理仍不出现在
+// 会话栏、titleFor 对子代理仍返回空串（见 TestSessionCatalog 的用例）；页签要用子代理标题时走
 // childTitleFor。
 
 #include <QJsonArray>
@@ -43,9 +43,9 @@ struct SessionRecord
 	bool running = false;
 	bool archived = false;
 	// 最近活动时间（epoch ms）。来自 session/list 的 updatedAt（服务端按 max(createdAt, 最后一次提问) 现算），
-	// 侧栏的"相对时间"就用它；回包里没有这个字段时退 createdAt，再取不到就是 0（调用方按空串显示）。
+	// 会话栏的"相对时间"就用它；回包里没有这个字段时退 createdAt，再取不到就是 0（调用方按空串显示）。
 	qint64 updatedAtMs = 0;
-	// 子代理会话（只进 m_childSessions，不进侧栏）：父会话 id + 是否是子代理
+	// 子代理会话（只进 m_childSessions，不进会话栏）：父会话 id + 是否是子代理
 	QString parentSessionId;
 	bool subagent = false;
 
@@ -63,7 +63,7 @@ struct SessionListSnapshot
 	bool workspacesOk = false;
 	QSet<QString> archivedSessionIds;
 	// 置顶会话 id（**有序**：服务端按"最近置顶的在前"给）。与归档集合同源（workspace/follow 的
-	// baseline），顺序决定侧栏"置顶"段的显示顺序，所以这里用 QStringList 而不是 QSet。
+	// baseline），顺序决定会话栏"置顶"段的显示顺序，所以这里用 QStringList 而不是 QSet。
 	QStringList pinnedSessionIds;
 	QJsonArray workspaces;
 
@@ -99,7 +99,7 @@ public:
 	void setSessions(const QJsonArray& items);
 	void setArchivedSessionIds(const QSet<QString>& ids);
 	// 置顶集合（有序）：baseline 与增量帧（workspace/follow 的 type == "pinned"）给的都是**完整集合**，
-	// 所以这里整体替换。顺序原样保留（服务端：最近置顶的在前），侧栏"置顶"段照这个顺序出。
+	// 所以这里整体替换。顺序原样保留（服务端：最近置顶的在前），会话栏"置顶"段照这个顺序出。
 	// 置顶只影响分组/排序，不影响可见性 —— 已归档的置顶会话仍然不显示。
 	void setPinnedSessionIds(const QStringList& ids);
 
@@ -177,7 +177,7 @@ private:
 	QSet<QString> m_archivedSessionIds;
 	QStringList m_pinnedSessionIds;   // 有序（最近置顶的在前），见 setPinnedSessionIds
 
-	QVector<SessionRecord> m_childSessions;          // session.list 里的子代理会话（不进侧栏）
+	QVector<SessionRecord> m_childSessions;          // session.list 里的子代理会话（不进会话栏）
 	QHash<QString, QJsonArray> m_subagentCatalogs;   // sessionId -> 直接子代理目录（投影值）
 	QHash<QString, QString> m_childParentIndex;      // 子代理 id -> 直接父会话 id（由目录反推）
 };

@@ -1,5 +1,5 @@
-// 右栏的"面板坞"：顶部块页签 + 主界面按钮，下面是当前块内容或启动器。
-// 打开右栏先进启动器（终端 / 网页浏览 / 文件浏览），点一项在顶部开块；⌂ 回启动器且保留已开块；
+// 面板栏的"面板坞"：顶部块页签 + 主界面按钮，下面是当前块内容或启动器。
+// 打开面板栏先进启动器（终端 / 网页浏览 / 文件浏览），点一项在顶部开块；⌂ 回启动器且保留已开块；
 // ✕ 关块，关光自动回主界面。
 // 本文件是纯 delegate：块列表、增删、活动索引、kind 中文名都在 C++ 的 PanelBarDockModel
 // （QML 单例 `PanelBarDock`），这里只剩布局/绘制、命中区、内容重放动画与内容路由。
@@ -144,7 +144,7 @@ Item {
                     function updateGhost(pos) {
                         if (!dragGhostWindow.visible)
                             return
-                        // 用屏幕坐标而不是侧栏内坐标：窗口是独立顶层，不受右侧栏 body 的 layer/mask 裁剪。
+                        // 用屏幕坐标而不是面板栏内坐标：窗口是独立顶层，不受面板栏 body 的 layer/mask 裁剪。
                         const g = block.mapToGlobal(pos.x, pos.y)
                         dragGhostWindow.x = Math.round(g.x - dragGhostWindow.width / 2)
                         dragGhostWindow.y = Math.round(g.y - dragGhostWindow.height / 2)
@@ -280,7 +280,7 @@ Item {
                         onReleased: {
                             const wasDragging = block.dragging
                             if (wasDragging) {
-                                // 拖出右栏边界 = 把这个块单独变成窗口；落在栏内仍按原逻辑重排。
+                                // 拖出面板栏边界 = 把这个块单独变成窗口；落在栏内仍按原逻辑重排。
                                 const p = block.mapToItem(dock, mouse.x, mouse.y)
                                 if (p.x < -8 || p.y < -8
                                     || p.x > dock.width + 8 || p.y > dock.height + 8) {
@@ -365,7 +365,7 @@ Item {
             id: body
             width: parent.width
 
-            // ⚠️ 夹 0 下界：首帧/尺寸未定时，父链（右栏卡片的 Column）还没有高度，直接算
+            // ⚠️ 夹 0 下界：首帧/尺寸未定时，父链（面板栏卡片的 Column）还没有高度，直接算
             // `parent.height - tabStrip.height - 1` 会得到负数，子项（启动器列、内容 Loader）跟着变负高。
             // 负高与 0 高的可见行为一致（都不画），所以这是纯防御，不改任何正常路径的尺寸。
             height: Math.max(0, parent.height - tabStrip.height)
@@ -500,13 +500,13 @@ Item {
                         }
                     }
 
-                    // 页脚一句说明：右栏的块与会话是解绑的（切块/收右栏不会杀进程），
+                    // 页脚一句说明：面板栏的块与会话是解绑的（切块/收面板栏不会杀进程），
                     // 这句放这儿比藏在 tooltip 里更有效 —— 它是这一页最容易被误解的语义。
                     Text {
                         width: parent.width
                         topPadding: 6
                         leftPadding: 2
-                        text: "面板会保留在右栏，可随时切换；关闭右栏不会结束终端会话。"
+                        text: "面板会保留在面板栏，可随时切换；关闭面板栏不会结束终端会话。"
                         wrapMode: Text.WordWrap
                         color: Theme.color.textCaption
                         font.family: Theme.font.uiFamily
@@ -585,8 +585,8 @@ Item {
         }
     }
 
-    // 拖块时的浮层必须是独立顶层窗口：右栏 body 有 layer+mask，
-    // 把 ghost 留在栏内时一旦拖出侧栏就会被裁掉，看起来像“控件消失”。
+    // 拖块时的浮层必须是独立顶层窗口：面板栏 body 有 layer+mask，
+    // 把 ghost 留在栏内时一旦拖出面板栏就会被裁掉，看起来像“控件消失”。
     Window {
         id: dragGhostWindow
         transientParent: null

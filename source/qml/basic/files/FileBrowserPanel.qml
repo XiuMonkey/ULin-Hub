@@ -4,7 +4,7 @@ import QtWebEngine
 import ULinHub 1.0
 import "../../widgets"
 
-// 右栏文件浏览：JetBrains 风格。
+// 面板栏文件浏览：JetBrains 风格。
 // 大文件连续滚动：已加载块首尾相接，滚到边缘时按块前后补载（见 chunks / ensureWindow）。
 Item {
     id: page

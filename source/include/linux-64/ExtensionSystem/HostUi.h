@@ -14,8 +14,8 @@
 // 名字契约（稳定，加名字要跟版本一起发）：shell / titleBar / topBar / sessionBar / sessionBar.extDock /
 //  panelBarDock.extDock / composer / composer.commandButton / composer.commandPanel
 // · topBar 的根是 Row（位置器）⇒ 注入进去**自动排在末尾**
-//  · sessionBar.extDock（左栏底部图标行）与 panelBarDock.extDock（右栏标题行）都是 Row（位置器）
-//  ⇒ 扩展的入口按钮自动排在末尾；"功能面"类入口用右栏那个，会话级才用左栏那个
+//  · sessionBar.extDock（会话栏底部图标行）与 panelBarDock.extDock（面板栏标题行）都是 Row（位置器）
+//  ⇒ 扩展的入口按钮自动排在末尾；"功能面"类入口用面板栏那个，会话级才用会话栏那个
 //  · 其余是自由 Item ⇒ 位置由扩展自己的 QML 写 anchors / x,y
 
 #include "VirtualClass/VirtualCommon.h"

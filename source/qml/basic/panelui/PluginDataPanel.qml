@@ -1,4 +1,4 @@
-// 右栏「插件数据」块宿主（PanelBarDockModel kind = pluginData）：只提供容器与空态，
+// 面板栏「插件数据」块宿主（PanelBarDockModel kind = pluginData）：只提供容器与空态，
 // 内容由扩展挂到 pluginData.host，不含 WebEngine。
 
 import QtQuick
@@ -15,7 +15,7 @@ Item {
         anchors.right: parent.right
         spacing: Theme.spacing.labelGap
 
-        Column {   // 标题由右栏页签提供
+        Column {   // 标题由面板栏页签提供
             id: host   // 扩展把数据视图挂到这里
             width: parent.width
             spacing: Theme.spacing.labelGap

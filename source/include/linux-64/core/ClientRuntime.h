@@ -44,9 +44,9 @@ public:
 	void refreshSessions();
 	// 轻量重拉：只更新各会话的 running（子代理页签的状态点靠它），不重建列表、不动选中项；变了发 peerCatalogChanged。
 	void refreshSessionStates();
-	// workspaceId 传空 = 未分组（服务端用默认 cwd）；侧栏的界面 key 在这里换算，UI 不用管
+	// workspaceId 传空 = 未分组（服务端用默认 cwd）；会话栏的界面 key 在这里换算，UI 不用管
 	void createSession(const QString& workspaceId);
-	// 清空会话（侧栏 danger 按钮）：抹掉本地会话数据（sessions 目录 + storages/workspace.json）与本地目录，
+	// 清空会话（会话栏 danger 按钮）：抹掉本地会话数据（sessions 目录 + storages/workspace.json）与本地目录，
 	// 再把服务端注册表里的每个工作区逐个 workspace/delete，删完建一个新的默认会话。
 	void clearAllSessions();
 	void archiveSession(const QString& sessionId);

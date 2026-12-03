@@ -32,7 +32,7 @@ Item {
         tint: root.color
         borderColor: root.bordered ? root.borderColor : "transparent"
         bordered: root.bordered
-        // 不要再乘系数：内置调用方（侧栏、面板栏）传进来的已经是"面板档"的模糊半径，
+        // 不要再乘系数：内置调用方（会话栏、面板栏）传进来的已经是"面板档"的模糊半径，
         // 再放大 1.6 倍，边缘会糊成一条黑带。
         shadowBlur: root.shadowEnabled ? root.shadowBlur : 0
         shadowDy: root.shadowDy * 0.7

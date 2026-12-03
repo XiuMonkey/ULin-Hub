@@ -1,4 +1,4 @@
-// 单个右栏块脱出的独立窗口：内容仍走 PanelBarDock 的 kind→view 路由。
+// 单个面板栏块脱出的独立窗口：内容仍走 PanelBarDock 的 kind→view 路由。
 // 无边框窗口自己画标题栏、圆角边框、窗口按钮和拖动区。
 import QtQuick
 import QtQuick.Window
@@ -34,7 +34,7 @@ Window {
     title: info && info.title ? info.title : qsTrId("panelBar_title")
 
     onClosing: {
-        // 独立窗口的关闭 = 关闭这个块本身，不再把它塞回右栏。
+        // 独立窗口的关闭 = 关闭这个块本身，不再把它塞回面板栏。
         if (info && info.kind === "terminal")
             Terminal.closeBlock(blockId)
         PanelBarDock.discardDetachedBlock(blockId)

@@ -1,5 +1,5 @@
 {
-  "_source": "对齐 DSH 官方版（@deepseek-ai/dsh-client-ui-theme 的 design-platform CSS）的 light 语义层：页面用 --dsw-alias-bg-module-platform(#F5F6F7)、卡片 --dsw-alias-bg-layer-1(#FFF)、侧栏 --dsw-specific-sidebar-fill(#F9FAFB)；文字取 label-primary(#0F1115)/secondary(#61666B)/tertiary(#81858C)/caption(#A2A4A6)；主按钮取 brand-primary(#0F1115) 而不是灰面。",
+  "_source": "对齐 DSH 官方版（@deepseek-ai/dsh-client-ui-theme 的 design-platform CSS）的 light 语义层：页面用 --dsw-alias-bg-module-platform(#F5F6F7)、卡片 --dsw-alias-bg-layer-1(#FFF)、面板栏底色 #F9FAFB；文字取 label-primary(#0F1115)/secondary(#61666B)/tertiary(#81858C)/caption(#A2A4A6)；主按钮取 brand-primary(#0F1115) 而不是灰面。",
   "windowBg": "#F7F8F9",
   "panelBg": "#FFFFFF",
   "composerBg": "#FFFFFF",

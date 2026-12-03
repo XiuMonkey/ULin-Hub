@@ -174,7 +174,7 @@ $node = 'assets\resources\server\node.exe'          # 仓库自带 node，不用
 | `source/qml/widgets/Card.qml` | 描边 1 → **0.5** | `--dsw-elevation-stroke` |
 | `source/qml/widgets/ActionButton.qml` | 新增 `elevated`（官方 secondary 面，灰面/白面 + 4% 环）/ `ghost` / `ghostDanger` 三种 variant，radius 12；danger 变体改用专属字色 `dangerButtonText`（不再借 `textOnAccent`，那个 token 现在跟着主按钮走） | `Button.module.css` |
 | `source/qml/basic/session/SessionBar.qml` | 「清空会话」保持**实心 danger 胶囊**（原色 `dangerButtonBg`）；「新建工作区」→ `elevated` | 见 §4.1 |
-| `source/qml/basic/shell/Shell.qml` | 侧栏卡片底色 → `sessionBarBg`（dark `#1B1B1C`；light 保持 `#FFFFFF`） | `specific-sidebar-fill` |
+| `source/qml/basic/shell/Shell.qml` | 会话栏卡片底色 → `sessionBarBg`（dark `#1B1B1C`；light 保持 `#FFFFFF`） | `specific-sidebar-fill` |
 | `source/qml/widgets/SegmentedTabs.qml`（新）+ `qml.qrc` | 官方分段控件：轨道 + 滑动指示器（160ms），替换两个灰胶囊 | `SegmentedControl.module.css` |
 | `source/qml/basic/topbar/TopBar.qml` | 「对话 / 轨迹」改用分段控件 | 同上 |
 | `source/qml/skin/chat/CodeBlock.qml` | 官方块形态：radius 16、banner 34px（11px 等宽字 + 复制键 + 0.5 分隔线）、正文 padding 16、代码 **11px**、去掉 1px 硬描边、底色 `codeBlockBg` | `markdown/CodeBlock.module.css` |
@@ -188,8 +188,8 @@ $node = 'assets\resources\server\node.exe'          # 仓库自带 node，不用
 | 项 | 最终值 | 说明 |
 | --- | --- | --- |
 | light `windowBg` | **`#F7F8F9`** = 3/4 × 我的 `#F5F6F7` + 1/4 × 原 `#FBFCFE`（R 245·.75+251·.25=247，G 246·.75+252·.25=248，B 247·.75+254·.25=249） | 用户要求"我的颜色占四分之三、原色占四分之一"。纯官方值是 `bg-module-platform #F5F6F7`，纯原值是 `#FBFCFE`，取加权 |
-| light `sessionBarBg` | `#FFFFFF` | 随同还原（官方 `specific-sidebar-fill` 是 `#F9FAFB`）。连带影响：`buttonBg` 必须留在浅灰 `#F1F3F5`，否则「新建工作区」的白面与白侧栏糊在一起、按钮会"消失" |
-| dark `sessionBarBg` | **`#232324`**（与顶栏/会话卡片同色 = `cardBg`） | 用户要求"暗色下侧栏颜色和顶部栏对齐"。先前试过官方的 `#1B1B1C`（比内容面深一档）、也试过还原成 `#1F2937`，最终取**与顶栏一致**：暗色下侧栏、顶栏、会话卡片三块同色 `#232324`，只有输入卡 `#2C2C2E` 和窗口底 `#151517` 不同 —— 层次靠这两档差 + 投影，不靠侧栏单独一色 |
+| light `sessionBarBg` | `#FFFFFF` | 随同还原（官方 `specific-sidebar-fill` 是 `#F9FAFB`）。连带影响：`buttonBg` 必须留在浅灰 `#F1F3F5`，否则「新建工作区」的白面与白会话栏糊在一起、按钮会"消失" |
+| dark `sessionBarBg` | **`#232324`**（与顶栏/会话卡片同色 = `cardBg`） | 用户要求"暗色下会话栏颜色和顶部栏对齐"。先前试过官方的 `#1B1B1C`（比内容面深一档）、也试过还原成 `#1F2937`，最终取**与顶栏一致**：暗色下会话栏、顶栏、会话卡片三块同色 `#232324`，只有输入卡 `#2C2C2E` 和窗口底 `#151517` 不同 —— 层次靠这两档差 + 投影，不靠会话栏单独一色 |
 | 气泡正文字号 | `Theme.font.body`（13px） | 官方 markdown base 是 14/24；用户要"小一些"，还原为 13。Agent/User 两侧必须同档（含 `UserBubble` 里量宽用的隐形 Text） |
 | 「清空会话」按钮 | `variant: "danger"` + 原色 `dangerButtonBg`（light `#D96A6E` / dark `#C96A6A`），悬停 `danger`，字色 `dangerButtonText #FFFFFF` | 试过 ghost 红字方案，用户要求"颜色还原"⇒ 回到实心胶囊与原红色。`danger`/`dangerBg`/`dangerText` 也随之还原；`dangerButtonText` 是为此新增的独立字色 token |
 
@@ -203,9 +203,9 @@ $node = 'assets\resources\server\node.exe'          # 仓库自带 node，不用
 
 对照能看出来的四件事：
 
-1. 暗色从"蓝灰泥"变成官方的**中性近黑**，`#151517` 页面 + `#232324` 卡片 + `#1b1b1c` 侧栏，层次靠面色差而不是靠线；
+1. 暗色从"蓝灰泥"变成官方的**中性近黑**，`#151517` 页面 + `#232324` 卡片 + `#1b1b1c` 会话栏，层次靠面色差而不是靠线；
 2. 文字亮一档（`#CFD3D6`），长文可读性明显变好；
-3. 侧栏两个大色块（红胶囊 + 灰胶囊）变成一枚安静的红字 + 一枚白/灰浮起面 —— 第一眼"土"的感觉主要来自这两块；
+3. 会话栏两个大色块（红胶囊 + 灰胶囊）变成一枚安静的红字 + 一枚白/灰浮起面 —— 第一眼"土"的感觉主要来自这两块；
 4. 代码块从"近白底 + 双硬线 + VS Code 蓝绿"变成"官方 16 圆角 + banner + 粉彩语法 + 11/19 等宽"。
 
 ---
@@ -220,7 +220,7 @@ $node = 'assets\resources\server\node.exe'          # 仓库自带 node，不用
 
 ### P2 · 从"卡片布局"改"平面布局"
 
-官方是 `侧栏 | 内容` 两栏整面（`bg-base` 一铺到底，只有输入卡浮起），我们是"两侧留 24px + 每个区域一张圆角卡片 + 投影"（旧 DSH Hub 的血统）。
+官方是 `会话栏 | 内容` 两栏整面（`bg-base` 一铺到底，只有输入卡浮起），我们是"两侧留 24px + 每个区域一张圆角卡片 + 投影"（旧 DSH Hub 的血统）。
 这是**最大的一次观感跃迁**，也是最能一眼看出"像不像官方"的地方。但会动 Shell 的整体骨架，建议单独一轮做。
 
 ### P3 · 图标体系

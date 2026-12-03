@@ -14,7 +14,7 @@ robocopy . "<仓库根>\x64\Release\ui" /E
 恢复默认：设置 → 外观 → **重置界面包**，或删掉 `<exe>\ui\`（下次启动重新释放内置包）。
 
 > 2026-11 更新：补齐了后来新增的 18 个色板令牌（`sessionBarBg`、代码块/行内代码、语法高亮、`dangerText`、`linkText`、`toolbarBg` 等），
-> 否则新版界面里代码块和侧栏会回落到"无色"。`packVersion` 升到 1.1.0（`uiAbi` 仍为 3）。
+> 否则新版界面里代码块和会话栏会回落到"无色"。`packVersion` 升到 1.1.0（`uiAbi` 仍为 3）。
 
 打包副本（与旧 QSS 包同样的分发形态，内容在压缩包根）：
 `misc\ReleaseBuild\StyleExample\Qml-Wallpaper.zip`。
@@ -33,7 +33,7 @@ robocopy . "<仓库根>\x64\Release\ui" /E
 |---|---|---|
 | `#dshhubCentral { background-color: {{wallpaperMask}} }` | `windowBg` | `#FFFFFF` / `#111827` |
 | `border-image: url(...) 0 0 0 0 stretch stretch` | `Backdrop.qml` 的 `Image { fillMode: Image.Stretch }` | 同一张 `wallpaper.png` |
-| `#topBar`、`#sidebar { background: {{wallpaperPanelBg}} }` | `cardBg` | `rgba(255,255,255,0.72)` / `rgba(31,41,55,0.62)` |
+| `#topBar`、会话栏的 `background: {{wallpaperPanelBg}}` | `cardBg` | `rgba(255,255,255,0.72)` / `rgba(31,41,55,0.62)` |
 | `#inputCapsule { background: {{wallpaperInputBg}} }` | `composerBg`（输入卡专属键） | `rgba(255,255,255,0.78)` / `rgba(31,41,55,0.70)` |
 | `#dshhubCentral { border: 1px solid {{windowBorder}} }`，但被 `border-image` 盖住（视觉无描边） | 不画描边 | — |
 | Agent 气泡、设置页、插件市场**原版没动** | `panelBg` 保持内置不透明值 | — |

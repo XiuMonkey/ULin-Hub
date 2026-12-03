@@ -12,7 +12,7 @@ Item {
     id: root
 
     property bool dragging: false   // 拖动过程中，位移已经越过阈值（调用方据此决定"现在就脱离"还是"松手才算"）
-    property real dragThreshold: 6   // 手感阈值：判定应该由调用方给（脱离用「离开右栏 48px 或水平位移 60px」，回附用「落进原区域」）
+    property real dragThreshold: 6   // 手感阈值：判定应该由调用方给（脱离用「离开面板栏 48px 或水平位移 60px」，回附用「落进原区域」）
 
     // 拖动中的实时反馈，四个量都给调用方：
     // globalPos  —— 屏幕坐标（跨窗口判断只能用这个）

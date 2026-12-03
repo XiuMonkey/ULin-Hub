@@ -29,7 +29,7 @@ Item {
     readonly property bool hasItems: items ? items.length > 0 : false
 
     // 窄栏形态：只留「点 + 计数 + ▾」，标签藏起来（tooltip 里仍带着名字）。
-    // 顶栏卡片被右栏压窄时用它换空间 —— **不要**改成整块隐藏，入口一消失用户就找不到了。
+    // 顶栏卡片被面板栏压窄时用它换空间 —— **不要**改成整块隐藏，入口一消失用户就找不到了。
     property bool compact: false
 
     signal clicked()

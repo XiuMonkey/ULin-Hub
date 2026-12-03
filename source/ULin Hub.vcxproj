@@ -177,7 +177,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\shared\common\files\FileBrowserService.cpp" />
     <ClCompile Include="src\shared\qmlbridge\UrlInputBridge.cpp" />
     <ClCompile Include="src\shared\common\shell\PanelBarDockModel.cpp" />
-    <!-- 右栏「终端」块的接线层（QML 单例 Terminal）：协议状态 + 网格模型的入口 -->
+    <!-- 面板栏「终端」块的接线层（QML 单例 Terminal）：协议状态 + 网格模型的入口 -->
     <ClCompile Include="src\shared\qmlbridge\TerminalBridge.cpp" />
     <!-- 终端网格的 QML 桥：按行暴露 TerminalVt 的网格 + 脏行通知 + 键盘编码（视图是 TerminalView.qml） -->
     <ClCompile Include="src\shared\qmlbridge\TerminalVtModel.cpp" />

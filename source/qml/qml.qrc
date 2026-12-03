@@ -37,7 +37,7 @@
         <file>basic/shell/PanelBarDockView.qml</file>
         <file>basic/shell/DetachedBlockWindow.qml</file>
         <file>basic/shell/DockDropHint.qml</file>
-        <!-- 右栏整体"拿起来"跟着光标走 / 脱离成**无边框**独立窗口（自绘标题栏与四边缩放；
+        <!-- 面板栏整体"拿起来"跟着光标走 / 脱离成**无边框**独立窗口（自绘标题栏与四边缩放；
              内容是 reparent 进去的同一份 PanelBar）-->
         <file>basic/panel/PanelBarWindow.qml</file>
         <file>basic/shell/PanelPlaceholder.qml</file>
@@ -69,17 +69,17 @@
         <file>skin/chat/UserBubble.qml</file>
         <file>skin/settings/FieldBox.qml</file>
         <file>skin/shell/ThemeSwitchOverlay.qml</file>
-        <!-- 壳层外观面（侧栏 / 顶栏 / 会话区 / 输入停放区）：壳层不再自绘这些面 -->
-        <file>skin/shell/SidebarSurface.qml</file>
+        <!-- 壳层外观面（会话栏 / 顶栏 / 会话区 / 输入停放区）：壳层不再自绘这些面 -->
+        <file>skin/shell/SessionSurface.qml</file>
         <file>skin/shell/TopBarSurface.qml</file>
         <file>skin/shell/ConversationSurface.qml</file>
         <file>skin/shell/ComposerDock.qml</file>
-        <!-- 右栏外框面（PanelBar 的外观层） -->
+        <!-- 面板栏外框面（PanelBar 的外观层） -->
         <file>skin/panel/PanelSurface.qml</file>
         <file>skin/session/SessionFooter.qml</file>
         <file>skin/session/SessionOverflowMenu.qml</file>
         <file>skin/session/SessionRow.qml</file>
-        <!-- 侧栏搜索框（Ctrl K 聚焦；过滤动作归 SessionBar） -->
+        <!-- 会话栏搜索框（Ctrl K 聚焦；过滤动作归 SessionBar） -->
         <file>skin/session/SessionSearchBox.qml</file>
         <file>skin/session/WorkspaceHeader.qml</file>
         <file>skin/window/Backdrop.qml</file>
@@ -100,7 +100,7 @@
         <file>skin/settings/UlinCoreComboBox.qml</file>
         <file>skin/settings/UlinCoreCheckBox.qml</file>
         <file>widgets/IconButton.qml</file>
-        <!-- 单色 SVG 图标载体（侧栏新图标全部走它；qrc 资源在 assets/resources/ulinhub.qrc） -->
+        <!-- 单色 SVG 图标载体（会话栏新图标全部走它；qrc 资源在 assets/resources/ulinhub.qrc） -->
         <file>widgets/LineIcon.qml</file>
         <file>widgets/PageOverlay.qml</file>
         <file>widgets/PanelGrip.qml</file>

@@ -964,7 +964,7 @@ void DshApiClient::handleWorkspaceItem(const QJsonValue& value)
 		const QJsonObject baseline = frame.value(QStringLiteral("value")).toObject();
 
 		// 三个 payload 同源同帧：items + archivedSessionIds + pinnedSessionIds（置顶集合，保序、最近置顶的在前）。
-		// ⚠️ pinnedSessionIds 必须一起转：漏掉它侧栏"置顶"段永远出不来。
+		// ⚠️ pinnedSessionIds 必须一起转：漏掉它会话栏"置顶"段永远出不来。
 		emit workspaceSnapshotReady(baseline.value(QStringLiteral("items")).toArray(), baseline.value(QStringLiteral("archivedSessionIds")).toArray(), baseline.value(QStringLiteral("pinnedSessionIds")).toArray());
 		return;
 	}

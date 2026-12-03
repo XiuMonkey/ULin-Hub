@@ -1,4 +1,4 @@
-// 右栏面板坞里的「终端」块：宿主自绘的终端视图（不再有 WebEngine / xterm.js）。
+// 面板栏里的「终端」块：宿主自绘的终端视图（不再有 WebEngine / xterm.js）。
 // VT 解析 + 网格 + 键盘编码都在 C++（TerminalVt ← libvterm；TerminalVtModel 是 QML 桥），
 // 传输也在 C++：本文件不发网络请求，帧由 TerminalBridge → TerminalSession 喂进 VT。
 // 本面板只做三件事：建/绑视图（Terminal.bindView）、把"我属于哪个块 / 哪个会话"告诉桥、块关掉时解绑。
@@ -192,7 +192,7 @@ Item {
                     }
 
                     Component.onDestruction: {
-                        // 切块/收右栏都会走到这里：只解绑，**不关终端**（关块由 PanelBarDock 显式调 Terminal.closeBlock；
+                        // 切块/收面板栏都会走到这里：只解绑，**不关终端**（关块由 PanelBarDock 显式调 Terminal.closeBlock；
                         // 后端被顶替时桥会把这两个调用都转给扩展的后端）
                         if (root.blockId.length > 0)
                             Terminal.viewGone(root.blockId)

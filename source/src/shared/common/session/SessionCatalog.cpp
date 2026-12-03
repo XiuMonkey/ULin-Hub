@@ -215,7 +215,7 @@ void SessionCatalog::setSessions(const QJsonArray& items)
 		if (sid.isEmpty())
 			continue;
 
-		// 子代理会话不进侧栏（与旧行为一致），但顶栏"主 ↔ 子"页签要用它的标题与运行态：
+		// 子代理会话不进会话栏（与旧行为一致），但顶栏"主 ↔ 子"页签要用它的标题与运行态：
 		// 单独收进 m_childSessions，parentSessionId 用于"从子代理反推父会话"。
 		if (isSubagent(session)) {
 			SessionRecord child;
@@ -279,7 +279,7 @@ void SessionCatalog::setArchivedSessionIds(const QSet<QString>& ids)
 }
 
 // 整体替换置顶集合：空 id 与重复 id 丢掉，顺序保留（服务端最近置顶的在前）。
-// 只在侧栏分组/排序时用，所以不回头改 SessionRecord（避免同一状态存两处、先后到达时对不上）。
+// 只在会话栏分组/排序时用，所以不回头改 SessionRecord（避免同一状态存两处、先后到达时对不上）。
 void SessionCatalog::setPinnedSessionIds(const QStringList& ids)
 {
 	m_pinnedSessionIds.clear();

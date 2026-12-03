@@ -17,7 +17,7 @@ namespace DshHostIndex
 	// Composer 的命令 UI 扩展位：commandButton 是 Row（追加按钮），commandPanel 是自由 Item（注入 Popup/面板）。
 	inline constexpr const char* kComposerCommandButton = "composer.commandButton";
 	inline constexpr const char* kComposerCommandPanel = "composer.commandPanel";
-	// 消息区 / 设置页 / 右栏根：与上面同级的 QML 宿主对象，扩展可直接注入。
+	// 消息区 / 设置页 / 面板栏根：与上面同级的 QML 宿主对象，扩展可直接注入。
 	inline constexpr const char* kMessageList = "messageList";
 	inline constexpr const char* kSettingsPage = "settingsPage";
 	inline constexpr const char* kPanelBar = "panelBar";
@@ -35,7 +35,7 @@ namespace DshHostIndex
 	// Takenover / CompleteCall / FailCall。每次 attachHost 仍建议重新取（旧 QPointer 只会变空，不会变野）。
 	inline constexpr const char* kApiClient = "apiClient";
 	inline constexpr const char* kApiSink = "apiSink";
-	// 右栏面板坞的块模型本体（PanelBarDockModel；QML 里的 `PanelBarDock` 是同一实例）：登记一次即可调它的
+	// 面板栏的块模型本体（PanelBarDockModel；QML 里的 `PanelBarDock` 是同一实例）：登记一次即可调它的
 	// 全部 Q_INVOKABLE（open / openUrl / closeBlock / blockIds / close / activate / showHome）并直接 connect 其信号；
 	// 与 VirtualBlockBackendHost 的 OpenBlockUrl / CloseBlock 并存，那条适合只要稳定 ABI 的扩展。
 	inline constexpr const char* kPanelBarDock = "panelBarDock";

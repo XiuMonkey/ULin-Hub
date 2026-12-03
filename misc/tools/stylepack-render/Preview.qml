@@ -46,7 +46,7 @@ Window {
 
                 // ---------------- 左侧会话栏 ----------------
                 Item {
-                    id: sideBar
+                    id: sessionBar
                     width: 240
                     height: parent.height
 
@@ -78,7 +78,7 @@ Window {
                         }
 
                         SessionRow { width: parent.width; title: "重构插件转译器的 IR 约定" }
-                        SessionRow { width: parent.width; title: "把右侧栏展开开销降下来"; selected: true; timeText: "12 分" }
+                        SessionRow { width: parent.width; title: "把面板栏展开开销降下来"; selected: true; timeText: "12 分" }
                         SessionRow { width: parent.width; title: "主题包：壁纸与玻璃拟物"; running: true }
                         SessionRow { width: parent.width; title: "WorkBuddy 当后端：ACP 探针"; timeText: "昨天" }
                         SessionRow { width: parent.width; title: "扩展描述文件分流规则" ; timeText: "昨天" }
@@ -100,7 +100,7 @@ Window {
                 // ---------------- 中间会话区 ----------------
                 Item {
                     id: center
-                    width: parent.width - sideBar.width - rightDock.width
+                    width: parent.width - sessionBar.width - panelBar.width
                     height: parent.height
 
                     Column {
@@ -232,7 +232,7 @@ Window {
 
                 // ---------------- 右侧面板坞 ----------------
                 Item {
-                    id: rightDock
+                    id: panelBar
                     width: 300
                     height: parent.height
 

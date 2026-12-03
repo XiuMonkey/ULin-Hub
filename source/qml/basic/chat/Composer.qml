@@ -241,7 +241,7 @@ Item {
         anchors.top: parent.top
         implicitHeight: capsule.implicitHeight   // 只占输入卡高度，阴影靠 MultiEffect 外扩
 
-        // 共享九宫格阴影：宽高动画期间也保持显示，避免右栏开合时阴影忽隐忽现。
+        // 共享九宫格阴影：宽高动画期间也保持显示，避免面板栏开合时阴影忽隐忽现。
         BorderImage {
             x: capsule.x - 64
             y: capsule.y - 64

@@ -10,7 +10,7 @@ Item {
 
     Component.onCompleted: Hub.settings.refreshAccount()
 
-    // 登录流程第一步：宿主给出授权 URL 后，用右栏网页块打开官方登录页并收起本页。
+    // 登录流程第一步：宿主给出授权 URL 后，用面板栏网页块打开官方登录页并收起本页。
     Connections {
         target: Hub.settings
         function onAccountAuthorizeRequested(url) {

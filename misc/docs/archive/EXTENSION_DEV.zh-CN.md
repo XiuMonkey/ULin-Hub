@@ -396,7 +396,7 @@ AttachedPlugin/
 | DLL 装载 | `ClientExtension::loadAll()` / `loadOne()` | 启动时（`engine.load()` 之后）扫目录：没有身份文件（`info.json5`；老扩展 `regulation.json5`，规则见 `ExtensionLoader::infoPath`）的跳过；`main.dll` 优先，否则取目录里第一个 `*.dll`；`QPluginLoader` → `qobject_cast<DshHostPlugin*>` → `setHostIdentity(目录名)` → `attachHost()`。全程 **GUI 线程** |
 | 卸载 | `ClientExtension::remove()` | 先删判据（`info.json5` / 老名 `regulation.json5`，两个都试）⇒ 不再算已安装；dll 被占用则留残留，下次启动 `sweepPendingRemovals()` 清 |
 | 管理界面 | `Hub.extensions`（`ExtensionManagerController` + `basic/extensions/ExtensionManagerPage.qml`） | 两种来源：工具扩展（`profiles/web/extensions.json`）、客户端扩展（`<exe>/extensions`） |
-| 扩展能拿到的宿主对象 | `DshHost::findObject` | `themeManager` / `translationNotifier` / `connectionManager` / `apiSink` 四个（旧控件壳时代的 `sidebar` / `topbar` / `mainWindow` 随 M8 删除，取到 **null**）。**界面注入点另走一套名字**（`VirtualUiHost::HostItem(...)`，非 `findObject`）：`shell` / `titleBar` / `topBar` / `sessionBar` / `sessionBar.extDock` / `composer`，2026-10-01 起已恢复登记，见 §11.3 的表 |
+| 扩展能拿到的宿主对象 | `DshHost::findObject` | `themeManager` / `translationNotifier` / `connectionManager` / `apiSink` 四个（旧控件壳时代的三个对象名随 M8 删除，取到 **null**）。**界面注入点另走一套名字**（`VirtualUiHost::HostItem(...)`，非 `findObject`）：`shell` / `titleBar` / `topBar` / `sessionBar` / `sessionBar.extDock` / `composer`，2026-10-01 起已恢复登记，见 §11.3 的表 |
 
 ### 11.2 目标形态：包结构
 
@@ -461,7 +461,7 @@ QML 里可以**一比一对应**，因为 QML item 本身就是 `QObject`：
 // 宿主：QML 根对象在 Component.onCompleted 里登记（HostUi 是 C++ 支撑的 QML 单例）
 HostUi.registerItem("topBar", this)     // TopBar.qml 的根
 HostUi.registerItem("sessionBar", this)    // SessionBar.qml 的根
-HostUi.registerItem("sessionBar.extDock", extDock)   // 侧栏底部图标行里的"扩展停靠位"（一个 Row）
+HostUi.registerItem("sessionBar.extDock", extDock)   // 会话栏底部图标行里的"扩展停靠位"（一个 Row）
 HostUi.registerItem("shell", this)      // Shell.qml 的根
 HostUi.registerItem("titleBar", this); HostUi.registerItem("composer", this); …
 // 扩展（DLL）：QObject* obj = DshHost::findObject("topBar");
@@ -476,7 +476,7 @@ HostUi.registerItem("titleBar", this); HostUi.registerItem("composer", this); �
 | `topBar` | `basic/topbar/TopBar.qml` | `Row`（位置器） | **自动排在末尾**（= `addWidget` 的手感） |
 | `sessionBar` | `basic/session/SessionBar.qml` | 自由 `Item` | 自己写 `anchors`（贴底那排就是 `anchors.bottom`） |
 | `sessionBar.extDock` | 同上（底部图标行里的一个 `Row`） | `Row`（位置器） | **自动排在末尾** —— 扩展的入口按钮走这里；**按钮与图标都归扩展**，宿主不画没装的扩展的入口。没有扩展注入时它是空的（宽度 0） |
-| `panelBarDock.extDock` | `basic/panel/PanelBar.qml`（右栏标题行、窗口按钮左边的 `Row`） | `Row`（位置器） | 同上。**"功能面"类扩展入口走这里**（插件界面 / 面板类），会话级入口才用 `sessionBar.extDock`。2026-10-17 追加 |
+| `panelBarDock.extDock` | `basic/panel/PanelBar.qml`（面板栏标题行、窗口按钮左边的 `Row`） | `Row`（位置器） | 同上。**"功能面"类扩展入口走这里**（插件界面 / 面板类），会话级入口才用 `sessionBar.extDock`。2026-10-17 追加 |
 | `composer` | `basic/chat/Composer.qml` | 自由 `Item` | 同上 |
 
 **② 注入（DLL 侧）** —— 宿主只给两个原语，怎么挂由扩展自己决定：
@@ -562,9 +562,9 @@ Item {
 
 > 样例扩展 `extensions/QuickOrbit/` 于 2026-10-10 删除：它走的是"自己 `new QQuickView` 开独立窗口"的
 > 旧路，依赖的 `QQuickSupport` 运行时包与 `Subtype` 门控都已退役，且从没部署过 —— 要看真样例就看
-> `..\plugin-transpiler`（侧栏入口：扩展自绘按钮注入 `sessionBar.extDock`）与 `..\codex-backend`（后端接管 + 注入面板）。
+> `..\plugin-transpiler`（会话栏入口：扩展自绘按钮注入 `sessionBar.extDock`）与 `..\codex-backend`（后端接管 + 注入面板）。
 
-**侧栏入口怎么接**：**按钮归扩展自己** —— 扩展自绘一颗入口按钮，注入宿主的侧栏停靠位
+**会话栏入口怎么接**：**按钮归扩展自己** —— 扩展自绘一颗入口按钮，注入宿主的会话栏停靠位
 `sessionBar.extDock`（`Row`，位置器自动排布；所以扩展 QML **不写 x / y / anchors**，只给宽高）：
 
 ```qml
@@ -622,7 +622,7 @@ panels->ClearBlockBackend(extensionDirName(), "terminal");
 | 页面 → 后端 | `pageHello()` | 页面刚接上信道；可空实现 |
 | | `start(blockId, sessionId)` | 这个块开始用终端了（`sessionId` 由宿主给，只是参考信息） |
 | | `pageReady(blockId)` | 页面已建好 xterm，可以喂帧了 |
-| | `pageGone(blockId)` | 页面要销毁/换绑（切块、收右栏）—— **别在这里关终端** |
+| | `pageGone(blockId)` | 页面要销毁/换绑（切块、收面板栏）—— **别在这里关终端** |
 | | `write(blockId, data)` | 键盘 / 粘贴的原始串 |
 | | `resize(blockId, cols, rows)` | addon-fit 量出来的网格尺寸 |
 | | `ack(blockId)` | 上一帧已写进 xterm（背压放行） |
@@ -682,9 +682,9 @@ QML（`PanelBarDockView.qml`）只按那组值装机 —— 路由表达式里�
 `VirtualBlockBackendHost` 把"块后端由谁提供"变成一个**显式的可登记点**：宿主改一处，扩展不必猜对象、
 不必抢时机。
 
-### 11.8 在右栏开一块"带地址的块"（2026-10-17）
+### 11.8 在面板栏开一块"带地址的块"（2026-10-17）
 
-用途：插件自己 serve 一个页面，把它开成右栏的一块块。那块与"网页浏览"是**同一块**
+用途：插件自己 serve 一个页面，把它开成面板栏的一块块。那块与"网页浏览"是**同一块**
 （kind = `browser`、宿主的 `WebBrowserPanel`），所以外观/行为不需要任何新东西 ——
 需要只是"谁能请块模型追加一块带初始地址的块"。
 
@@ -749,7 +749,7 @@ dock->setProperty("pluginPageUrl", QStringLiteral("http://127.0.0.1:8765/"));  /
 1. **扩展不画入口**：入口是宿主启动器的一行（与另外三个块同形），扩展只提供"显示哪个页面"；
 2. `pluginPageUrl` 是 `Q_PROPERTY(... WRITE ...)`，写它是 `setProperty`，不是调新函数；
 3. 用户自己开的"网页浏览"块**不受** `pluginPageUrl` 影响（`activeViewUrl` 只在 `pluginUi` 块上回落它）；
-4. 若某个构建还需要"放进侧栏/标题行的按钮"那种入口，`panelBarDock.extDock` / `sessionBar.extDock`
+4. 若某个构建还需要"放进会话栏/标题行的按钮"那种入口，`panelBarDock.extDock` / `sessionBar.extDock`
    两个停靠位仍在（`HostUi.registerItem` 登记名，注入方式见 §11.3）；挂载要用
    `HostUi::namesChanged` 信号等停靠位出现，**别用 0ms 定时器**（装载期可能不触发，实测）。
 **插件设置落点（`pluginUi.settings`，2026-10-17）**
@@ -837,8 +837,8 @@ dock->setProperty("pluginPageUrl", QStringLiteral("http://127.0.0.1:8765/"));  /
   "writable": true }                    // 允许在仪表盘里改（POST 合并补丁）
 ```
 
-1. **隐藏**：`installDir` 对不上（没装）或数据面回 **404** ⇒ 该分区不出现在侧栏/仪表盘里；
-   整块都没有分区时侧栏的"插件设置"标题也一起隐藏（宿主面板按容器子项数决定）。
+1. **隐藏**：`installDir` 对不上（没装）或数据面回 **404** ⇒ 该分区不出现在会话栏/仪表盘里；
+   整块都没有分区时会话栏的"插件设置"标题也一起隐藏（宿主面板按容器子项数决定）。
 2. **写回**：仪表盘卡片上的「编辑」→ 每行变成输入框 + 保存 → `POST <api>`，
    body 是 `{"<key>": <value>}`（布尔/数字/JSON 会还原成真类型）。**写的是插件自己的接口**，
    不拦截、不改插件代码；成功后立刻 GET 读回真实值。
@@ -865,8 +865,8 @@ ui->MountInto(owner, "pluginData.host", "<扩展>/ui/PluginDataView.qml", bridge
 | DSH slot | 我们的落点 | 状态 |
 |---|---|---|
 | `settings.section` / `settings.*` / `plugins.*` | 插件界面面板的 `pluginUi.settings` 区 | ✅ 已通（`adapters.json`） |
-| `sidebar.right.pane.tab` | 右栏面板坞的块（`openUrl`） | ✅ 已通 |
-| `sidebar.footer.action` | 左栏 `sessionBar.extDock`（Row） | ✅ 已通（注入） |
+| `sidebar.right.pane.tab` | 面板栏的块（`openUrl`） | ✅ 已通 |
+| `sidebar.footer.action` | 会话栏 `sessionBar.extDock`（Row） | ✅ 已通（注入） |
 | `shell.overlay` / `conversation.composer` | `shell` / `composer` 注入点 | ✅ 已通（注入） |
 | `conversation.chat.node` / `tool.call.toolview` / 会话头 | — | ❌ 未映射（如实标注） |
 
@@ -900,5 +900,5 @@ export function apply(ctx) {
 4. 卸载扩展时自己 `CloseBlock`（宿主不按归属清块）。
 
 **生态现状（重要）**：第三方插件的 GUI 基本都是 `dsh.client` 的 React 客户端半（跑在 DSH web
-客户端的 slot 里，例如 `dsh-client-ui-scan2ebook` 的右栏 tab），**Qt 壳渲染不了**。能进这块的只有：
+客户端的 slot 里，例如 `dsh-client-ui-scan2ebook` 的面板栏 tab），**Qt 壳渲染不了**。能进这块的只有：
 ①插件自 serve 的页面；②由扩展/宿主按插件数据重画的界面（②需要"页面 + 数据桥"，下一步）。

@@ -101,7 +101,7 @@ class QmlBridge : public QObject
 	Q_PROPERTY(QString permissionLabel READ permissionLabel NOTIFY permissionPresetChanged)
 	Q_PROPERTY(bool permissionIsFull READ permissionIsFull NOTIFY permissionPresetChanged)
 	Q_PROPERTY(QVariantList permissionOptions READ permissionOptions CONSTANT)
-	// 右侧栏（面板坞）开合：纯界面状态，QML 用它决定面板是否装载 / 压窄多少；
+	// 面板栏（面板坞）开合：纯界面状态，QML 用它决定面板是否装载 / 压窄多少；
 	// 顶栏那颗 ◫ 走 togglePanelBar，面板自己的 ✕ 走 closePanelBar。
 	Q_PROPERTY(bool panelBarOpen READ panelBarOpen NOTIFY panelBarOpenChanged)
 	Q_PROPERTY(QVariantList peerTabs READ peerTabs NOTIFY peerTabsChanged)
@@ -178,7 +178,7 @@ public:
 	// Master 切换入口：先亮遮罩/清空前台，再把真正的后端切换推迟到下一拍事件循环。
 	Q_INVOKABLE void beginMasterSwitch(const QString& backendId);
 	Q_INVOKABLE void refreshSessions();
-	// 已归档会话列表（id/title/updatedAt/workspaceId），供侧栏“已归档会话”面板。
+	// 已归档会话列表（id/title/updatedAt/workspaceId），供会话栏“已归档会话”面板。
 	Q_INVOKABLE QVariantList archivedSessions() const;
 	Q_INVOKABLE void unarchiveArchivedSession(const QString& sessionId);
 	Q_INVOKABLE void deleteArchivedSession(const QString& sessionId);
@@ -199,7 +199,7 @@ public:
 	Q_INVOKABLE void createWorkspace();               // 选目录在桥里（QFileDialog 是控件层的活），RPC 在 runtime
 	Q_INVOKABLE void deleteSession(const QString& sessionId);
 	Q_INVOKABLE void deleteWorkspace(const QString& workspaceId);
-	// 清空会话（侧栏那颗 danger 按钮）：业务全在 core，这里只转调
+	// 清空会话（会话栏那颗 danger 按钮）：业务全在 core，这里只转调
 	Q_INVOKABLE void clearAllSessions();
 
 	Q_PROPERTY(QVariantList pendingAttachments READ pendingAttachments NOTIFY pendingAttachmentsChanged)
@@ -213,7 +213,7 @@ public:
 	Q_INVOKABLE void captureScreenArea(int x, int y, int width, int height);
 	// 原生文件对话框（避免依赖 QtQuick.Dialogs 部署）
 	Q_INVOKABLE void chooseImageFiles();
-	// 侧栏浏览器右键「询问 Agent」：把 {url,title,selector,selectedText,text,html,pageText}
+	// 面板栏浏览器右键「询问 Agent」：把 {url,title,selector,selectedText,text,html,pageText}
 	// 推给 ulin-kit 插件（POST /api/ulin-kit/browser-context），并在输入框生成一张卡片。
 	Q_INVOKABLE void askBrowserContext(const QVariantMap& context);
 	// 消息区右键「引用文本」：选中文字直接进入输入框引用卡，发送时由 ChatController 拼 Markdown。
@@ -270,7 +270,7 @@ public:
 	// 应用内查看 SKILL.md：读文本给 QML 详情页，不再交给系统 .md 关联。
 	Q_INVOKABLE QString readSkillText(const QString& path) const;
 	Q_INVOKABLE void openSkillPath(const QString& path);
-	// 右侧栏：顶栏当开关用（toggle），面板自己的 ✕ 直接 close
+	// 面板栏：顶栏当开关用（toggle），面板自己的 ✕ 直接 close
 	Q_INVOKABLE void togglePanelBar();
 	Q_INVOKABLE void openPanelBar();
 	Q_INVOKABLE void closePanelBar();
@@ -321,7 +321,7 @@ signals:
 	void skillsChanged();
 	// 当前会话的权限预设变化（read-only / workspace-write / danger-full-access）
 	void permissionPresetChanged();
-	// 右侧栏开合（顶栏 ◫ / 面板 ✕）
+	// 面板栏开合（顶栏 ◫ / 面板 ✕）
 	void panelBarOpenChanged();
 	// 子代理页签（当前页签组、子代理目录、根标题）变化
 	void peerTabsChanged();
@@ -340,7 +340,7 @@ void attachmentRevisionChanged();
 	void archivedSessionsChanged();
 	void sessionCreateFailed(const QString& message);  // 新建会话失败（QML 用 Toast 显示：statusText 只在初始化遮罩里可见）
 	// 操作失败/被拒（删工作区、建工作区...）：以前这里是一条空连接，所有错误都被丢掉了 ——
-	// 用户看到的就是"点了没反应"。现在转发到 QML，由侧栏弹 Toast。
+	// 用户看到的就是"点了没反应"。现在转发到 QML，由会话栏弹 Toast。
 	void operationFailed(const QString& message);
 
 private:
@@ -403,7 +403,7 @@ private:
 	QVariantList m_skills;            // 技能管理页：{name, description, whenToUse, modelInvocable, path}
 	bool m_skillsBusy = false;
 	QString m_skillsStatus;
-	bool m_panelBarOpen = false;  // 纯界面状态：右侧栏是否展开（不落盘，暂不跨会话记忆）
+	bool m_panelBarOpen = false;  // 纯界面状态：面板栏是否展开（不落盘，暂不跨会话记忆）
 	// 自动化任务页：目录快照 + 页面开合（纯界面状态）
 	QVariantList m_scheduleTasks;
 	bool m_scheduleBusy = false;

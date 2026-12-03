@@ -1,4 +1,4 @@
-// 侧栏底部工具条（原型 styles.css 的 .sb-footer）：44px 高、顶部一条 hairline。
+// 会话栏底部工具条（原型 styles.css 的 .sb-footer）：44px 高、顶部一条 hairline。
 // 左边账户头像（原型是字母占位；宿主当前没有账户资料 API，字母由调用方传入），
 // 右边设置 / 插件 / 主题 / 扩展 四个 SVG 图标，再接扩展停靠位（sessionBar.extDock 仍由宿主登记）
 // 与初始化转圈，最后是"更多"（打开 SessionOverflowMenu，危险动作收在这里）。
@@ -119,7 +119,7 @@ Item {
 
     implicitHeight: 44
 
-    Rectangle {   // 顶部 hairline：原版侧栏底排与列表之间的分隔线
+    Rectangle {   // 顶部 hairline：原版会话栏底排与列表之间的分隔线
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right

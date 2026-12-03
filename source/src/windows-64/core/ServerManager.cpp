@@ -739,7 +739,7 @@ void ServerManager::startBundledServer()
 						qInfo().noquote() << QStringLiteral("[ServerManager] profile patch: 已补上 %1").arg(marketName);
 				}
 			}
-			// 右栏「终端」块：交互式终端控制器（terminal/*）。包在引擎自带 node_modules 里，
+			// 面板栏「终端」块：交互式终端控制器（terminal/*）。包在引擎自带 node_modules 里，
 			// 但 profile 里没有挂它的行 —— 缺行时 /api/terminal/* 一律 404。
 			const QString terminalName = QStringLiteral("@deepseek-ai/dsh-api-terminal-controller");
 			const bool terminalAvailable =
@@ -749,13 +749,13 @@ void ServerManager::startBundledServer()
 					+ QStringLiteral("/package.json"));
 
 			if (!terminalAvailable) {
-				qWarning().noquote() << QStringLiteral("[ServerManager] 找不到 %1：右栏的终端块会打不开（terminal/* 全 404）").arg(terminalName);
+				qWarning().noquote() << QStringLiteral("[ServerManager] 找不到 %1：面板栏的终端块会打不开（terminal/* 全 404）").arg(terminalName);
 			}
 			else {
 				QString error;
 				const ExtensionRegistry::PatchEntryResult row = ExtensionRegistry::ensurePatchEntry(profileDir,
 					QStringLiteral("api-terminal-controller"), terminalName,
-					QStringLiteral("right sidebar terminal panel: interactive terminals "
+					QStringLiteral("panel bar terminal block: interactive terminals "
 						"(terminal/list|shells|create|follow|write|resize|close)"),
 					&error);
 

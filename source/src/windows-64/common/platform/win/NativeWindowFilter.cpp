@@ -321,7 +321,7 @@ qintptr NativeWindowFilter::hitTest(QWindow* window, const QPoint& logicalPos, i
 
 	// 自绘标题栏：整块是拖动区，窗口按钮区域除外 —— 否则鼠标落在按钮上会被系统当成标题栏拖动，
 	// 按钮永远收不到点击。
-	// ⚠️ 只有 caption item **本身在这扇窗里**时才算：本类服务多扇窗（主窗口 + 右栏副窗口），
+	// ⚠️ 只有 caption item **本身在这扇窗里**时才算：本类服务多扇窗（主窗口 + 面板栏副窗口），
 	// 而 caption 是主窗口的自绘标题栏；拿它的矩形去判副窗口会算到"别的窗口的场景坐标"里去，
 	// 副窗口整块都可能被判成 HTCAPTION（副窗口不能整块拖动）。
 	if (m_captionItem && m_captionItem->window() == window

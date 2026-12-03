@@ -1,5 +1,5 @@
-// 右侧栏里的浏览器面板：地址栏 + 后退/前进/刷新 + 加载进度 + WebEngineView。
-// 放右栏的理由：网页属于"临时看一眼"的辅助内容，不占主界面；宽度可拖，地址栏随宽度挤压。
+// 面板栏里的浏览器面板：地址栏 + 后退/前进/刷新 + 加载进度 + WebEngineView。
+// 放面板栏的理由：网页属于"临时看一眼"的辅助内容，不占主界面；宽度可拖，地址栏随宽度挤压。
 // ⚠️ 依赖 Qt WebEngine（`QT += webenginequick`）：main.cpp 里必须**在 QApplication 之前**调
 // QtWebEngineQuick::initialize()，否则运行期报 "WebEngineContext used before initialize"。
 
@@ -225,7 +225,7 @@ Item {
                         urlField.text = url.toString()
                     }
                 }
-                onNewWindowRequested: (request) => {   // 页内 target=_blank：就在本视图打开，别丢给系统浏览器（右栏是"就地看一眼"）
+                onNewWindowRequested: (request) => {   // 页内 target=_blank：就在本视图打开，别丢给系统浏览器（面板栏是"就地看一眼"）
                     url = request.requestedUrl
                 }
             }
