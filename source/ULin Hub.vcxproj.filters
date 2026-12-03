@@ -243,9 +243,6 @@
     <ClCompile Include="src\shared\common\agent\dsh\DshApiClient.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\ApiClient.cpp">
-      <Filter>src\shared\common\agent</Filter>
-    </ClCompile>
     <ClCompile Include="src\shared\common\agent\AgentEventParser.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
@@ -556,9 +553,6 @@
     </QtMoc>
     <QtMoc Include="include\shared\common\agent\dsh\DshApiClient.h">
       <Filter>src\core</Filter>
-    </QtMoc>
-    <QtMoc Include="include\shared\common\agent\ApiClient.h">
-      <Filter>include\shared\common\agent</Filter>
     </QtMoc>
     <QtMoc Include="include\windows-64\ExtensionSystem\DshNamedPipeBridge.h">
       <Filter>src\core</Filter>
