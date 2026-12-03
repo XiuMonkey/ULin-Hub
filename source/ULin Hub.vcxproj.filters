@@ -321,6 +321,9 @@
     <ClCompile Include="src\shared\common\agent\ulincore\settings\Settings.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
+    <ClCompile Include="src\shared\common\agent\MasterCoreHub.cpp">
+      <Filter>src\shared\common\agent</Filter>
+    </ClCompile>
     <ClCompile Include="src\shared\common\appearance\TranslationManager.cpp">
       <Filter>src\shared\common\appearance</Filter>
     </ClCompile>
@@ -396,7 +399,6 @@
     <ClCompile Include="src\shared\qmlbridge\TerminalVtModel.cpp">
       <Filter>src\qmlbridge</Filter>
     </ClCompile>
-    <ClCompile Include="src\shared\common\agent\AgentManager.cpp"><Filter>src\shared\common\agent</Filter></ClCompile>
     <ClCompile Include="src\shared\common\agent\dsh\CommandController.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
     <ClCompile Include="src\shared\common\agent\dsh\DshMasterAgent.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
     <ClCompile Include="src\shared\common\agent\dsh\DshPromptClient.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
@@ -557,6 +559,9 @@
     <QtMoc Include="include\windows-64\ExtensionSystem\DshNamedPipeBridge.h">
       <Filter>src\core</Filter>
     </QtMoc>
+    <QtMoc Include="include\shared\common\agent\MasterCoreHub.h">
+      <Filter>include\shared\common\agent</Filter>
+    </QtMoc>
     <QtMoc Include="include\windows-64\ExtensionSystem\ExtensionToolHost.h">
       <Filter>src\core</Filter>
     </QtMoc>
@@ -704,7 +709,6 @@
     <QtMoc Include="include\shared\qmlbridge\TerminalVtModel.h">
       <Filter>include\qmlbridge</Filter>
     </QtMoc>
-    <QtMoc Include="include\shared\common\agent\AgentManager.h"><Filter>include\shared\common\agent</Filter></QtMoc>
     <QtMoc Include="include\shared\common\agent\dsh\CommandController.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>
     <QtMoc Include="include\shared\common\agent\dsh\DshMasterAgent.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>
     <QtMoc Include="include\shared\common\agent\dsh\DshPromptClient.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>

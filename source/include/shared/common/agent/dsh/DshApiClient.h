@@ -30,7 +30,7 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QTimer;
 class QWebSocket;
-class AgentManager;
+class MasterCoreHub;
 class DshMasterAgent;
 
 // DSH API 客户端；用法：setBaseUrl → openStreams → callMethod / 监听 muxFrameReceived。
@@ -83,7 +83,7 @@ public:
 	// 后端是否处于接管态（原始上报/提问应答的分流、ULinHub 的旁路开关都看它）
 	bool isTakenover() const { return m_takenover; }
 
-	// ---- Master Agent 注册（AgentManager；旧 Takenover 直连路径保留）----
+	// ---- MasterCore 注册（通用 MasterCoreHub；旧 Takenover 直连路径保留）----
 	bool RegisterMasterAgent(const char* owner, QObject* agent) override;
 	void UnregisterMasterAgent(const char* owner) override;
 	bool ActivateMasterAgent(const char* backendId) override;
@@ -503,7 +503,7 @@ private:
 	QTimer* m_takeoverSweep = nullptr;  // 回填超时扫描（只有接管态才跑）
 
 	bool m_destroyed = false;
-	AgentManager* m_agentManager = nullptr;
+	MasterCoreHub* m_coreHub = nullptr;
 	DshMasterAgent* m_dshMasterAgent = nullptr;
 
 	// 本类作为 kMainWindow（VirtualMain）时，"已连接"是否已经发过 —— 见 HandleConnected

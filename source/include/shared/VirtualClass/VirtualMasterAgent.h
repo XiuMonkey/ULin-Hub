@@ -1,6 +1,6 @@
 #pragma once
 
-// 注册式 Master Agent —— 扩展实现，宿主通过 AgentManager 管理。
+// 注册式 Master Agent —— 扩展实现，宿主通过 MasterCoreHub 管理。
 // 扩展在 attachHost 时调 VirtualApiHost::RegisterMasterAgent(owner, this)；用户在设置页切换 Master 时，
 // 宿主按 DeactivateMasterAgent(old) → ActivateMasterAgent(new) 的顺序调用。
 // Activate/Deactivate 指的是后端会话生命周期，不是扩展 DLL 的构造/析构 —— 扩展对象一直由宿主

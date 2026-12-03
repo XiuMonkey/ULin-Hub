@@ -4,7 +4,7 @@
 // 接管态（m_takenover）：内置 DSH 已被扩展顶掉，RPC 与开流全部经 VirtualApiSink 转给扩展，回调仍靠 rpcId 对回。
 
 #include "common/agent/dsh/DshApiClient.h"
-#include "common/agent/AgentManager.h"
+#include "common/agent/MasterCoreHub.h"
 #include "common/agent/dsh/DshMasterAgent.h"
 #include "common/util/ConnectionManager.h"
 #include "common/util/HostIndex.h"
@@ -53,14 +53,14 @@ DshApiClient::DshApiClient(QObject* parent)   // 只有 /api/remote.mux 一条 m
 	, m_nam(new QNetworkAccessManager(this))
 	, m_stream(new QWebSocket)
 {
-	m_agentManager = new AgentManager(this);   // 持有全部 MasterAgent（内置 + 扩展注册），激活/去激活都由它判定
-	// dsh 也是注册表里的真实 MasterAgent 对象：不是伪条目，也不需要 AgentManager
+	m_coreHub = new MasterCoreHub(this);   // 持有全部 MasterAgent（内置 + 扩展注册），激活/去激活都由它判定
+	// dsh 也是注册表里的真实 MasterAgent 对象：不是伪条目，也不需要 MasterCoreHub
 	// 为它保留特殊分支。它没有 takeover sink 的语义，OnOutboundRequest 会明确失败。
 	m_dshMasterAgent = new DshMasterAgent(this, this);
-	if (!m_agentManager->registerBuiltinAgent(m_dshMasterAgent))
+	if (!m_coreHub->registerBuiltinAgent(m_dshMasterAgent))
 		qWarning().noquote() << "[DshApi] failed to register builtin DSH master agent";
-	connect(m_agentManager, &AgentManager::registeredChanged, this, &DshApiClient::masterAgentsChanged);
-	connect(m_agentManager, &AgentManager::activeChanged, this, [this](const QString& id) { if (!id.isEmpty()) emit masterAgentActivated(id); });
+	connect(m_coreHub, &MasterCoreHub::registeredChanged, this, &DshApiClient::masterAgentsChanged);
+	connect(m_coreHub, &MasterCoreHub::activeChanged, this, [this](const QString& id) { if (!id.isEmpty()) emit masterAgentActivated(id); });
 	// 所有连接都用 dshRegister 具名登记：扩展接管时可凭这些固定 id 取回、替换或断开。
 	dshRegister("DshApiClient.001", m_stream, &QWebSocket::textMessageReceived, this, &DshApiClient::onStreamTextMessage);
 	dshRegister("DshApiClient.002", m_stream, &QWebSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
@@ -673,22 +673,22 @@ void DshApiClient::handleParsedResponse(const QString& rpcId, const QJsonDocumen
 
 // 分工：插件 → 宿主走本类实现的 VirtualApiHost；宿主 → 插件走 VirtualApiSink::OnOutboundRequest，
 // 回填只能靠 rpcId（std::function 不是 metatype，传不出去）
-// AgentManager 是后端注册表的持有者：下面几个 getter/setter 都只做薄转发，未初始化时给安全默认值。
+// MasterCoreHub 是后端注册表的持有者：下面几个 getter/setter 都只做薄转发，未初始化时给安全默认值。
 
 QString DshApiClient::activeMasterAgentId() const
 {
-	return m_agentManager ? m_agentManager->activeId() : QString();
+	return m_coreHub ? m_coreHub->activeId() : QString();
 }
 
 QString DshApiClient::selectedMasterAgentId() const
 {
-	return m_agentManager ? m_agentManager->selectedId() : QStringLiteral("dsh");
+	return m_coreHub ? m_coreHub->selectedId() : QStringLiteral("dsh");
 }
 
 void DshApiClient::setSelectedMasterAgentId(const QString& backendId)
 {
-	if (m_agentManager)
-		m_agentManager->setSelectedId(backendId);
+	if (m_coreHub)
+		m_coreHub->setSelectedId(backendId);
 }
 
 const char* DshApiClient::ActiveMasterAgentId() const
@@ -701,18 +701,18 @@ const char* DshApiClient::ActiveMasterAgentId() const
 bool DshApiClient::RegisterMasterAgent(const char* owner, QObject* agent)
 {
 	// owner 用来批量注销：扩展退出时按 owner 一次摘掉它注册的所有 agent。
-	return m_agentManager && m_agentManager->registerAgent(QString::fromUtf8(owner ? owner : ""), agent);
+	return m_coreHub && m_coreHub->registerAgent(QString::fromUtf8(owner ? owner : ""), agent);
 }
 
 void DshApiClient::UnregisterMasterAgent(const char* owner)
 {
-	if (m_agentManager)
-		m_agentManager->unregisterOwner(QString::fromUtf8(owner ? owner : ""));
+	if (m_coreHub)
+		m_coreHub->unregisterOwner(QString::fromUtf8(owner ? owner : ""));
 }
 
 QVariantList DshApiClient::registeredMasterAgents() const
 {
-	return m_agentManager ? m_agentManager->registeredAgents() : QVariantList();
+	return m_coreHub ? m_coreHub->registeredAgents() : QVariantList();
 }
 
 bool DshApiClient::ActivateMasterAgent(const char* backendId)
@@ -723,13 +723,13 @@ bool DshApiClient::ActivateMasterAgent(const char* backendId)
 		DeactivateMasterAgent();
 		return true;
 	}
-	return m_agentManager && m_agentManager->activate(id);
+	return m_coreHub && m_coreHub->activate(id);
 }
 
 void DshApiClient::DeactivateMasterAgent()
 {
-	if (m_agentManager)
-		m_agentManager->deactivate();
+	if (m_coreHub)
+		m_coreHub->deactivate();
 	if (m_takenover)
 		Takenover(false);   // 没有激活后端就不该继续把请求转给扩展：顺手解除接管态
 }
@@ -737,8 +737,8 @@ void DshApiClient::DeactivateMasterAgent()
 VirtualApiSink* DshApiClient::apiSink() const
 {
 	// 优先用当前激活后端自己的 sink；没有激活后端时才退回注册表里的全局实现（兼容只注册一次的旧扩展）。
-	if (m_agentManager) {
-		if (VirtualApiSink* active = m_agentManager->activeSink())
+	if (m_coreHub) {
+		if (VirtualApiSink* active = m_coreHub->activeSink())
 			return active;
 	}
 	QObject* const root = CommonRegistry::instance().FindFromRegistry(QString::fromUtf8(DshHostIndex::kApiSink)).data();

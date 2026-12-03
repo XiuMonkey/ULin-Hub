@@ -17,7 +17,7 @@ class VirtualMain;
 namespace UlinCore
 {
 // 把自研内核挂到 Agent 注册表上（和 CodexBackend / WorkBuddy 同一张表）：
-//   · AgentManager 通过 VirtualMasterAgent 取 id / name / 生命周期；
+//   · MasterCoreHub 通过 VirtualMasterAgent 取 id / name / 生命周期；
 //   · 激活后接管出站 API，session/prompt 由本类驱动 UlinCoreKernel；
 //   · 内核信号翻成宿主认识的 session/event 帧（assistant/chunk、tool/call…）。
 //

@@ -1,13 +1,13 @@
 #pragma once
 
-// Agent 生命周期管理器：只管理“已加载扩展里的 Master 后端实例”，
-// 不负责扩展 DLL 的安装/卸载。切换时调用成对的
-//   Deactivate(old) -> Activate(new)
-// 而不是插件对象的析构/构造。
+// 通用 MasterCore 注册表：管理所有同级后端（内置 dsh / ulincore / 扩展）。
+// 它不依赖 DSH、HTTP、mux 或任何领域 RPC；只负责：
+//   - 注册 / 注销 MasterCore；
+//   - 保存当前 active core；
+//   - 提供 activeSink()，供上层决定是否把出站请求交给接管型 core。
 //
 // 扩展通过 VirtualApiHost::RegisterMasterAgent(owner, this) 注册；
-// 提供 VirtualMasterAgent（id/name/description + Activate/Deactivate）。
-// 通讯层只消费 activeSink() 和 activeId()。
+// core 同时提供 VirtualMasterAgent 与 VirtualApiSink。
 
 #include "VirtualClass/VirtualApiTakeover.h"
 #include "VirtualClass/VirtualMasterAgent.h"
@@ -18,17 +18,16 @@
 #include <QString>
 #include <QVariantList>
 
-class AgentManager : public QObject
+class MasterCoreHub : public QObject
 {
 	Q_OBJECT
 
 public:
-	explicit AgentManager(QObject* parent = nullptr);
+	explicit MasterCoreHub(QObject* parent = nullptr);
 
 	// owner = 扩展安装目录名；同一 id 重复注册以最后一次为准。
 	bool registerAgent(const QString& owner, QObject* agent);
-	// 宿主内置后端（dsh）：同样必须是 VirtualMasterAgent + VirtualApiSink，
-	// 但允许 id 为 dsh，且不参与扩展的 owner 卸载。
+	// 宿主内置 core（dsh / ulincore）：允许任意 id，不参与扩展 owner 卸载。
 	bool registerBuiltinAgent(QObject* agent);
 	void unregisterOwner(const QString& owner);
 
@@ -40,7 +39,7 @@ public:
 	QString selectedId() const;
 	void setSelectedId(const QString& backendId);
 
-	// 切换后端：先 Deactivate(old)，再 Activate(new)。id=="dsh" 只停用。
+	// 切换 core：先 Deactivate(old)，再 Activate(new)。
 	bool activate(const QString& backendId);
 	void deactivate();
 	void clear();
@@ -56,8 +55,6 @@ private:
 		QString id;
 		QString name;
 		QString description;
-		// builtin = 宿主内置后端（目前只有 dsh）：只作为注册表里的身份行存在，
-		// 没有扩展 QObject / takeover sink；真正的请求仍走内置 DSH 传输。
 		bool builtin = false;
 		QPointer<QObject> object;
 	};
