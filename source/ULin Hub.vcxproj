@@ -247,6 +247,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <QtMoc Include="include\windows-64\core\ServerManager.h" />
     <QtMoc Include="include\windows-64\core\ClientRuntime.h" />
     <ClCompile Include="src\shared\common\agent\dsh\DshApiClient.cpp" />
+    <ClCompile Include="src\shared\common\agent\ApiClient.cpp" />
     <ClCompile Include="src\shared\common\agent\AgentEventParser.cpp" />
     <ClCompile Include="src\windows-64\core\ServerManager.cpp" />
     <ClCompile Include="src\windows-64\core\ClientRuntime.cpp" />
@@ -324,6 +325,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
   <ItemGroup>
     <QtMoc Include="include\shared\common\util\CommonRegistry.h" />
     <QtMoc Include="include\shared\common\agent\dsh\DshApiClient.h" />
+    <QtMoc Include="include\shared\common\agent\ApiClient.h" />
     <QtMoc Include="include\windows-64\ExtensionSystem\DshNamedPipeBridge.h" />
     <QtMoc Include="include\windows-64\ExtensionSystem\ExtensionToolHost.h" />
     <QtMoc Include="include\shared\common\agent\dsh\pluginmarket\PluginMarketClient.h" />

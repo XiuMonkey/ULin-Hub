@@ -1,8 +1,14 @@
 #pragma once
 
-// DSH（DeepSeek Harness）本地 API 的 Qt 客户端（对齐 dsh 0.1.5）：一元 RPC + 认证围栏 + 单条 mux WebSocket 上的逻辑流。
-// 陷阱：/api 在浏览器认证栅栏之后（cookie 只能由 GET /?token=<启动令牌> 换到，否则一律 401）；
-// 逻辑流 id 必须唯一，重复会让服务端 close(1008) 关掉整条 mux。
+// DSH（DeepSeek Harness）本地 API 的 Qt 客户端（对齐 dsh 0.1.5）：DSH 领域语义 + 接管协议 + AgentManager。
+// 通讯本体（HTTP / mux / 认证 / 重连 / RPC 匹配 / 逻辑流账本）已下沉到通用 AgentApiClient
+// （common/agent/ApiClient.h）；本类只保留：
+//   - VirtualApiHost / VirtualMain（接管协议 + 入站注入）
+//   - $events / workspace/follow / session/control / terminal/attach 的帧解析（handle*）
+//   - 领域信号（workspace / session / projection / terminal / muxFrameReceived …）
+//   - AgentManager 与内置 DSH MasterAgent 注册
+// 陷阱：接管态下所有出站（RPC + 开流）在**本类**分流给 VirtualApiSink，绝不能落进通用 transport；
+// 通用层只负责真实服务端那条路。逻辑流 id 必须唯一，重复会让服务端 close(1008) 关掉整条 mux。
 
 #include <QByteArray>
 #include <QDebug>
@@ -13,12 +19,14 @@
 #include <QJsonValue>
 #include <QStringList>
 #include <QObject>
-#include <QPointer>
-#include <QRunnable>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVariantList>
 #include <functional>
+
+// 通用通讯层：本类把 RPC / 通用流全部转调它，只在接管态拦下来改投扩展
+#include "common/agent/ApiClient.h"
 
 // 接管的两半接口：本类实现 VirtualApiHost（插件调宿主），扩展实现 VirtualApiSink。
 // 插件侧只许经 VirtualApiHost 虚函数访问本类，别引用成员（宿主 exe 符号零导出，直接引用即 LNK2019）。
@@ -27,9 +35,6 @@
 #include "VirtualClass/VirtualCommon.h"
 
 class QNetworkAccessManager;
-class QNetworkReply;
-class QTimer;
-class QWebSocket;
 class AgentManager;
 class DshMasterAgent;
 
@@ -47,12 +52,8 @@ class DshApiClient : public QObject, public VirtualApiHost, public VirtualMain
 		Q_INTERFACES(VirtualApiHost VirtualMain)
 
 public:
-	// HTTP 成功但 result.ok == false 时使用
-	struct RpcError
-	{
-		QString code;
-		QString message;
-	};
+	// HTTP 成功但 result.ok == false 时使用；定义在通用通讯层，别名保持既有调用点（DshApiClient::RpcError）编译
+	using RpcError = AgentApiClient::RpcError;
 
 	explicit DshApiClient(QObject* parent = nullptr);
 	~DshApiClient() override;
@@ -62,9 +63,9 @@ public:
 	// 当前基础 URL；接管态下恒为空（那个 DSH 已经不在了）
 	QUrl baseUrl() const;
 	// 启动令牌；认证握手靠它换 /api 的 cookie。接管态下恒为空
-	QString launchToken() const { return m_takenover ? QString() : m_launchToken; }
+	QString launchToken() const { return (m_takenover || !m_api) ? QString() : m_api->launchToken(); }
 	// 认证是否就绪（launch token 握手拿到 session cookie 之后）；市场接口在未就绪时发出去必 401。
-	bool authenticated() const { return m_authenticated; }
+	bool authenticated() const { return m_api && m_api->authenticated(); }
 
 	// 打开 mux 上的逻辑流；接管态下忽略（流由扩展负责）
 	void openStreams();
@@ -285,7 +286,7 @@ public:
 	// 当前会话 id：QmlBridge 写，扩展经 VirtualMain 读
 	QString CurrentSessionId() override { return m_currentSessionId; }
 	// 一行转发：把宿主已鉴权的连接交给扩展
-	QNetworkAccessManager* AuthenticatedHttp() override { return m_nam; }
+	QNetworkAccessManager* AuthenticatedHttp() override { return networkAccessManager(); }
 	// 通用 RPC：转发到 callMethodValue（数组端点也能拿到值）
 	void CallApi(const char* owner, const QString& method, const QJsonValue& args,
 				 std::function<void(const QJsonValue&)> done,
@@ -321,7 +322,7 @@ public:
 	void ExternalHideOverlay(QWidget* popup) override;
 
 	// 一元 RPC：payload 是本端点的 args 内容（本类包一层 {"args": …}）；endpoint 用斜杠（"session/list"），
-	// 返回裸数组的端点改用 callMethodValue
+	// 返回裸数组的端点改用 callMethodValue。接管态下改投扩展（不进通用 transport）。
 	void callMethod(const QString& method, const QJsonObject& payload = {}, std::function<void(const QJsonObject& value)> onSuccess = {}, std::function<void(const RpcError& error)> onError = {});
 
 	// 同 callMethod，但成功回调拿裸 JSON 值
@@ -389,33 +390,7 @@ private:
 		qint64 takeoverDeadlineMs = 0;                // 0 = 不检查
 	};
 
-	// 认证未就绪时挂起：服务端刚重启那一两秒直发必然 401
-	struct QueuedCall
-	{
-		QString path;
-		QJsonObject body;
-		std::function<void(const QJsonValue&)> onSuccess;
-		std::function<void(const RpcError&)> onError;
-	};
-
-	// 线程池里解析响应体（大 JSON 不在主线程 fromJson），完成后经 queued invokeMethod 回投主线程
-	class JsonParseRunnable : public QRunnable
-	{
-	public:
-		JsonParseRunnable(DshApiClient* client, QString rpcId, QByteArray body);
-		void run() override;
-
-	private:
-		QPointer<DshApiClient> m_client;
-		QString m_rpcId;
-		QByteArray m_body;
-	};
-
-	// 接管路径的回填不走这里：它查的是 m_parsing，而接管条目只登记在 m_pending —— 复用它只会命中
-	// "stale parsed response" 分支，静默丢掉回调
-	void handleParsedResponse(const QString& rpcId, const QJsonDocument& doc);
-
-	// 接管态出站请求的回填时限：扩展不回填时不能让调用方永久挂起（未接管路径有 failAuthQueue 兜底）
+	// 接管态出站请求的回填时限：扩展不回填时不能让调用方永久挂起（未接管路径有通用层的认证队列兜底）
 	static constexpr qint64 kTakeoverCallTimeoutMs = 120000;
 	// session/prompt 是唯一允许长时间运行的接管调用：Agent 可能在工具链里跑几十秒到几分钟。
 	// 120s 会把"还在执行"误报成后端失联（WorkBuddy 的 takeover-timeout）。
@@ -437,54 +412,39 @@ private:
 	void enterTakenoverState();
 	void leaveTakenoverState();
 
-	QUrl makeUrl(const QString& path) const;
-	void post(const QString& path, const QJsonObject& body, std::function<void(const QJsonValue& value)> onSuccess, std::function<void(const RpcError& error)> onError);
-	// 用启动令牌换认证 cookie：GET /?token=<令牌> → 303 + Set-Cookie，之后所有 /api 请求与
-	// WebSocket 握手都必须带上，否则一律 401；成功后自动 openStreams
-	void startAuthHandshake();
+	// 清掉本端领域流的账本（不断言连接状态）：$events/workspace/control/terminal + 通用流 + clientId
+	void resetDomainStreams();
 
 private slots:
-	void onReplyFinished();
+	// 通用通讯层的事件入口：在这里按 streamId 分派到 DSH 的 handle* / genericStream* 信号
+	void onTransportConnected();
+	void onTransportDisconnected();
+	void onTransportError(const QString& context, const QString& message);
+	void onStreamItem(const QString& streamId, const QJsonValue& value);
+	void onStreamEnded(const QString& streamId);
+	void onStreamError(const QString& streamId, const QString& code, const QString& message);
 
 private:
-	void onStreamTextMessage(const QString& message);
-
-	// 帧形如 {type:"open",streamId,endpoint,payload:{args}}
-	void sendStreamOpen(const QString& endpoint, const QString& streamId, const QJsonObject& args = {});
-	void sendStreamCancel(const QString& streamId);
-
 	void handleEventsItem(const QJsonValue& value);
 	void handleWorkspaceItem(const QJsonValue& value);
 	void handleControlItem(const QJsonValue& value);
 	// 第五条：terminal/follow（一帧一个终端帧，原样上抛给 TerminalBridge）
 	void handleTerminalItem(const QJsonValue& value);
 
-	void scheduleReconnect();
-	// 每次 open 都必须唯一；服务端遇重复 id 会 close(1008) 关掉整条 mux
-	QString nextStreamId(const QString& prefix);
-
-	void flushAuthQueue();
-	void failAuthQueue(const QString& code, const QString& message);
-
 private:
 public:
+	// 通用通讯层（HTTP / mux / 认证 / 重连 / RPC 匹配）。扩展后续可直接依赖它；
+	// 当前扩展仍经 VirtualApiHost/VirtualMain 接管本类，保持既有 ABI。
+	AgentApiClient* apiClient() const { return m_api; }
+
 	// 给同进程的其它 HTTP 客户端复用**同一个管理器**：鉴权是 cookie（launch token 握手后写进
 	// 这个管理器的 cookie jar），各用各的 NAM 就拿不到那个 cookie ⇒ 例如插件市场会被回 'host need authentication'。
-	QNetworkAccessManager* networkAccessManager() const { return m_nam; }
+	QNetworkAccessManager* networkAccessManager() const { return m_api ? m_api->networkAccessManager() : nullptr; }
 
 private:
-	QNetworkAccessManager* m_nam = nullptr;
-	QWebSocket* m_stream = nullptr;         // /api/remote.mux（0.1.5 唯一的一条流通道）
-	QUrl m_baseUrl;
-	QHash<QString, PendingCall> m_pending;
-	QHash<QString, PendingCall> m_parsing;  // 响应体已在后台解析、待回投
-	QString m_launchToken;
+	AgentApiClient* m_api = nullptr;   // 通用通讯层（HTTP / mux / 认证 / 重连 / RPC 匹配）
+	QHash<QString, PendingCall> m_pending;   // 只登记接管路径的请求（回填靠 rpcId）
 	QString m_currentSessionId;   // QmlBridge 写，扩展经 VirtualMain 读
-	QString m_authCookie;
-	bool m_authenticated = false;
-	bool m_authInFlight = false;
-	quint64 m_authAttempt = 0;  // 认证代次：丢掉服务端重启后晚一步回来的过期回包
-	QList<QueuedCall> m_authQueue;
 
 	QString m_clientId;
 	QString m_eventsStreamId;
@@ -493,11 +453,6 @@ private:
 	QHash<QString, QString> m_genericStreams;   // streamId -> endpoint
 	QString m_terminalStreamId;
 	bool m_eventsReady = false;
-	bool m_streamConnected = false;
-	int m_streamSeq = 0;                    // 逻辑流 id 自增号
-	bool m_streamClosing = false;
-	QTimer* m_reconnectTimer = nullptr;
-	int m_reconnectDelayMs = 1000;
 
 	bool m_takenover = false;  // true = 全部出站交给客户端扩展，不走 HTTP、不开 mux、不启动认证握手
 	QTimer* m_takeoverSweep = nullptr;  // 回填超时扫描（只有接管态才跑）
