@@ -15,6 +15,7 @@
 #include "common/agent/ulincore/settings/Settings.h"
 #include "common/settings/SettingsStore.h"
 #include "common/agent/dsh/DshApiClient.h"
+#include "common/agent/MasterCoreHub.h"
 
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -29,8 +30,9 @@
 #include <QTimer>
 #include <QVariantMap>
 
-SettingsController::SettingsController(DshApiClient* api, QObject* parent)
+SettingsController::SettingsController(MasterCoreHub* hub, DshApiClient* api, QObject* parent)
 	: QObject(parent)
+	, m_hub(hub)
 	, m_api(api)
 {
 	m_noticeTimer = new QTimer(this);  // 列表级瞬时提示：与原版 modelListNotice 一样 4 秒后自隐
@@ -553,8 +555,8 @@ QVariantList SettingsController::masterBackends() const
 	dsh.insert(QStringLiteral("description"), QStringLiteral("内置 Agent 后端"));
 	rows.append(dsh);
 
-	if (m_api) {
-		for (const QVariant& value : m_api->registeredMasterAgents()) {
+	if (m_hub) {
+		for (const QVariant& value : m_hub->registeredAgents()) {
 			const QVariantMap row = value.toMap();
 			const QString id = row.value(QStringLiteral("id")).toString();
 			if (id.isEmpty() || id == QLatin1String("dsh"))
@@ -585,8 +587,8 @@ QString SettingsController::masterBackendName() const
 
 void SettingsController::loadMasterBackend()
 {
-	// 以 api 侧保存的选择为准；没有 api 时退回内置 dsh。值没变就不发信号，避免重复刷新。
-	const QString saved = m_api ? m_api->selectedMasterAgentId() : QStringLiteral("dsh");
+	// 以通用宿主保存的选择为准；没有 hub 时退回内置 dsh。值没变就不发信号，避免重复刷新。
+	const QString saved = m_hub ? m_hub->selectedId() : QStringLiteral("dsh");
 	if (m_masterBackend == saved)
 		return;
 	m_masterBackend = saved;
@@ -617,14 +619,14 @@ void SettingsController::selectMasterBackend(const QString& backendId)
 	}
 	// 先落盘再激活：激活过程中扩展可能重新注册并触发 QmlBridge 的自动激活，
 	// 若仍读到旧值会把刚切走的后端又拉起来。
-	if (m_api) m_api->setSelectedMasterAgentId(id);
-	if (m_api) {
+	if (m_hub) m_hub->setSelectedId(id);
+	if (m_hub) {
 		// 内置 dsh 恒可激活，故不查询返回值（逗号表达式只为给 ok 一个值）。
 		const bool ok = id == QLatin1String("dsh")
-			? (m_api->ActivateMasterAgent("dsh"), true)
-			: m_api->ActivateMasterAgent(id.toUtf8().constData());
+			? (m_hub->ActivateMasterAgent("dsh"), true)
+			: m_hub->ActivateMasterAgent(id.toUtf8().constData());
 		if (!ok) {
-			if (m_api) m_api->setSelectedMasterAgentId(m_masterBackend);   // 回滚落盘值：别让下次启动再去激活一个起不来的后端
+			if (m_hub) m_hub->setSelectedId(m_masterBackend);   // 回滚落盘值：别让下次启动再去激活一个起不来的后端
 			emit masterBackendSwitchFailed(id, QStringLiteral("激活失败"));
 			return;
 		}

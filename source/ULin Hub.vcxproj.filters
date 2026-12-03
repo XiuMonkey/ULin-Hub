@@ -662,6 +662,7 @@
     <ClInclude Include="include\windows-64\ExtensionSystem\ExtensionDllLoader.h"><Filter>include\windows-64\ExtensionSystem</Filter></ClInclude>
     <ClInclude Include="include\windows-64\common\files\OfficeConverter.h"><Filter>include\windows-64\common\files</Filter></ClInclude>
     <ClInclude Include="include\windows-64\common\files\OfficeTextExtractor.h"><Filter>include\windows-64\common\files</Filter></ClInclude>
+    <ClInclude Include="include\shared\VirtualClass\VirtualDshHost.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
     <QtMoc Include="include\shared\qmlbridge\ThemeController.h">
       <Filter>include\qmlbridge</Filter>
     </QtMoc>

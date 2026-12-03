@@ -20,6 +20,7 @@
 #include "core/ClientRuntime.h"
 #include "core/ServerManager.h"
 #include "common/agent/dsh/DshApiClient.h"
+#include "common/agent/MasterCoreHub.h"
 #include "network/SessionCommands.h"
 #include "qmlbridge/TerminalBridge.h"
 #include "qmlbridge/FileBrowserBridge.h"
@@ -133,19 +134,20 @@ void QmlBridge::init()
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kSessionList, m_sessions);
 
 	DshApiClient* api = m_runtime->apiClient();
+	MasterCoreHub* hub = m_runtime->coreHub();
 
 	// 设置页（模型 / API key），会话栏 ⚙ 打开；必须在 api 之后（它要拿 api 发 RPC）
-	m_settings = new SettingsController(api, this);
+	m_settings = new SettingsController(hub, api, this);
 	m_settingsBridge = new SettingsBridge(m_settings, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kSettingsController, m_settings);
 	// 扩展注册 Master Agent 后刷新设置页；如果本地选中的是已注册后端，自动激活它。
-	connect(api, &DshApiClient::masterAgentsChanged, this, [this, api]() {
+	connect(hub, &MasterCoreHub::registeredChanged, this, [this, hub]() {
 		if (m_settings)
 			m_settings->refreshMasterBackends();
-		const QString selected = api->selectedMasterAgentId();
+		const QString selected = hub->selectedId();
 		if (!selected.isEmpty() && selected != QLatin1String("dsh")
-			&& api->activeMasterAgentId() != selected) {
-			if (api->ActivateMasterAgent(selected.toUtf8().constData())) {
+			&& hub->activeId() != selected) {
+			if (hub->ActivateMasterAgent(selected.toUtf8().constData())) {
 				if (ServerManager* server = m_runtime->server())
 					server->stopForTakeover();
 			}
@@ -170,7 +172,7 @@ void QmlBridge::init()
 			QTimer::singleShot(180, this, &QmlBridge::refreshPermissionPreset);
 	});
 	// 面板栏「终端」块：会话对象由 TerminalBridge 按块 id 管，这里只把唯一的出站客户端交给它
-	TerminalBridge::instance().init(api);
+	TerminalBridge::instance().init(api, hub);
 
 	// 用户保存服务器地址后重启内置服务端
 	ConnectionManager::instance().RegisterConnection(QStringLiteral("host.settings.serverRestart"),
@@ -228,12 +230,12 @@ void QmlBridge::init()
 		});
 
 	// ---- 业务层：消息区（follow 快照 + mux 事件 -> 消息模型）+ 发送/自愈 ----
-	m_chat = new ChatController(api, m_runtime->agentSession(), this);
+	m_chat = new ChatController(hub, api, m_runtime->agentSession(), this);
 	m_dshPromptClient = new DshPromptClient(m_commands, m_chat, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kChatController, m_chat);
 	syncPromptTakeover(!m_settings
 		|| m_settings->masterBackend().compare(QLatin1String("dsh"), Qt::CaseInsensitive) == 0);
-	connect(api, &DshApiClient::masterAgentActivated, this,
+	connect(hub, &MasterCoreHub::activeChanged, this,
 		[this](const QString& backendId) {
 			syncPromptTakeover(backendId.compare(QLatin1String("dsh"), Qt::CaseInsensitive) == 0);
 		});
@@ -393,7 +395,7 @@ void QmlBridge::wireRuntime()
 	});
 
 	// 服务端重连：如果发送链路攒着一条待补发的（"会话被旧进程占用"自愈），在这里补发
-	connect(m_runtime->apiClient(), &DshApiClient::connected, this, [this]() {
+	connect(m_runtime->coreHub(), &MasterCoreHub::connected, this, [this]() {
 		if (!m_chat || !m_runtime)
 			return;
 		if (m_chat->hasPendingRetry() && !m_currentSessionId.isEmpty()) {
@@ -724,8 +726,8 @@ void QmlBridge::selectSession(const QString& sessionId)
 	// 组根按**当前会话**重算：目标是子代理就跟着父会话，否则就是自己。
 	// 父子关系来自引擎：subagentCatalog 投影优先，session.list 的 parentSessionId 兜底。
 	refreshPeerRoot();
-	if (DshApiClient* api = m_runtime->apiClient())
-		api->setCurrentSessionId(sessionId);   // 扩展经 VirtualMain 读
+	if (MasterCoreHub* hub = m_runtime->coreHub())
+		hub->setCurrentSessionId(sessionId);   // 扩展经 VirtualMain 读
 
 	// 消息区换会话（清空 + 记住当前会话），再把跟随流切过去：首帧快照会由 ChatController 接收。
 	// 子代理的地址形状（parent + mode）由 ClientRuntime 从 catalog 解析，follow/page 都走 subagent address。

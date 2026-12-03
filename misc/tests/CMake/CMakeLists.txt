@@ -104,7 +104,7 @@ set(ULINHUB_PRODUCTION_SOURCES
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ModelSelectionService.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/AgentPresetService.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/AgentSessionClient.cpp"
-	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/AgentManager.cpp"
+	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/MasterCoreHub.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/DshApiClient.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/DshMasterAgent.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PluginMarketModel.cpp"
@@ -152,7 +152,7 @@ endif()
 # 不满足同名同目录推断 —— 必须显式列进来，否则链接期缺 metaObject / qt_metacast。
 # 注意只列真正参与编译的类：多列会把没编进来的类的 moc 也生成出来，反而引入未解析符号。
 set(ULINHUB_PRODUCTION_HEADERS
-	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/AgentManager.h"
+	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/MasterCoreHub.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/AgentSessionClient.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/ulincore/core/Session.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/dsh/DshApiClient.h"

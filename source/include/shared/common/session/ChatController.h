@@ -24,6 +24,7 @@
 #include <functional>
 
 class DshApiClient;
+class MasterCoreHub;
 class AgentSessionClient;
 class QJsonArray;
 class QJsonObject;
@@ -78,7 +79,8 @@ class ChatController : public QObject, public VirtualChatHost
 	void ChatAddQuote(const QString& text) override { addQuote(text); }
 
 public:
-	explicit ChatController(DshApiClient* api, AgentSessionClient* agentSession, QObject* parent = nullptr);
+	// 会话投影（session/control）从 hub 接；RPC 仍走 DSH 的 api。
+	explicit ChatController(MasterCoreHub* hub, DshApiClient* api, AgentSessionClient* agentSession, QObject* parent = nullptr);
 
 	// 换会话：清空消息区并记住当前会话（其它会话的事件一律丢弃）
 	void setSession(const QString& sessionId);
@@ -275,6 +277,7 @@ private:
 	QHash<QString, QString> m_attachmentSources;
 	QSet<QString> m_attachmentInFlight;
 
+	MasterCoreHub* m_hub = nullptr;
 	DshApiClient* m_api = nullptr;
 	std::function<void()> m_restartServer;
 	std::function<void(const QString&)> m_setStatusLine;

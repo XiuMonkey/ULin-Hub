@@ -1,25 +1,29 @@
 #include "common/agent/AgentSessionClient.h"
 
+#include "common/agent/MasterCoreHub.h"
 #include "network/SessionCommands.h"
 
 #include <QDebug>
 #include <QJsonDocument>
 #include <QJsonValue>
 
-AgentSessionClient::AgentSessionClient(DshApiClient* api, QObject* parent)
+AgentSessionClient::AgentSessionClient(MasterCoreHub* hub, DshApiClient* api, QObject* parent)
 	: QObject(parent)
+	, m_hub(hub)
 	, m_api(api)
 {
-	if (!m_api)
+	if (m_api) {
+		connect(m_api, &DshApiClient::genericStreamItem, this, &AgentSessionClient::onGenericStreamItem);
+		connect(m_api, &DshApiClient::genericStreamEnded, this, &AgentSessionClient::onGenericStreamEnded);
+	}
+	if (!m_hub)
 		return;
-	connect(m_api, &DshApiClient::genericStreamItem, this, &AgentSessionClient::onGenericStreamItem);
-	connect(m_api, &DshApiClient::genericStreamEnded, this, &AgentSessionClient::onGenericStreamEnded);
-	connect(m_api, &DshApiClient::connected, this, &AgentSessionClient::onConnected);
-	// 接管态：扩展直接调 VirtualMain::HandleSessionSnapshot / ForwardMuxFrame，
-	// 通讯层只做信号转发；这里接到本类，保证接管与真实 DSH 走同一套 UI 消费入口。
-	connect(m_api, &DshApiClient::sessionSnapshotReady, this, &AgentSessionClient::sessionSnapshotReady);
-	connect(m_api, &DshApiClient::sessionProjectionsReady, this, &AgentSessionClient::sessionProjectionsReady);
-	connect(m_api, &DshApiClient::muxFrameReceived, this, &AgentSessionClient::muxFrameReceived);
+	connect(m_hub, &MasterCoreHub::connected, this, &AgentSessionClient::onConnected);
+	// 接管态：扩展直接调 VirtualMain::HandleSessionSnapshot / ForwardMuxFrame，通用层只做信号转发；
+	// 这里接到本类，保证接管与真实 DSH 走同一套 UI 消费入口。
+	connect(m_hub, &MasterCoreHub::sessionSnapshotReady, this, &AgentSessionClient::sessionSnapshotReady);
+	connect(m_hub, &MasterCoreHub::sessionProjectionsReady, this, &AgentSessionClient::sessionProjectionsReady);
+	connect(m_hub, &MasterCoreHub::muxFrameReceived, this, &AgentSessionClient::muxFrameReceived);
 }
 
 void AgentSessionClient::followSession(const QString& sessionId, const QString& parentSessionId, const QString& mode)
@@ -48,9 +52,9 @@ void AgentSessionClient::followSession(const QString& sessionId, const QString& 
 
 void AgentSessionClient::unfollowSession()
 {
-	if (m_api) {
-		m_api->closeGenericStream(m_sessionStreamId);
-		m_api->closeGenericStream(m_jobsStreamId);
+	if (m_hub) {
+		m_hub->CloseGenericStream(m_sessionStreamId);
+		m_hub->CloseGenericStream(m_jobsStreamId);
 	}
 	clearStreamIds();
 	m_resumeFollowId.clear();
@@ -76,13 +80,13 @@ void AgentSessionClient::openSessionStreams()
 	if (!m_api || m_resumeFollowId.isEmpty())
 		return;
 	const QJsonObject followArgs = SessionCommands::sessionFollow(m_resumeFollowId, m_resumeFollowParent, m_resumeFollowMode);
-	m_sessionStreamId = m_api->openGenericStream(QStringLiteral("session/follow"), followArgs);
+	m_sessionStreamId = m_hub ? m_hub->OpenGenericStream(QStringLiteral("session/follow"), followArgs) : QString();
 
 	QJsonObject jobsRequest;
 	jobsRequest.insert(QStringLiteral("sessionId"), m_resumeFollowId);
 	QJsonObject jobsArgs;
 	jobsArgs.insert(QStringLiteral("request"), jobsRequest);
-	m_jobsStreamId = m_api->openGenericStream(QStringLiteral("job/list"), jobsArgs);
+	m_jobsStreamId = m_hub ? m_hub->OpenGenericStream(QStringLiteral("job/list"), jobsArgs) : QString();
 }
 
 void AgentSessionClient::clearStreamIds()

@@ -113,7 +113,7 @@
     <ClCompile Include="..\..\source\src\shared\common\agent\AgentSessionClient.cpp">
       <Filter>被测源码\共享层</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\source\src\shared\common\agent\AgentManager.cpp">
+    <ClCompile Include="..\..\source\src\shared\common\agent\MasterCoreHub.cpp">
       <Filter>被测源码\共享层</Filter>
     </ClCompile>
     <ClCompile Include="..\..\source\src\shared\common\agent\dsh\DshApiClient.cpp">
@@ -280,10 +280,10 @@
     <QtMoc Include="include\tests\TestServerManager.h">
       <Filter>测试用例</Filter>
     </QtMoc>
-    <QtMoc Include="..\..\source\include\shared\common\agent\AgentManager.h">
+    <QtMoc Include="..\..\source\include\shared\common\agent\AgentSessionClient.h">
       <Filter>被测头文件</Filter>
     </QtMoc>
-    <QtMoc Include="..\..\source\include\shared\common\agent\AgentSessionClient.h">
+    <QtMoc Include="..\..\source\include\shared\common\agent\MasterCoreHub.h">
       <Filter>被测头文件</Filter>
     </QtMoc>
     <QtMoc Include="..\..\source\include\shared\common\agent\ulincore\core\Session.h">

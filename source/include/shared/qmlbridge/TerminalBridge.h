@@ -24,6 +24,7 @@
 #include "common/terminal/TerminalProtocolState.h"
 
 class DshApiClient;
+class MasterCoreHub;
 class QJsonObject;
 class QTimer;
 class QWebChannel;
@@ -41,7 +42,7 @@ class TerminalSession : public QObject
 		Q_PROPERTY(QString title READ title NOTIFY titleChanged)
 
 public:
-	TerminalSession(const QString& blockId, DshApiClient* api, QObject* parent = nullptr);
+	TerminalSession(const QString& blockId, DshApiClient* api, MasterCoreHub* hub, QObject* parent = nullptr);
 	~TerminalSession() override;
 
 	QString blockId() const { return m_blockId; }
@@ -136,6 +137,7 @@ private:
 	void noteControlUnavailable(const QString& message);   // terminal/control-unavailable → 只读
 
 	DshApiClient* m_api = nullptr;
+	MasterCoreHub* m_hub = nullptr;
 	QString m_blockId;
 	QString m_sessionId;        // agentId == sessionId
 	QString m_terminalId;       // 客户端铸的幂等键；空 = 还没 create/adopt
@@ -211,7 +213,7 @@ public:
 
 	// 启动期调用（QML 装载之前）：拿到唯一的出站客户端（RPC 只许从这里走），并给本对象起 objectName
 	// （QWebChannel 用它当注册 key：QML 侧 WebChannel.registeredObjects: [Terminal]）
-	void init(DshApiClient* api);
+	void init(DshApiClient* api, MasterCoreHub* hub);
 
 	Q_INVOKABLE bool registerOn(QObject* channel, QObject* transport);
 	// 取某个块的会话对象（按稳定 id 复用，不存在则建）；关块才调 closeBlock
@@ -270,6 +272,7 @@ private:
 	bool transportByteFace(const QString& blockId) const;
 
 	DshApiClient* m_api = nullptr;
+	MasterCoreHub* m_hub = nullptr;
 	QHash<QString, TerminalSession*> m_sessions;
 	QSet<QWebChannel*> m_channels;   // 已注册过的 WebChannel（每个面板一个；同一个桥可注册到多个）
 	// 被扩展顶替时的替代后端（HostUi::blockBackend("terminal")）：

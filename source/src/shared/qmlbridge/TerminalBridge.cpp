@@ -8,6 +8,7 @@
 #include "qmlbridge/TerminalBridge.h"
 
 #include "common/terminal/TerminalVt.h"
+#include "common/agent/MasterCoreHub.h"
 #include "common/agent/dsh/DshApiClient.h"
 #include "network/SessionCommands.h"
 #include "qmlbridge/TerminalVtModel.h"
@@ -96,9 +97,10 @@ namespace
 	}
 }
 
-TerminalSession::TerminalSession(const QString& blockId, DshApiClient* api, QObject* parent)
+TerminalSession::TerminalSession(const QString& blockId, DshApiClient* api, MasterCoreHub* hub, QObject* parent)
 	: QObject(parent)
 	, m_api(api)
+	, m_hub(hub)
 	, m_blockId(blockId)
 {
 	setObjectName(blockId);   // 只为日志/调试好看：注册到 QWebChannel 的是桥自己（见 TerminalBridge 段）
@@ -119,7 +121,9 @@ TerminalSession::TerminalSession(const QString& blockId, DshApiClient* api, QObj
 	connect(m_api, &DshApiClient::terminalStreamOpened, this, &TerminalSession::onStreamOpened);
 	connect(m_api, &DshApiClient::terminalStreamEnded, this, &TerminalSession::onStreamEnded);
 	connect(m_api, &DshApiClient::terminalStreamError, this, &TerminalSession::onStreamError);
-	connect(m_api, &DshApiClient::connected, this, [this]() {   // mux（重）连上：附着若已断就重新附着（换新 attachmentId ⇒ 首帧又是一份 snapshot，画面自动恢复）
+	if (!m_hub)
+		return;
+	connect(m_hub, &MasterCoreHub::connected, this, [this]() {   // mux（重）连上：附着若已断就重新附着（换新 attachmentId ⇒ 首帧又是一份 snapshot，画面自动恢复）
 		if (!m_pageReady || m_terminalId.isEmpty() || !m_streamId.isEmpty())
 			return;
 		if (m_attachState == QStringLiteral("closed") || m_attachState == QStringLiteral("error"))
@@ -1115,9 +1119,10 @@ TerminalBridge::TerminalBridge(QObject* parent)
 {
 }
 
-void TerminalBridge::init(DshApiClient* api)
+void TerminalBridge::init(DshApiClient* api, MasterCoreHub* hub)
 {
 	m_api = api;
+	m_hub = hub;
 
 	// QWebChannel 用 objectName 当注册 key（QML 侧 WebChannel.registeredObjects: [Terminal]）；
 	// 没有它会注册成一个空 key，页面就找不到对象
@@ -1197,7 +1202,7 @@ TerminalSession* TerminalBridge::ensureSession(const QString& blockId)   // 取/
 	if (TerminalSession* existing = findSession(blockId))
 		return existing;
 
-	TerminalSession* session = new TerminalSession(blockId, m_api, this);
+	TerminalSession* session = new TerminalSession(blockId, m_api, m_hub, this);
 	m_sessions.insert(blockId, session);
 	wireSession(session);
 	if (m_transport)   // 新建的会话也要立刻用上当前的后端（扩展可能先登记、面板后建块）

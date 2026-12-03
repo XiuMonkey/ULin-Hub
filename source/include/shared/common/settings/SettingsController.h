@@ -26,6 +26,7 @@
 #include <QVariantMap>
 
 class DshApiClient;
+class MasterCoreHub;
 class QTimer;
 
 namespace UlinCore { class UlinCoreSettings; }
@@ -78,7 +79,7 @@ class SettingsController : public QObject, public VirtualSettingsHost
 		Q_PROPERTY(bool accountLoginHint READ accountLoginHint NOTIFY accountLoginHintChanged)
 
 public:
-	explicit SettingsController(DshApiClient* api, QObject* parent = nullptr);
+	explicit SettingsController(MasterCoreHub* hub, DshApiClient* api, QObject* parent = nullptr);
 
 	bool isOpen() const { return m_open; }
 	bool busy() const { return m_busy; }
@@ -210,6 +211,7 @@ private:
 	void loadMasterBackend();
 	void loadAppearance();
 
+	MasterCoreHub* m_hub = nullptr;
 	DshApiClient* m_api = nullptr;
 	ServerModelView m_view;
 	QVector<CredentialStatus> m_credentials;

@@ -8,6 +8,7 @@
 #include "common/session/TraceModel.h"
 
 #include "common/agent/dsh/DshApiClient.h"
+#include "common/agent/MasterCoreHub.h"
 #include "common/agent/AgentEventParser.h"
 #include "common/util/ConnectionManager.h"
 #include "network/SessionCommands.h"
@@ -33,8 +34,9 @@
 
 using namespace chatctl;
 
-ChatController::ChatController(DshApiClient* api, AgentSessionClient* agentSession, QObject* parent)
+ChatController::ChatController(MasterCoreHub* hub, DshApiClient* api, AgentSessionClient* agentSession, QObject* parent)
 	: QObject(parent)
+	, m_hub(hub)
 	, m_api(api)
 	, m_agentSession(agentSession)
 	, m_messages(new MessageListModel(this))
@@ -415,7 +417,7 @@ int ChatController::messageCount() const
 
 void ChatController::connectApi()
 {
-	if (!m_api || m_connected)
+	if (!m_hub || m_connected)
 		return;
 	m_connected = true;
 
@@ -425,7 +427,7 @@ void ChatController::connectApi()
 	// 后台任务名册（job/list 流，随 follow 会话开关；见 AgentSessionClient）
 	connect(m_agentSession, &AgentSessionClient::jobRosterReady, this, &ChatController::onJobRoster);
 	// session/control 的实时投影：goal/todos 变化不必等下一次 follow 快照
-	connect(m_api, &DshApiClient::sessionProjectionChanged, this, &ChatController::onProjectionChanged);
+	connect(m_hub, &MasterCoreHub::sessionProjectionChanged, this, &ChatController::onProjectionChanged);
 
 	// 快照里带一份全量投影（含 sessionStats / tokenUsage）——小灰字统计行的数据源；
 	// 只认当前会话（迟到的帧直接丢）。

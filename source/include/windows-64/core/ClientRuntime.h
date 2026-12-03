@@ -15,6 +15,8 @@
 #include <functional>
 
 class DshApiClient;
+class MasterCoreHub;
+class DshMasterAgent;
 class AgentSessionClient;
 class ExtensionToolHost;
 class ServerManager;
@@ -33,6 +35,8 @@ public:
 	void start();
 
 	DshApiClient* apiClient() const { return m_api; }
+	// 通用宿主接口层（kApiClient / kMainWindow）：接管、事件注入与 active core 路由都在这里。
+	MasterCoreHub* coreHub() const { return m_coreHub; }
 	AgentSessionClient* agentSession() const { return m_agentSession; }
 	ServerManager* server() const { return m_server; }
 	// 扩展工具宿主（命名管道 → DllCaller）：扩展管理页装/卸工具扩展时要它 reload/unload。
@@ -106,7 +110,9 @@ private:
 	void archiveSessionsThen(const QStringList& sessionIds, const std::function<void()>& onDone, bool notifyHost = true);
 
 	ServerManager* m_server = nullptr;
+	MasterCoreHub* m_coreHub = nullptr;
 	DshApiClient* m_api = nullptr;
+	DshMasterAgent* m_dshAgent = nullptr;
 	AgentSessionClient* m_agentSession = nullptr;
 	UlinCore::UlinCoreMasterAgent* m_ulinCoreAgent = nullptr;
 	ExtensionToolHost* m_toolHost = nullptr;

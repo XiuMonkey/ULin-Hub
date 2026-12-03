@@ -466,6 +466,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClInclude Include="include\windows-64\ExtensionSystem\ExtensionDllLoader.h" />
     <ClInclude Include="include\windows-64\common\files\OfficeConverter.h" />
     <ClInclude Include="include\windows-64\common\files\OfficeTextExtractor.h" />
+    <ClInclude Include="include\shared\VirtualClass\VirtualDshHost.h" />
     <None Include="3rdparty\libvterm\src\fullwidth.inc" />
     <None Include="3rdparty\libvterm\src\encoding\DECdrawing.inc" />
     <None Include="3rdparty\libvterm\src\encoding\DECdrawing.tbl" />

@@ -1,4 +1,4 @@
-﻿// 见 core/ClientRuntime.h：服务端 + 出站客户端 + 会话目录的生命周期与 RPC 业务。
+// 见 core/ClientRuntime.h：服务端 + 出站客户端 + 会话目录的生命周期与 RPC 业务。
 
 #include "core/ClientRuntime.h"
 
@@ -10,7 +10,9 @@
 #include "common/util/Json.h"
 #include "common/util/HostIndex.h"
 #include "core/ServerManager.h"
+#include "common/agent/MasterCoreHub.h"
 #include "common/agent/dsh/DshApiClient.h"
+#include "common/agent/dsh/DshMasterAgent.h"
 #include "common/agent/AgentSessionClient.h"
 #include "common/agent/ulincore/core/MasterAgent.h"
 #include "ExtensionSystem/ExtensionToolHost.h"
@@ -46,23 +48,33 @@ ClientRuntime::ClientRuntime(QObject* parent)
 void ClientRuntime::start()
 {
 	m_server = new ServerManager(this);
+
+	// 通用宿主接口层先于 dsh 实现存在：dsh 把解析出的领域事件转发给它，扩展也通过它注入。
+	m_coreHub = new MasterCoreHub(this);
 	m_api = new DshApiClient(this);
-	m_agentSession = new AgentSessionClient(m_api, this);
+	m_coreHub->setDshCore(m_api);
+	m_agentSession = new AgentSessionClient(m_coreHub, m_api, this);
+
+	// 内置 dsh 也是注册表里的一个 core：注册、激活、查询都走同一套接口。
+	m_dshAgent = new DshMasterAgent(m_coreHub, this);
+	if (!m_coreHub->registerBuiltinAgent(m_dshAgent))
+		qWarning().noquote() << "[DshApi] failed to register builtin DSH master agent";
 
 	// 自研内核作为 Master Agent 后端注册：设置页的 Agent 列表能看到 "ULin Core"，
 	// 选中后由它接管 session/prompt（和 CodexBackend / WorkBuddy 走同一张注册表）。
-	m_ulinCoreAgent = new UlinCore::UlinCoreMasterAgent(m_api, m_api, this);
+	m_ulinCoreAgent = new UlinCore::UlinCoreMasterAgent(m_coreHub, m_coreHub, this);
 	m_ulinCoreAgent->setDataDir(QCoreApplication::applicationDirPath()
 		+ QStringLiteral("/data/ulincore"));
-	if (!m_api->RegisterMasterAgent("ulincore", m_ulinCoreAgent))
+	if (!m_coreHub->RegisterMasterAgent("ulincore", m_ulinCoreAgent))
 		qWarning().noquote() << "[UlinCore] failed to register master agent";
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kUlinCoreExecutorHost, m_ulinCoreAgent);
 
-	// findObject(kApiClient) 取出站客户端：接管型扩展靠它拿 API 客户端，缺失时只能静默退化成"没接管"。
-	CommonRegistry::instance().AddToRegistry(DshHostIndex::kApiClient, m_api);
-
-	// DshApiClient 既有信号一一对应（见 DshApiClient.h）—— 扩展灌进来的数据因此走与真服务端完全相同的路。
+	// 通用宿主（findObject(kApiClient) / kMainWindow）：接管型扩展靠它拿 API 接口，缺失时只能静默退化成"没接管"。
+	CommonRegistry::instance().AddToRegistry(DshHostIndex::kApiClient, m_coreHub);
+	CommonRegistry::instance().AddToRegistry(DshHostIndex::kCoreHost, m_coreHub);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kMainWindow, m_api);
+	// dsh 专属能力（带认证 HTTP / 服务器地址）单独登记，通用扩展不该依赖它。
+	CommonRegistry::instance().AddToRegistry(DshHostIndex::kDshHost, m_api);
 
 	// 退出时关闭 API 流：服务端据此释放会话写句柄。缺了这一步，下一次启动用同一会话发消息
 	// 会被 SessionAlreadyOwnedError 拒掉（共享退出钩子只做 ClientExtension::shutdownForExit）。
@@ -98,6 +110,8 @@ void ClientRuntime::start()
 			return;
 		if (m_server && m_server->isRestarting())
 			return;
+		if (m_coreHub && m_coreHub->usesBackendSink())
+			return;   // 接管时内置服务端是被主动停掉的，不是启动失败
 		if (m_api && !m_api->isConnected()) {
 			setServerState(QStringLiteral("failed"));  // 服务端起不来：如实报状态，别让界面一直转圈
 			qWarning().noquote() << "[ClientRuntime] 内置服务端启动失败 exitCode=" << exitCode;   // 退出码只进日志，界面上用户看不懂
@@ -106,13 +120,13 @@ void ClientRuntime::start()
 		}
 		});
 
-	connect(m_api, &DshApiClient::connected, this, [this]() {
+	connect(m_coreHub, &MasterCoreHub::connected, this, [this]() {
 		setServerState(QStringLiteral("connected"));
 		setInitializing(false);
 		refreshSessions();
 	});
 
-	connect(m_api, &DshApiClient::transportError, this,
+	connect(m_coreHub, &MasterCoreHub::transportError, this,
 		[this](const QString& context, const QString& message) {
 			setStatus(QStringLiteral("%1：%2").arg(context, message));
 		});
@@ -120,12 +134,12 @@ void ClientRuntime::start()
 	// 会话投影：subagentCatalog 由引擎折叠后随三条路推来 —— session/control 的 baseline（活会话全量）
 	// + projection 增量（实时），以及 session/follow 快照（冷会话兜底）。三条都只喂 SessionCatalog，
 	// 变了就发 peerCatalogChanged 让顶栏页签重画；别的投影键归 ChatController 等各自消费者。
-	connect(m_api, &DshApiClient::sessionProjectionsBaselineReady, this,
+	connect(m_coreHub, &MasterCoreHub::sessionProjectionsBaselineReady, this,
 		[this](const QJsonObject& projectionsBySession) {
 			if (m_catalog.applyProjectionBaseline(projectionsBySession))
 				emit peerCatalogChanged();
 		});
-	connect(m_api, &DshApiClient::sessionProjectionChanged, this,
+	connect(m_coreHub, &MasterCoreHub::sessionProjectionChanged, this,
 		[this](const QString& sessionId, const QString& key, const QJsonValue& value, int) {
 			if (m_catalog.applyProjectionChange(sessionId, key, value))
 				emit peerCatalogChanged();
@@ -139,7 +153,7 @@ void ClientRuntime::start()
 
 	// 工作区基线（workspace/follow 首帧）：分组、归档集合与置顶集合都在这里，会话列表本身不返回工作区。
 	// pinnedSessionIds 是**有序**的（最近置顶的在前），会话栏"置顶"段直接按这个顺序排 ⇒ 用 QStringList 转一道。
-	connect(m_api, &DshApiClient::workspaceSnapshotReady, this,
+	connect(m_coreHub, &MasterCoreHub::workspaceSnapshotReady, this,
 		[this](const QJsonArray& items, const QJsonArray& archivedSessionIds, const QJsonArray& pinnedSessionIds) {
 			m_catalog.setArchivedSessionIds(idSetFromJsonArray(archivedSessionIds));
 			m_catalog.setPinnedSessionIds(idListFromJsonArray(pinnedSessionIds));
@@ -148,7 +162,7 @@ void ClientRuntime::start()
 		});
 
 	// workspace/follow 的 archived 增量帧：整体替换归档集合。少了这条，归档 / 删除之后会话栏都不会跟着变。
-	connect(m_api, &DshApiClient::workspaceArchiveChanged, this,
+	connect(m_coreHub, &MasterCoreHub::workspaceArchiveChanged, this,
 		[this](const QJsonArray& archivedSessionIds) {
 			m_catalog.setArchivedSessionIds(idSetFromJsonArray(archivedSessionIds));
 			emit catalogChanged();
@@ -156,7 +170,7 @@ void ClientRuntime::start()
 
 	// workspace/follow 的 pinned 增量帧：同样整体替换（服务端每次给完整集合，最近置顶的在前）。
 	// 置顶只影响会话栏排序 / 分组（会话可见性不变），但"置顶"段的出现/顺序/消失都得靠它刷新。
-	connect(m_api, &DshApiClient::workspacePinnedChanged, this,
+	connect(m_coreHub, &MasterCoreHub::workspacePinnedChanged, this,
 		[this](const QJsonArray& pinnedSessionIds) {
 			m_catalog.setPinnedSessionIds(idListFromJsonArray(pinnedSessionIds));
 			emit catalogChanged();
@@ -164,15 +178,15 @@ void ClientRuntime::start()
 
 	// workspace/follow 的分组增量帧（upserted / removed / reordered）：三条共用一份 catalog 基线，
 	// 改完通知会话栏重建；缺了 reordered 拖拽后的顺序就不生效。
-	connect(m_api, &DshApiClient::workspaceUpserted, this, [this](const QJsonObject& workspace) {
+	connect(m_coreHub, &MasterCoreHub::workspaceUpserted, this, [this](const QJsonObject& workspace) {
 		m_catalog.upsertWorkspace(workspace);
 		emit catalogChanged();
 	});
-	connect(m_api, &DshApiClient::workspaceRemoved, this, [this](const QString& workspaceId) {
+	connect(m_coreHub, &MasterCoreHub::workspaceRemoved, this, [this](const QString& workspaceId) {
 		m_catalog.removeWorkspace(workspaceId);
 		emit catalogChanged();
 	});
-	connect(m_api, &DshApiClient::workspaceReordered, this, [this](const QStringList& workspaceIds) {
+	connect(m_coreHub, &MasterCoreHub::workspaceReordered, this, [this](const QStringList& workspaceIds) {
 		m_catalog.reorderWorkspaces(workspaceIds);
 		emit catalogChanged();
 	});

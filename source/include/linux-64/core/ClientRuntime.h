@@ -4,7 +4,7 @@
 // 不含 QML 面向的接线（Q_PROPERTY / Q_INVOKABLE / QML 模型都在 qmlbridge）；拆自 ShellController.cpp。
 // 职责：建/起/重启内置服务端、建 DshApiClient 并把 baseUrl 交出去开流、退出时关流、状态机
 // （statusText / serverState / initializing）、拥有 SessionCatalog、会话与工作区的 RPC。
-// 宿主 index 登记也在这里：kApiClient 与 kMainWindow 都指向 apiClient。
+// 宿主 index 登记也在这里：kApiClient / kMainWindow 指向 MasterCoreHub，kDshHost 指向 DshApiClient。
 
 #include "common/session/SessionCatalog.h"
 
@@ -16,6 +16,8 @@
 #include <functional>
 
 class DshApiClient;
+class MasterCoreHub;
+class DshMasterAgent;
 class AgentSessionClient;
 class ExtensionToolHost;
 class ServerManager;
@@ -34,6 +36,8 @@ public:
 	void start();
 
 	DshApiClient* apiClient() const { return m_api; }
+	// 通用宿主接口层（kApiClient / kMainWindow）：接管、事件注入与 active core 路由都在这里。
+	MasterCoreHub* coreHub() const { return m_coreHub; }
 	AgentSessionClient* agentSession() const { return m_agentSession; }
 	ServerManager* server() const { return m_server; }
 	// 扩展工具宿主：扩展管理页装/卸工具扩展时要它 reload/unload；在服务端 start 之后创建
@@ -106,7 +110,9 @@ private:
 	void archiveSessionsThen(const QStringList& sessionIds, const std::function<void()>& onDone, bool notifyHost = true);
 
 	ServerManager* m_server = nullptr;
+	MasterCoreHub* m_coreHub = nullptr;
 	DshApiClient* m_api = nullptr;
+	DshMasterAgent* m_dshAgent = nullptr;
 	AgentSessionClient* m_agentSession = nullptr;
 	UlinCore::UlinCoreMasterAgent* m_ulinCoreAgent = nullptr;
 	ExtensionToolHost* m_toolHost = nullptr;

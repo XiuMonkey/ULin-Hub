@@ -17,13 +17,15 @@
 #include <functional>
 
 class DshApiClient;
+class MasterCoreHub;
 
 class AgentSessionClient : public QObject
 {
 	Q_OBJECT
 
 public:
-	explicit AgentSessionClient(DshApiClient* api, QObject* parent = nullptr);
+	// 通用事件（快照 / 投影 / mux 帧 / connected）从 hub 接；DSH 的 RPC 与 generic stream 走 api。
+	explicit AgentSessionClient(MasterCoreHub* hub, DshApiClient* api, QObject* parent = nullptr);
 
 	void followSession(const QString& sessionId, const QString& parentSessionId = QString(), const QString& mode = QString());
 	void unfollowSession();
@@ -49,6 +51,7 @@ private:
 	void emitSessionEventFrame(const QString& sessionId, const QJsonObject& event);
 	void clearStreamIds();
 
+	MasterCoreHub* m_hub = nullptr;
 	DshApiClient* m_api = nullptr;
 	QString m_sessionStreamId;
 	QString m_jobsStreamId;

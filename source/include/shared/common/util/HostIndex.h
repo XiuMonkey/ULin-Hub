@@ -31,10 +31,15 @@ namespace DshHostIndex
 	inline constexpr const char* kTranslationNotifier = "translationNotifier";
 	// 信号槽登记表单例（ConnectionManager）：插件只能匿名接管或订阅白名单内信号，宿主的 RegisterConnection 不在其上。
 	inline constexpr const char* kConnectionManager = "connectionManager";
-	// DSH API 客户端（DshApiClient），随 ClientRuntime 创建、与进程同寿；插件转成 VirtualApiHost* 调
+	// 通用宿主接口层（MasterCoreHub），随 ClientRuntime 创建、与进程同寿；插件转成 VirtualApiHost* 调
 	// Takenover / CompleteCall / FailCall。每次 attachHost 仍建议重新取（旧 QPointer 只会变空，不会变野）。
 	inline constexpr const char* kApiClient = "apiClient";
 	inline constexpr const char* kApiSink = "apiSink";
+	// DSH 专属宿主（DshApiClient）：转成 VirtualDshHost* 拿带认证的 HTTP 与服务器地址（AuthenticatedHttp /
+	// ServerBaseUrl / ServerLaunchUrl）。与 kApiClient 分开，通用扩展只依赖 VirtualMain / VirtualApiHost。
+	inline constexpr const char* kDshHost = "dshHost";
+	// 新扩展使用的通用宿主（MasterCoreHub，VirtualMain）；kMainWindow 仅为旧扩展保留。
+	inline constexpr const char* kCoreHost = "coreHost";
 	// 面板栏的块模型本体（PanelBarDockModel；QML 里的 `PanelBarDock` 是同一实例）：登记一次即可调它的
 	// 全部 Q_INVOKABLE（open / openUrl / closeBlock / blockIds / close / activate / showHome）并直接 connect 其信号；
 	// 与 VirtualBlockBackendHost 的 OpenBlockUrl / CloseBlock 并存，那条适合只要稳定 ABI 的扩展。
