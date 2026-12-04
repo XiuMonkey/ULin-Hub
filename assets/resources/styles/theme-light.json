@@ -57,6 +57,9 @@
   "shadowSubtle": "rgba(0,0,0,0.05)",
   "shadowFloat": "rgba(0,0,0,0.14)",
   "textOnAccent": "#FFFFFF",
+  "accountAvatarBg": "#6B7280",
+  "accountAvatarText": "#FFFFFF",
+  "accountAvatarBorder": "rgba(0,0,0,0.12)",
 
   "composerBorder": "#ECEEF1",
   "composerBorderActive": "#DDE1E6",

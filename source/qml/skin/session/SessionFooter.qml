@@ -136,25 +136,24 @@ Item {
         height: 26
         radius: width / 2
 
-        gradient: Gradient {
-            orientation: Gradient.Vertical
-            GradientStop { position: 0.0; color: Theme.color.accent }
-            GradientStop {   // 原型 135° 蓝→紫；紫端只做色相偏移，不新增语义色 token
-                position: 1.0
-                color: Qt.hsla((Theme.color.accent.hsvHue + 0.17) % 1, 0.62, 0.68, 1.0)
-            }
-        }
+        // 账号按钮：灰色圆形 + 大写白 A，扁平、无渐变，和会话栏其余线性图标一致。
+        color: avatarMouse.containsMouse
+            ? Qt.lighter(Theme.color.accountAvatarBg, 1.06)
+            : Theme.color.accountAvatarBg
+        border.width: 1
+        border.color: Theme.color.accountAvatarBorder
 
         Text {
             anchors.centerIn: parent
-            text: root.accountInitial
-            color: Theme.color.textOnAccent
+            text: "A"
+            color: Theme.color.accountAvatarText
             font.family: Theme.font.uiFamily
-            font.pixelSize: Theme.font.small
+            font.pixelSize: 13
             font.weight: Theme.font.weightBold
         }
 
         MouseArea {
+            id: avatarMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
