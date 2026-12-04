@@ -208,6 +208,10 @@ void UlinCoreMasterAgent::ActivateMasterAgent()
 	if (m_main)
 		m_main->HandleConnected();
 
+	// 接管态不会由 DSH 打开 workspace/follow：激活时主动补一次工作区基线，
+	// 否则会话带 workspaceId 但会话栏没有对应分组，整条会话不会显示。
+	forwardWorkspaceSnapshot();
+
 	qInfo().noquote() << "[UlinCore] master agent activated";
 }
 
@@ -395,6 +399,7 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 				record.title = QStringLiteral("新会话");
 				record.cwd = m_workspaceRoot;
 				record.createdAt = record.updatedAt = QDateTime::currentMSecsSinceEpoch();
+	ensureWorkspaceForSession(record);
 				m_sessions.insert(record.id, record);
 				saveState();
 				it = m_sessions.find(m_sessionId);
@@ -832,7 +837,10 @@ void UlinCoreMasterAgent::loadState()
 		m_sessions.insert(record.id, record);
 	}
 
-	if (!remap.isEmpty()) {
+	bool repaired = false;
+	for (const SessionRecord& record : m_sessions)
+		repaired = ensureWorkspaceForSession(record) || repaired;
+	if (!remap.isEmpty() || repaired) {
 		saveState();
 		qInfo().noquote() << "[UlinCore] merged" << remap.size() << "duplicate workspaces";
 	}
@@ -878,6 +886,26 @@ void UlinCoreMasterAgent::saveState() const
 	file.commit();
 }
 
+bool UlinCoreMasterAgent::ensureWorkspaceForSession(const SessionRecord& record)
+{
+	if (record.workspaceId.isEmpty() || m_workspaces.contains(record.workspaceId))
+		return false;
+
+	// 旧账本/DSH 切过来的会话可能只带 workspaceId，没有对应 workspace 记录。
+	// 会话栏按 workspace 分组时这种会话会找不到归属，补一条同 id 的工作区把它挂回去。
+	WorkspaceRecord workspace;
+	workspace.id = record.workspaceId;
+	workspace.path = record.cwd.isEmpty()
+		? (m_workspaceRoot.isEmpty() ? QDir::currentPath() : m_workspaceRoot)
+		: record.cwd;
+	workspace.title = QDir(workspace.path).dirName();
+	if (workspace.title.isEmpty())
+		workspace.title = QStringLiteral("ULin Core");
+	m_workspaces.insert(workspace.id, workspace);
+	qInfo().noquote() << "[UlinCore] repair workspace for session:" << record.id
+		<< "workspace=" << workspace.id << "path=" << workspace.path;
+	return true;
+}
 QString UlinCoreMasterAgent::createSessionRecord(const QString& workspaceId, const QString& cwd)
 {
 	SessionRecord record;
@@ -890,6 +918,7 @@ QString UlinCoreMasterAgent::createSessionRecord(const QString& workspaceId, con
 	if (record.cwd.isEmpty())
 		record.cwd = m_workspaceRoot.isEmpty() ? QDir::currentPath() : m_workspaceRoot;
 	record.createdAt = record.updatedAt = QDateTime::currentMSecsSinceEpoch();
+	ensureWorkspaceForSession(record);
 	m_sessions.insert(record.id, record);
 	// 新会话同时写索引与一条空事件日志。
 	saveSessionLog(record);
@@ -919,6 +948,7 @@ QJsonObject UlinCoreMasterAgent::sessionListResult() const
 			{ QStringLiteral("running"), false }
 		});
 	}
+	qDebug().noquote() << "[UlinCore] session list items=" << items.size();
 	return QJsonObject{ { QStringLiteral("items"), items } };
 }
 
@@ -943,6 +973,7 @@ void UlinCoreMasterAgent::forwardWorkspaceSnapshot()
 			{ QStringLiteral("sessionIds"), sessionIds }
 		});
 	}
+	qDebug().noquote() << "[UlinCore] workspace snapshot items=" << items.size();
 	m_main->HandleWorkspaceSnapshot(items, QJsonArray());
 }
 } // namespace UlinCore

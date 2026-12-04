@@ -78,6 +78,7 @@ private:
 	void loadSettings();
 	void reloadSettings();
 	QString createSessionRecord(const QString& workspaceId, const QString& cwd);
+	bool ensureWorkspaceForSession(const SessionRecord& record);
 	QJsonObject sessionListResult() const;
 	QString sessionLogPath(const QString& sessionId) const;
 	void loadSessionLog(SessionRecord& record) const;
