@@ -31,8 +31,6 @@
 #include <functional>
 
 #include "VirtualClass/VirtualDshHost.h"
-#include "VirtualClass/VirtualMain.h"
-#include "common/agent/MasterCoreHub.h"
 
 class QNetworkAccessManager;
 class QWidget;
@@ -41,11 +39,11 @@ class QTimer;
 class QWebSocket;
 class MasterCoreHub;
 
-class DshApiClient : public QObject, public VirtualDshHost, public VirtualMain
+class DshApiClient : public QObject, public VirtualDshHost
 {
 	Q_OBJECT
 		// 不能漏：qobject_cast<VirtualDshHost*> 只认这里列出的 IID，漏了就永远 cast 出 nullptr 且不报错
-		Q_INTERFACES(VirtualDshHost VirtualMain)
+		Q_INTERFACES(VirtualDshHost)
 
 public:
 	// HTTP 成功但 result.ok == false 时使用
@@ -93,25 +91,6 @@ public:
 	QUrl ServerBaseUrl() override;
 	// 带启动令牌的启动地址：扩展跑插件 JS 时 fetch 要鉴权。
 	QUrl ServerLaunchUrl() override;
-	// ---- 旧 VirtualMain 兼容实现：通用事件注入转到 MasterCoreHub ----
-	QString CurrentSessionId() override { return m_coreHub ? m_coreHub->CurrentSessionId() : QString(); }
-	void HandleConnected() override;
-	void ForwardMuxFrame(const QJsonObject& frame) override;
-	void HandleTransportError(const QString& context, const QString& message) override;
-	void HandleSessionSnapshot(const QString& sessionId, int cursor, const QJsonArray& records, bool hasMore) override;
-	void HandleSessionProjections(const QString& sessionId, int asOfSeq, const QJsonObject& values) override;
-	void HandleSessionControlBaseline(const QJsonObject& projectionsBySession) override;
-	void HandleSessionProjectionChanged(const QString& sessionId, const QString& key, const QJsonValue& value, int seq) override;
-	void HandleWorkspaceSnapshot(const QJsonArray& items, const QJsonArray& archivedSessionIds) override;
-	void HandleWorkspaceUpserted(const QJsonObject& workspace) override;
-	void HandleWorkspaceRemoved(const QString& workspaceId) override;
-	void HandleWorkspaceReordered(const QStringList& workspaceIds) override;
-	void HandleWorkspaceArchiveChanged(const QJsonArray& archivedSessionIds) override;
-	void CallApi(const char* owner, const QString& method, const QJsonValue& args, std::function<void(const QJsonValue& value)> done, std::function<void(const QString& code, const QString& message)> failed) override;
-	void ExternalRefreshSessionTitles() override {}
-	void ExternalShowOverlay(QWidget*) override {}
-	void ExternalHideOverlay(QWidget*) override {}
-
 	// ---- 接管期间内置 dsh 侧的收尾；由 MasterCoreHub 在切换 core 时调用 ----
 	// 作废在途认证 / 断开 mux / 把等认证的请求改投扩展。
 	void enterBackendTakenover();

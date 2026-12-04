@@ -38,8 +38,6 @@ namespace DshHostIndex
 	// DSH 专属宿主（DshApiClient）：转成 VirtualDshHost* 拿带认证的 HTTP 与服务器地址（AuthenticatedHttp /
 	// ServerBaseUrl / ServerLaunchUrl）。与 kApiClient 分开，通用扩展只依赖 VirtualMain / VirtualApiHost。
 	inline constexpr const char* kDshHost = "dshHost";
-	// 新扩展使用的通用宿主（MasterCoreHub，VirtualMain）；kMainWindow 仅为旧扩展保留。
-	inline constexpr const char* kCoreHost = "coreHost";
 	// 面板栏的块模型本体（PanelBarDockModel；QML 里的 `PanelBarDock` 是同一实例）：登记一次即可调它的
 	// 全部 Q_INVOKABLE（open / openUrl / closeBlock / blockIds / close / activate / showHome）并直接 connect 其信号；
 	// 与 VirtualBlockBackendHost 的 OpenBlockUrl / CloseBlock 并存，那条适合只要稳定 ABI 的扩展。

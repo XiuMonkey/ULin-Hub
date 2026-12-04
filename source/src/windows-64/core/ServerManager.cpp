@@ -1,4 +1,4 @@
-﻿#include "core/ServerManager.h"
+#include "core/ServerManager.h"
 #include "common/util/ConnectionManager.h"
 #include "ExtensionSystem/ExtensionRegistry.h"
 #include "common/settings/SettingsStore.h"
@@ -440,10 +440,6 @@ void ServerManager::setTakenover(bool takenover)
 			: QStringLiteral("已复位（内置 DSH 服务端可再次启动/重启）"));
 }
 
-bool ServerManager::isTakenover()
-{
-	return g_backendTakenover;
-}
 
 QProcess* ServerManager::takeProcess()
 {

@@ -69,11 +69,8 @@ void ClientRuntime::start()
 		qWarning().noquote() << "[UlinCore] failed to register master agent";
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kUlinCoreExecutorHost, m_ulinCoreAgent);
 
-	// 登记通用宿主（findObject(kApiClient) / kMainWindow）；不登记的话扩展只拿到 null 并静默退化成"没接管"。
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kApiClient, m_coreHub);
-	CommonRegistry::instance().AddToRegistry(DshHostIndex::kCoreHost, m_coreHub);
-	// 旧扩展仍从 kMainWindow 取 VirtualMain；该实现直接暴露 DSH 便利方法。
-	CommonRegistry::instance().AddToRegistry(DshHostIndex::kMainWindow, m_api);
+	CommonRegistry::instance().AddToRegistry(DshHostIndex::kMainWindow, m_coreHub);
 	// dsh 专属能力（带认证 HTTP / 服务器地址）单独登记，通用扩展不该依赖它。
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kDshHost, m_api);
 

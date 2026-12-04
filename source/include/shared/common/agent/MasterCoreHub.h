@@ -28,7 +28,6 @@
 #include <functional>
 
 class DshApiClient;
-class QNetworkAccessManager;
 class QWidget;
 class QTimer;
 
@@ -66,7 +65,6 @@ public:
 
 	// ---- VirtualApiHost（插件 → 宿主）----
 	void Takenover(bool on) override;
-	bool IsTakenover() const override;
 	void CompleteCall(const char* rpcId, const char* resultJson) override;
 	void FailCall(const char* rpcId, const char* code, const char* message) override;
 	bool RegisterMasterAgent(const char* owner, QObject* agent) override;
@@ -77,12 +75,6 @@ public:
 
 	// ---- VirtualMain（注入面）----
 	QString CurrentSessionId() override { return m_currentSessionId; }
-	QNetworkAccessManager* AuthenticatedHttp() override { return nullptr; }
-	QUrl ServerBaseUrl() override { return QUrl(); }
-	QUrl ServerLaunchUrl() override { return QUrl(); }
-	void ExternalRefreshSessionTitles() override {}
-	void ExternalShowOverlay(QWidget*) override {}
-	void ExternalHideOverlay(QWidget*) override {}
 	void HandleConnected() override;
 	void ForwardMuxFrame(const QJsonObject& frame) override;
 	void HandleTransportError(const QString& context, const QString& message) override;

@@ -20,9 +20,6 @@ public:
 	// 接管开关：true = 停止内置后端并把出站交给扩展；false = 交还。宿主侧幂等，可重复调用。
 	virtual void Takenover(bool on) = 0;
 
-	// 查询当前是否处于接管态（Takenover 无返回值，用它确认）。
-	virtual bool IsTakenover() const = 0;
-
 	// 回填一次成功的出站调用：resultJson 是成功回调应拿到的 value（不是 server-response 信封）。
 	// 不认识的 rpcId 只记日志（重复回填 / fire-and-forget 常见）。
 	virtual void CompleteCall(const char* rpcId, const char* resultJson) = 0;
@@ -40,7 +37,7 @@ public:
 	// 当前激活的 Master id；空串 = 旧的直接接管 / 未注册。扩展收到 Takenover(true) 时用它判断是不是自己。
 	virtual const char* ActiveMasterAgentId() const { return ""; }
 };
-Q_DECLARE_INTERFACE(VirtualApiHost, "com.ulinhub.VirtualApiHost/1.0")
+Q_DECLARE_INTERFACE(VirtualApiHost, "com.ulinhub.VirtualApiHost/2.0")
 
 // 宿主 → 插件：接管期间的出站请求接收端
 class VirtualApiSink

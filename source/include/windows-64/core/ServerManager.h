@@ -30,7 +30,6 @@ public:
 
 	// 接管态跨窗口存活，故标记做进程级静态；接管态下 start/restart 为 no-op
 	static void setTakenover(bool takenover);
-	static bool isTakenover();
 
 	QProcess* takeProcess();
 	QString dshHome() const;

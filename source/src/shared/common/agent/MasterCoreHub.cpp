@@ -249,10 +249,6 @@ void MasterCoreHub::Takenover(bool on)
 		<< "changed=" << changed;
 }
 
-bool MasterCoreHub::IsTakenover() const
-{
-	return m_takenover;
-}
 
 void MasterCoreHub::CompleteCall(const char* rpcId, const char* resultJson)
 {

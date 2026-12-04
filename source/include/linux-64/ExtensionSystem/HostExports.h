@@ -19,7 +19,7 @@
 #include <QtGlobal>
 
 // 宿主 ULinHubHostAbiVersion 返回它；插件取到的值不一致就别再调后面的函数。
-#define ULINHUB_HOST_ABI_VERSION 3u
+#define ULINHUB_HOST_ABI_VERSION 4u
 
 // 导出符号名（QLibrary::resolve 走字符串，改 .cpp 里的定义时同步这里）
 #define ULINHUB_HOST_SYM_ABI_VERSION   "ULinHubHostAbiVersion"
