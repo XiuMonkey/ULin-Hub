@@ -237,7 +237,8 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 		return;
 	}
 
-	IntentCall call = calls.at(index);
+	const IntentCall originalCall = calls.at(index);
+	IntentCall call = originalCall;
 	k->m_generationRunner->m_generationActiveCallKey.clear();
 
 	// 统一 intent 工具等价于 /it：{name, arguments} + metadata。
@@ -347,12 +348,15 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 			return;
 		}
 	}
-	emit k->intentCallStarted(m_turnId, call.id, call.name, call.arguments);
+	// 统一入口在内部已展开成目标 Intent，但 UI/审计应看到模型实际调用的工具名（intent）。
+	const IntentCall& eventCall = originalCall.name == QStringLiteral("intent") ? originalCall : call;
+	emit k->intentCallStarted(m_turnId, eventCall.id, eventCall.name, eventCall.arguments);
 	k->journal(QStringLiteral("tool/call"), QJsonObject{
 		{ QStringLiteral("turnId"), m_turnId },
-		{ QStringLiteral("callId"), call.id },
-		{ QStringLiteral("name"), call.name },
-		{ QStringLiteral("arguments"), call.arguments },
+		{ QStringLiteral("callId"), eventCall.id },
+		{ QStringLiteral("name"), eventCall.name },
+		{ QStringLiteral("arguments"), eventCall.arguments },
+		{ QStringLiteral("targetName"), call.name },
 		{ QStringLiteral("metadata"), call.metadata }
 	});
 
