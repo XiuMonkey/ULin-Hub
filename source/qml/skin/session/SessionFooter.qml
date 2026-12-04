@@ -127,7 +127,7 @@ Item {
         color: Theme.color.border
     }
 
-    Rectangle {   // 账户头像：26px 圆；深色主题里原型是深字、浅色是白字 ⇒ 正好是 textOnAccent 的两套值
+    Rectangle {
         id: avatar
         anchors.left: parent.left
         anchors.leftMargin: 9
@@ -135,21 +135,20 @@ Item {
         width: 26
         height: 26
         radius: width / 2
-
-        // 账号按钮：灰色圆形 + 大写白 A，扁平、无渐变，和会话栏其余线性图标一致。
+        antialiasing: true
         color: Theme.color.accountAvatarBg
 
         Text {
             anchors.centerIn: parent
             text: "A"
             color: Theme.color.accountAvatarText
+            renderType: Text.QtRendering
             font.family: Theme.font.uiFamily
             font.pixelSize: 13
             font.weight: Theme.font.weightBold
         }
 
         MouseArea {
-            id: avatarMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
