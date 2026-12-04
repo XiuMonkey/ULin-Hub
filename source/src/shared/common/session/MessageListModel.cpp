@@ -304,8 +304,12 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 	// 若本次文本与同类上一段相同/是其前缀，跳过；若是它的累积版本，直接替换，避免正文重复两遍。
 	for (int i = entry.segments.size() - 1; i >= 0; --i) {
 		Segment& previous = entry.segments[i];
-		if (previous.type != type)
+		if (previous.type != type) {
+			// 工具调用是完整事件；中间夹了思考/正文就是另一次调用，不能跨段去重。
+			if (type == QLatin1String("toolCall"))
+				break;
 			continue;
+		}
 		if (type == QLatin1String("toolCall") && previous.toolName != toolName)
 			continue;
 		const QString previousNorm = normalizedForDedup(previous.text);
@@ -334,7 +338,12 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 	// 与上一段同类型就续写（流式 chunk 连着来），否则新开一段：段顺序即"交错出现"的顺序
 	if (!entry.segments.isEmpty()) {
 		Segment& last = entry.segments.last();
-		if (last.type == type && (type != QLatin1String("toolCall") || last.toolName == toolName)) {
+		// 工具调用是完整事件：紧邻的完全重复才丢弃，参数相同但语义不同（如定义/调用）不能合并。
+		if (type == QLatin1String("toolCall") && last.type == type
+				&& last.toolName == toolName && last.text == incoming) {
+			return;
+		}
+		if (last.type == type && type != QLatin1String("toolCall")) {
 			const QString lastNorm = normalizedForDedup(last.text);
 			if (type == QLatin1String("thinking")) {
 				// 同一份思考快照被重复追加，而不是真正的增量。
