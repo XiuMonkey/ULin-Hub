@@ -168,6 +168,7 @@ QString UlinCorePromptBuilder::buildSystemPrompt(const PromptContext& context)
 			+ catalogBlock(context.intentCatalog);
 	case PromptContract::Phase::Chat:
 	default:
+		// Chat 也能通过统一 intent 工具做 authoring，工作流 skill 不能丢。
 		return base + skill + agentCallRules() + catalogBlock(context.intentCatalog);
 	}
 }
