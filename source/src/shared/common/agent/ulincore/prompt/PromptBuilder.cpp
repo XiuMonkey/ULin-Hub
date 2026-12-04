@@ -26,7 +26,12 @@ QString agentCallRules()
 		"\nAgent IntentCall rules: withSkill must be combined with asPrompt; "
 		"asSkill reads only the built-in skill and needs no external prompt; "
 		"external prompt/skill metadata is rejected; "
-		"Intent + save may define/persist, but save is forbidden on execution.");
+		"Intent + save may define/persist, but save is forbidden on execution.\n"
+		"Unified intent tool: /it is exposed as `intent` with {name, arguments}; "
+		"metadata.__ulincore_meta may carry Intent, tags, defConst, defVar. "
+		"Prefer a dedicated tool when one exists; use `intent` for dynamic Intents and authoring. "
+		"metadata.Intent.name must equal the unified name. A definition without save is not persisted; "
+		"do not mix save with execution tags.");
 }
 
 QString authoringPrompt()
@@ -163,7 +168,7 @@ QString UlinCorePromptBuilder::buildSystemPrompt(const PromptContext& context)
 			+ catalogBlock(context.intentCatalog);
 	case PromptContract::Phase::Chat:
 	default:
-		return base + agentCallRules() + catalogBlock(context.intentCatalog);
+		return base + skill + agentCallRules() + catalogBlock(context.intentCatalog);
 	}
 }
 } // namespace UlinCore

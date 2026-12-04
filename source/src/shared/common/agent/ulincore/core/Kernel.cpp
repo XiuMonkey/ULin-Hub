@@ -371,7 +371,7 @@ void UlinCoreKernel::installBuiltinIntents()
 		m_intents.add(intent);
 }
 
-QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs) const
+QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeIntentBridge) const
 {
 	QJsonArray intents;
 	// 只把可读取/可执行的 Intent 暴露给模型：prompt/chain/native/skill 都算可调用形态。
@@ -383,6 +383,38 @@ QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs) const
 			{ QStringLiteral("name"), intent.name },
 			{ QStringLiteral("description"), intent.description },
 			{ QStringLiteral("parameters"), parametersSchema(intent.parameters, allowRefs) }
+		};
+		intents.append(QJsonObject{
+			{ QStringLiteral("type"), QStringLiteral("function") },
+			{ QStringLiteral("function"), function }
+		});
+	}
+	if (includeIntentBridge && !m_intents.contains(QStringLiteral("intent"))) {
+		// 统一入口：语义等价于 /it <name> {args} -> {metadata}。
+		// 独立 Intent 工具继续保留；模型对已知 Intent 优先用独立工具，对动态/新定义 Intent 用本工具。
+		const QJsonObject function{
+			{ QStringLiteral("name"), QStringLiteral("intent") },
+			{ QStringLiteral("description"),
+				QStringLiteral("Invoke or author a ULinCore Intent by name. Mirrors `/it <name> {arguments} -> {metadata}`. "
+					"Use this for Intents that are not exposed as dedicated tools, or when defining/saving a new Intent. "
+					"metadata.__ulincore_meta may carry Intent, tags, defConst, defVar. "
+					"Intent.name in metadata must equal name; a definition without save is not persisted.") },
+			{ QStringLiteral("parameters"), QJsonObject{
+				{ QStringLiteral("type"), QStringLiteral("object") },
+				{ QStringLiteral("properties"), QJsonObject{
+					{ QStringLiteral("name"), QJsonObject{
+						{ QStringLiteral("type"), QStringLiteral("string") },
+						{ QStringLiteral("description"), QStringLiteral("Existing Intent name, or the Intent name being defined.") }
+					} },
+					{ QStringLiteral("arguments"), QJsonObject{
+						{ QStringLiteral("type"), QStringLiteral("object") },
+						{ QStringLiteral("description"), QStringLiteral("Arguments for the Intent; must match its parameters. Use {} for a definition-only call.") },
+						{ QStringLiteral("additionalProperties"), true }
+					} }
+				} },
+				{ QStringLiteral("required"), QJsonArray{ QStringLiteral("name"), QStringLiteral("arguments") } },
+				{ QStringLiteral("additionalProperties"), true }
+			} }
 		};
 		intents.append(QJsonObject{
 			{ QStringLiteral("type"), QStringLiteral("function") },

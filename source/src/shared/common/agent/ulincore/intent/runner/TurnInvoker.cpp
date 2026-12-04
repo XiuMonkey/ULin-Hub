@@ -108,7 +108,7 @@ void UlinCoreTurnInvoker::startStep(int generation)
 			continue;
 		request.messages.append(message);
 	}
-	request.tools = k->executableIntentSchemas(k->m_generationRunner->m_generationPending);
+	request.tools = k->executableIntentSchemas(k->m_generationRunner->m_generationPending, true);
 
 	const ModelCallbacks callbacks = makeCallbacks(generation);
 	const std::shared_ptr<UlinCoreModel> model = k->m_model;
@@ -237,9 +237,31 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 		return;
 	}
 
-	const IntentCall call = calls.at(index);
+	IntentCall call = calls.at(index);
 	k->m_generationRunner->m_generationActiveCallKey.clear();
 
+	// 统一 intent 工具等价于 /it：{name, arguments} + metadata。
+	// 独立工具仍保留；这里只把统一入口展开成真实的 Intent 调用。
+	if (call.name == QStringLiteral("intent")) {
+		const QString target = call.arguments.value(QStringLiteral("name")).toString().trimmed();
+		const QJsonValue bridgeArguments = call.arguments.value(QStringLiteral("arguments"));
+		if (target.isEmpty() || !bridgeArguments.isObject()) {
+			completeIntentCall(generation, calls, index, call,
+				IntentResult::failure(QStringLiteral("unified intent tool requires name and an arguments object")));
+			return;
+		}
+		const QJsonValue definition = call.metadata.value(QStringLiteral("Intent"));
+		if (definition.isObject()) {
+			const QString definitionName = definition.toObject().value(QStringLiteral("name")).toString().trimmed();
+			if (!definitionName.isEmpty() && definitionName != target) {
+				completeIntentCall(generation, calls, index, call,
+					IntentResult::failure(QStringLiteral("Intent.name %1 must equal unified intent name %2").arg(definitionName, target)));
+				return;
+			}
+		}
+		call.name = target;
+		call.arguments = bridgeArguments.toObject();
+	}
 	// 先校验调用身份/标签，再应用 defConst；否则一个失败的调用也会污染生成期作用域。
 	QStringList tags;
 	for (const QJsonValue& tag : call.metadata.value(QStringLiteral("tags")).toArray()) {

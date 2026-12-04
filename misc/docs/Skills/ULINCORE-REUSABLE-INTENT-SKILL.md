@@ -320,3 +320,64 @@ output requires at least one successful work step
   是 -> variable
   否 -> constant
 ```
+
+---
+
+## 7. 统一 `intent` 工具（模型侧入口）
+
+`/it <name> {arguments} -> {metadata}` 在模型侧映射为一个工具：
+
+```json
+{
+  "name": "intent",
+  "arguments": {
+    "name": "intent_name",
+    "arguments": { "path": "src" },
+    "__ulincore_meta": {
+      "tags": ["save"],
+      "Intent": { "name": "intent_name", "description": "...", "parameters": [] }
+    }
+  }
+}
+```
+
+规则：
+
+1. 已有独立工具时，优先调用独立工具；它自带参数 schema。
+2. Intent 没有独立工具、或需要定义/保存新 Intent 时，才用 `intent`。
+3. `metadata.Intent` 是完整 Intent 定义，`Intent.name` 必须与 `name` 一致。
+4. `tags` 决定语义：
+   - `save`：保存定义；
+   - `save` + `defineOnly`：只定义，不执行；
+   - 执行 tag（`asPrompt` / `asSkill` / `withSkill`）不能和 `save` 混用。
+5. 定义并立即执行的 Intent 必须有 chain 或 native executor；prompt-only Intent 用 `defineOnly` 保存，不能直接执行。
+6. 不要把已有工具调用再包一层 `intent`，除非确实需要动态名称。
+7. 工具参数用 `metadata.__ulincore_meta` 传递；不要自己发明 `metadata` 字段。
+
+示例：先定义再执行
+
+```json
+{
+  "name": "count_lines",
+  "arguments": { "path": "src" },
+  "__ulincore_meta": {
+    "tags": ["save", "defineOnly"],
+    "Intent": {
+      "name": "count_lines",
+      "description": "Count lines under a directory",
+      "parameters": [{ "name": "path", "type": "string" }],
+      "chain": { "steps": [] }
+    }
+  }
+}
+```
+
+错误示例：
+
+```json
+{ "name": "read_file", "arguments": { "path": "README.md" } }
+```
+
+上面的 `read_file` 已有独立工具，应该直接调用 `read_file`，不要走 `intent`。
+
+---

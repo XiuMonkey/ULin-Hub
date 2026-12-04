@@ -101,7 +101,7 @@ private:
 	// Intent 入口
 	void addIntent(const Intent& intent, bool persist = true);
 	void installBuiltinIntents();
-	QJsonArray executableIntentSchemas(bool allowRefs = false) const;
+	QJsonArray executableIntentSchemas(bool allowRefs = false, bool includeIntentBridge = false) const;
 
 	std::shared_ptr<UlinCoreModel> m_model;
 	UlinCoreSession* m_session = nullptr;
