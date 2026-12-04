@@ -59,7 +59,6 @@
   "textOnAccent": "#0F1115",
   "accountAvatarBg": "#5F6368",
   "accountAvatarText": "#FFFFFF",
-  "accountAvatarBorder": "rgba(255,255,255,0.18)",
 
   "composerBorder": "#2E3034",
   "composerBorderActive": "#4A4D53",

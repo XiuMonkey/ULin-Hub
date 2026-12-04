@@ -137,11 +137,7 @@ Item {
         radius: width / 2
 
         // 账号按钮：灰色圆形 + 大写白 A，扁平、无渐变，和会话栏其余线性图标一致。
-        color: avatarMouse.containsMouse
-            ? Qt.lighter(Theme.color.accountAvatarBg, 1.06)
-            : Theme.color.accountAvatarBg
-        border.width: 1
-        border.color: Theme.color.accountAvatarBorder
+        color: Theme.color.accountAvatarBg
 
         Text {
             anchors.centerIn: parent
