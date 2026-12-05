@@ -381,3 +381,106 @@ output requires at least one successful work step
 上面的 `read_file` 已有独立工具，应该直接调用 `read_file`，不要走 `intent`。
 
 ---
+---
+
+## 8. Native JavaScript executor（builtin.js）
+
+`builtin.js` 是原生 executor，不是内置 Intent，因此它不会出现在工具列表或 Intent catalog 里。要使用它，必须定义一个 Native Intent。
+
+### 定义一个可复用的 JS Intent
+
+```json
+{
+  "name": "count_words_js",
+  "description": "Count words in args.text with a reusable JavaScript body.",
+  "executor": "builtin.js",
+  "parameters": [
+    {
+      "name": "script",
+      "type": "string",
+      "default": "const text = String(args.text || ''); return { words: text.split(/\\s+/).filter(Boolean).length };"
+    },
+    {
+      "name": "args",
+      "type": "object",
+      "default": { "text": "hello world" }
+    }
+  ]
+}
+```
+
+调用时只需要：
+
+```json
+{
+  "name": "count_words_js",
+  "arguments": {}
+}
+```
+
+`bindParameters` 会把 `script` 和 `args` 的默认值补进去。
+
+### 通过统一工具定义并保存
+
+```json
+{
+  "name": "count_words_js",
+  "arguments": {},
+  "__ulincore_meta": {
+    "tags": ["save"],
+    "Intent": {
+      "name": "count_words_js",
+      "description": "Count words in args.text.",
+      "executor": "builtin.js",
+      "parameters": [
+        { "name": "script", "type": "string", "default": "const text = String(args.text || ''); return { words: text.split(/\\s+/).filter(Boolean).length };" },
+        { "name": "args", "type": "object", "default": { "text": "hello world" } }
+      ]
+    }
+  }
+}
+```
+
+保存后再调用：
+
+```json
+{
+  "name": "count_words_js",
+  "arguments": { "args": { "text": "hello from js" } }
+}
+```
+
+如果调用时不传 `args`，会使用定义里的默认值。
+
+### JS 环境
+
+脚本可以访问：
+
+```text
+args       Intent 参数绑定后的 arguments
+context    workspaceRoot / sessionId / turnId / allowWrites / allowFullAccess / allowShell
+```
+
+脚本返回：
+
+- `string` / `number` / `boolean` / `object` / `array`；
+- JSON 可序列化的值才会进入结果；
+- `undefined` / `null` 变为 JSON `null`。
+
+限制：
+
+```text
+最大 script：256 KiB
+timeoutMs：100-30000，默认 5000
+```
+
+`builtin.js` 和 `builtin.terminal` 一样需要 full-access（`ExecutorContext.allowShell`）。没有权限时直接返回：
+
+```text
+js execution is disabled (allowShell=false)
+```
+
+### 固定脚本的注意点
+
+目前 `script` 只是普通参数：即使定义了 `default`，调用方仍可以传自己的 `script` 覆盖它。  
+如果要求脚本完全不可覆盖，需要后续给 `IntentParameter` 增加 `readonly` / `fixed` 语义，并在 `bindParameters` 中拒绝覆盖；当前没有这一层硬约束。

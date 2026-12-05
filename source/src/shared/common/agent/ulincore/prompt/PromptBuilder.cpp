@@ -31,7 +31,10 @@ QString agentCallRules()
 		"metadata.__ulincore_meta may carry Intent, tags, defConst, defVar. "
 		"Prefer a dedicated tool when one exists; use `intent` for dynamic Intents and authoring. "
 		"metadata.Intent.name must equal the unified name. A definition without save is not persisted; "
-		"do not mix save with execution tags.");
+		"do not mix save with execution tags.\n"
+		"Native JS: define an Intent with executor \"builtin.js\" and parameters for script (and optionally args/timeoutMs). "
+		"A script can be made reusable by putting it in a parameter default; call the Intent with empty arguments. "
+		"builtin.js runs isolated JavaScript and requires full-access permission.");
 }
 
 QString authoringPrompt()
@@ -63,6 +66,7 @@ QString authoringPrompt()
 		"Native executor IDs: builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, "
 		"builtin.output, builtin.js, builtin.terminal.\n"
 		"To run JavaScript, author a Native Intent with executor \"builtin.js\" and a script parameter; "
+		"put the reusable script in the parameter default, then invoke it with empty arguments. "
 		"there is no builtin js Intent.\n"
 		"builtin.js and builtin.terminal require full-access permission (ExecutorContext.allowShell).");
 }

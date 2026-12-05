@@ -58,7 +58,7 @@ QJsonObject metadataSchema()
 			} },
 			{ QStringLiteral("Intent"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("object") },
-				{ QStringLiteral("description"), QStringLiteral("Complete Intent definition.") }
+				{ QStringLiteral("description"), QStringLiteral("Complete Intent definition. Native executor IDs include builtin.js; a reusable JS script can be stored as a parameter default.") }
 			} },
 			{ QStringLiteral("defConst"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("array") },
