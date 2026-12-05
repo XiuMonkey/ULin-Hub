@@ -350,7 +350,7 @@ ExecutionPlan UlinCoreIntentPlanner::planCall(const IntentInvocation& invocation
 			plan.error = QStringLiteral("agent intent call caller must be agent");
 			return plan;
 		}
-		if (invocation.hasGenerationMode || invocation.genSkill() || invocation.generateOnly()) {
+		if (invocation.hasGenerationMode || invocation.genSkill() || invocation.generateOnly() || invocation.rawGen()) {
 			plan.error = QStringLiteral("agent cannot request generation metadata/tags");
 			return plan;
 		}
@@ -363,7 +363,7 @@ ExecutionPlan UlinCoreIntentPlanner::planCall(const IntentInvocation& invocation
 			plan.error = QStringLiteral("chain step caller must be chain");
 			return plan;
 		}
-		if (invocation.hasGenerationMode || invocation.genSkill() || invocation.generateOnly()) {
+		if (invocation.hasGenerationMode || invocation.genSkill() || invocation.generateOnly() || invocation.rawGen()) {
 			plan.error = QStringLiteral("chain step cannot request generation metadata/tags");
 			return plan;
 		}

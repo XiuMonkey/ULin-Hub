@@ -280,7 +280,7 @@ IntentRunner
 |---|---|
 | `snapshot` | 直接按模型给出的调用固化 |
 | `ruleDependent` | 允许规则对象，要求 output 引用 steps / variables |
-| `agentDependent` | 先作者化 Intent JSON；`generateOnly` 只落库，否则执行 |
+| `agentDependent` | 先用工具工作并捕获调用，再固定成 Intent；`rawGen` 才走纯 authoring；`generateOnly` 只落库 |
 
 ### 7.2 生成回合
 
@@ -291,7 +291,8 @@ GenerationRunner::run
   │     → 模型写 skill 文本
   │     → addIntent
   │     → generateOnly ? finishGeneratedTurn : runPromptText
-  ├ agentDependent → runAgentAuthoring
+├ agentDependent → 工具工作 → finishPendingGeneration（固定 Intent）
+├ agentDependent + rawGen → runAgentAuthoring（纯 authoring）
   │     → 模型返回 Intent JSON
   │     → parseIntentJson / 校验
   │     → addIntent
@@ -435,10 +436,16 @@ ULinCore 顶层只有三种 Intent 模式，不单独立词条：
 
 #### genSkill
 
-- 含义：先生成 skill 文本，再进入定义 / 执行流程。
+- 含义：必须最终有 skill；prompt 保留并进入后续执行；skill 缺失时先生成。
 - 依赖于：生成型；`generationMode=agentDependent`；外置 prompt。
 - 冲突项：定义型；执行型；asPrompt / asSkill / withSkill；外置 skill；`Intent`；defineOnly；`generationRules`；caller=agent；caller=chain。
 
+#### rawGen
+
+- 含义：`agentDependent` 下跳过工具工作，改为纯思考 authoring。
+- 依赖于：`generationMode=agentDependent`。
+- 冲突项：asPrompt / asSkill / withSkill；Intent 定义；defineOnly。
+- 行为：不带 generateOnly 时 authoring → 调用 → 失败迭代；带 generateOnly 时只做初始生成。
 ### 8.4 caller
 
 #### user

@@ -484,6 +484,21 @@ js execution is disabled (allowShell=false)
 
 目前 `script` 只是普通参数：即使定义了 `default`，调用方仍可以传自己的 `script` 覆盖它。  
 如果要求脚本完全不可覆盖，需要后续给 `IntentParameter` 增加 `readonly` / `fixed` 语义，并在 `bindParameters` 中拒绝覆盖；当前没有这一层硬约束。
+### generationMode=agentDependent
+
+默认语义是 **先工作，再固定 Intent**：
+
+1. 用工具执行 seed 任务；
+2. 捕获真实 tool calls、step 结果、defConst/defVar；
+3. finishPendingGeneration 把这次工作固定成 chain Intent。
+
+`rawGen` 才会跳过工具工作，改成纯思考 authoring。两者不要混用：
+
+```text
+agentDependent                  → 先工作 → 固定 Intent
+agentDependent + rawGen         → 纯 authoring
+agentDependent + rawGen + generateOnly → 只生成，不调用、不迭代
+```
 ### rawGen / genSkill 补充
 
 `rawGen` 是 `/it` 生成标签，不是模型工具标签：

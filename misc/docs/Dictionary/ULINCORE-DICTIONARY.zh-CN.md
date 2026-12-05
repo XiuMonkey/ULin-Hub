@@ -25,7 +25,7 @@
 ### 标签
 
 - 定义：IntentInvocation.tags、IntentCall.metadata.tags 与 ChainStep.metadata.tags 中的调用修饰。
-- 当前值：`asPrompt`、`asSkill`、`withSkill`、`save`、`defineOnly`、`generateOnly`、`genSkill`。
+- 当前值：`asPrompt`、`asSkill`、`withSkill`、`save`、`defineOnly`、`generateOnly`、`genSkill`、`rawGen`。
 - 边界：标签组合由 Planner 校验；TurnInvoker / IntentRunner / GenerationRunner 仍会按标签决定分支。
 
 ## C
@@ -161,7 +161,7 @@
 ### generationMode
 
 - 定义：生成规则模式，取值为 `snapshot`、`ruleDependent`、`agentDependent`；对象形态同时设置 generationRules 与 hasGenerationMode。
-- 作用：决定生成时如何处理常量、变量与作者化。
+- 作用：agentDependent 默认先工作再固定 Intent；rawGen 才走纯 authoring。
 
 ### generationRules
 
@@ -171,13 +171,17 @@
 ### GenerationRunner
 
 - 定义：生成、agent authoring、skill authoring 与生成固化的 runner。
-- 边界：默认生成（snapshot / ruleDependent）通过 TurnInvoker 起模型；runAgentAuthoring / runSkillAuthoring 直接调用 model->start。
+- 边界：默认生成（snapshot / ruleDependent / agentDependent 工作回合）通过 TurnInvoker 起模型；rawGen 的 runAgentAuthoring / runSkillAuthoring 直接调用 model->start。
 
 ### genSkill
 
-- 定义：调用标签；先生成 skill 文本，再进入定义或执行流程。
-- 边界：需要模型；要求 generationMode=agentDependent；必须有 prompt；禁止外部 skill。
+- 定义：调用标签；必须最终有 skill；prompt 仍保留并用于后续执行。
+- 边界：需要模型；要求 generationMode=agentDependent；必须有 prompt；skill 缺失时先生成；禁止外部 skill。
 
+### rawGen
+
+- 定义：调用标签；在 `generationMode=agentDependent` 下跳过工具工作，改为纯思考 authoring。
+- 边界：必须配合 agentDependent；与 asPrompt / asSkill / withSkill / Intent 定义 / defineOnly 冲突；不带 generateOnly 时 authoring → 调用 → 失败迭代；带 generateOnly 时只做初始生成。
 ## I
 
 ### Intent

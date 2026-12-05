@@ -286,7 +286,8 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 	}
 	if (call.metadata.contains(QStringLiteral("generationMode"))
 		|| tags.contains(QStringLiteral("generateOnly"))
-		|| tags.contains(QStringLiteral("genSkill"))) {
+		|| tags.contains(QStringLiteral("genSkill"))
+		|| tags.contains(QStringLiteral("rawGen"))) {
 		completeIntentCall(generation, calls, index, call,
 			IntentResult::failure(QStringLiteral("agent cannot request generation metadata/tags")));
 		return;

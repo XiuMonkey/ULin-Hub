@@ -194,8 +194,8 @@ unresolved variable: brief
 
 预期：
 
-- 模型返回完整 Intent JSON
-- 不进入行为链捕获
+- 默认先进入工具工作回合，捕获真实调用后再固定成 chain Intent
+- 只有额外带 `rawGen` 时才跳过工具工作、由模型直接返回完整 Intent JSON
 - 保存后的 Intent 不含 `generationMode`
 
 ---

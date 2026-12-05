@@ -76,7 +76,7 @@ QJsonObject metadataSchema(bool full)
 			{ QStringLiteral("tags"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("array") },
 				{ QStringLiteral("items"), QJsonObject{{ QStringLiteral("type"), QStringLiteral("string") }} },
-				{ QStringLiteral("description"), QStringLiteral("Execution/generation tags; withSkill requires asPrompt.") }
+				{ QStringLiteral("description"), QStringLiteral("Execution/generation tags; withSkill requires asPrompt; rawGen requires agentDependent and conflicts with execution/definition tags; genSkill requires a skill.") }
 			} },
 			{ QStringLiteral("Intent"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("object") },
