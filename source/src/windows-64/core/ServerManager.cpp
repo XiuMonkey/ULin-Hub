@@ -440,7 +440,6 @@ void ServerManager::setTakenover(bool takenover)
 			: QStringLiteral("已复位（内置 DSH 服务端可再次启动/重启）"));
 }
 
-
 QProcess* ServerManager::takeProcess()
 {
 	QProcess* process = m_serverProcess;

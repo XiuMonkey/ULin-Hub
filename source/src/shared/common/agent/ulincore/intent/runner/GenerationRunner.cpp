@@ -51,7 +51,6 @@ void UlinCoreGenerationRunner::runGeneration(const IntentInvocation& invocation)
 		return;
 	}
 
-
 	if (!invocation.agentDependent() && invocation.generateOnly()) {
 		m_kernel->addIntent(generated, invocation.save());
 		finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 generated").arg(generated.name));

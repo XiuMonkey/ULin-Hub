@@ -249,7 +249,6 @@ void MasterCoreHub::Takenover(bool on)
 		<< "changed=" << changed;
 }
 
-
 void MasterCoreHub::CompleteCall(const char* rpcId, const char* resultJson)
 {
 	if (m_destroyed)

@@ -939,7 +939,6 @@ void UlinCoreMasterAgent::rebuildKernelHistory(const QJsonArray& events)
 		}
 	}
 
-
 	m_kernel->session()->clear();
 	for (const Message& message : history)
 		m_kernel->session()->append(message);
