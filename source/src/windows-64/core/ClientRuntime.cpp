@@ -506,6 +506,7 @@ void ClientRuntime::deleteSessionPermanently(const QString& sessionId)
 		[this, sessionId](const QJsonObject&) {
 			m_catalog.removeSession(sessionId);
 			emit catalogChanged();
+			emit sessionArchived(sessionId);
 		},
 		[this, sessionId](const DshApiClient::RpcError& error) {
 			// 当前 DSH 运行时没有暴露 session/delete 能力：退回本地删除会话数据，
@@ -514,6 +515,7 @@ void ClientRuntime::deleteSessionPermanently(const QString& sessionId)
 				SessionService::deleteSessionData(m_server->dshHome(), sessionId);
 			m_catalog.removeSession(sessionId);
 			emit catalogChanged();
+			emit sessionArchived(sessionId);
 			qWarning().noquote() << "[Shell] session/delete 不受支持，已本地删除:" << sessionId
 				<< error.code << error.message;
 		});

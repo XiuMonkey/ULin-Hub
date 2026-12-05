@@ -608,7 +608,9 @@ void QmlBridge::createWorkspace()
 
 void QmlBridge::deleteSession(const QString& sessionId)
 {
-	m_runtime->archiveSession(sessionId);
+	// 会话栏的“删除”是永久删除；归档走“已归档会话”。
+	if (m_runtime)
+		m_runtime->deleteSessionPermanently(sessionId);
 }
 
 void QmlBridge::deleteWorkspace(const QString& workspaceId)
