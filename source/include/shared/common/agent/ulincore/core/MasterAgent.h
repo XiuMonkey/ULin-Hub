@@ -82,6 +82,7 @@ private:
 	QJsonObject sessionListResult() const;
 	QString sessionLogPath(const QString& sessionId) const;
 	void loadSessionLog(SessionRecord& record) const;
+	void rebuildKernelHistory(const QJsonArray& events);
 	void saveSessionLog(const SessionRecord& record) const;
 	void appendSessionEvent(const QString& type, const QJsonObject& data = QJsonObject());
 	void forwardWorkspaceSnapshot();

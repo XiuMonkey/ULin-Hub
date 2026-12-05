@@ -34,6 +34,37 @@ QString normalizedWorkspacePath(const QString& path)
 		normalized.chop(1);
 	return normalized;
 }
+QString eventPlainText(const QJsonObject& event)
+{
+	const QJsonObject message = event.value(QStringLiteral("message")).toObject();
+	const QJsonArray content = message.value(QStringLiteral("content")).toArray();
+	QStringList parts;
+	for (const QJsonValue& value : content) {
+		const QJsonObject block = value.toObject();
+		if (block.value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
+			const QString text = block.value(QStringLiteral("text")).toString();
+			if (!text.isEmpty())
+				parts.append(text);
+		}
+	}
+	return parts.join(QLatin1Char('\n')).trimmed();
+}
+
+bool hiddenUserEvent(const QJsonObject& event)
+{
+	const QJsonObject message = event.value(QStringLiteral("message")).toObject();
+	const QJsonObject source = message.value(QStringLiteral("source")).toObject();
+	const QString kind = source.value(QStringLiteral("kind")).toString();
+	if (kind == QStringLiteral("runtime-context") || kind == QStringLiteral("time-context")
+		|| kind == QStringLiteral("compact-checkpoint") || kind == QStringLiteral("goal"))
+		return true;
+	const QString form = source.value(QStringLiteral("form")).toString();
+	if (form == QStringLiteral("snapshot") || form == QStringLiteral("instructions")
+		|| form == QStringLiteral("catalog"))
+		return true;
+	return kind == QStringLiteral("agent-message") || kind == QStringLiteral("subagent-settled");
+}
+
 } // namespace
 UlinCoreMasterAgent::UlinCoreMasterAgent(VirtualApiHost* host, VirtualMain* main, QObject* parent)
 	: QObject(parent)
@@ -392,7 +423,8 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 			const QJsonObject request = streamArgs.value(QStringLiteral("request")).toObject();
 			const QJsonObject address = request.value(QStringLiteral("address")).toObject();
 			const QString nextSessionId = address.value(QStringLiteral("sessionId")).toString();
-			if (nextSessionId != m_sessionId && m_kernel) {
+			const bool switchedSession = nextSessionId != m_sessionId;
+			if (switchedSession && m_kernel) {
 				if (m_kernel->running())
 					m_kernel->cancel();
 				// Kernel 只有一个模型会话；UI 切会话时必须清掉上一会话的模型历史。
@@ -414,6 +446,8 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 			}
 			if (it != m_sessions.end() && it->events.isEmpty())
 				loadSessionLog(*it);
+			if (switchedSession && m_kernel && it != m_sessions.end())
+				rebuildKernelHistory(it->events);
 
 			QJsonArray records;
 			if (it != m_sessions.end()) {
@@ -753,6 +787,54 @@ void UlinCoreMasterAgent::loadSessionLog(SessionRecord& record) const
 	record.nextSeq = maxSeq + 1;
 }
 
+void UlinCoreMasterAgent::rebuildKernelHistory(const QJsonArray& events)
+{
+	if (!m_kernel)
+		return;
+
+	// 持久化的是展示事件；模型历史需要单独重建，否则重启/切会话后会失忆。
+	QList<Message> history;
+	QString pendingAssistant;
+	bool turnOpen = false;
+	for (const QJsonValue& value : events) {
+		const QJsonObject event = value.toObject();
+		const QString type = event.value(QStringLiteral("type")).toString();
+		if (type == QStringLiteral("turn/start")) {
+			turnOpen = true;
+			pendingAssistant.clear();
+			continue;
+		}
+		if (type == QStringLiteral("turn/end")) {
+			if (turnOpen && !pendingAssistant.isEmpty())
+				history.append(Message::assistant(pendingAssistant));
+			turnOpen = false;
+			pendingAssistant.clear();
+			continue;
+		}
+		if (type == QStringLiteral("user/message")) {
+			if (hiddenUserEvent(event))
+				continue;
+			const QString text = eventPlainText(event);
+			if (!text.isEmpty())
+				history.append(Message::user(text));
+			continue;
+		}
+		if (type == QStringLiteral("assistant/message")) {
+			const QString text = eventPlainText(event);
+			if (!text.isEmpty())
+				pendingAssistant = text;
+		}
+	}
+
+	// 只保留最近一段，避免把整本会话历史重新塞回模型。
+	const int keep = 40;
+	if (history.size() > keep)
+		history = history.mid(history.size() - keep);
+	m_kernel->session()->clear();
+	for (const Message& message : history)
+		m_kernel->session()->append(message);
+	qInfo().noquote() << "[UlinCore] rebuilt model history messages=" << history.size();
+}
 void UlinCoreMasterAgent::saveSessionLog(const SessionRecord& record) const
 {
 	const QString path = sessionLogPath(record.id);
