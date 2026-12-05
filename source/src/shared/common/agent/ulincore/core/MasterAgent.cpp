@@ -339,6 +339,7 @@ void UlinCoreMasterAgent::ensureKernel()
 			}
 			appendSessionEvent(QStringLiteral("turn/end"), data);
 			forwardEvent(QStringLiteral("turn/end"), data);
+			sendUsageProjections();
 		});
 	connect(m_kernel, &UlinCoreKernel::errorOccurred, this,
 		[this](const QString& message) {
@@ -448,7 +449,6 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 				loadSessionLog(*it);
 			if (switchedSession && m_kernel && it != m_sessions.end())
 				rebuildKernelHistory(it->events);
-
 			QJsonArray records;
 			if (it != m_sessions.end()) {
 				for (const QJsonValue& value : it->events) {
@@ -463,6 +463,8 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 			else if (m_main) {
 				m_main->HandleSessionSnapshot(m_sessionId, 0, QJsonArray(), false);
 			}
+			if (switchedSession)
+				sendUsageProjections();
 			if (m_host)
 				m_host->CompleteCall(rpcId, "{}");
 			return;
@@ -841,6 +843,63 @@ void UlinCoreMasterAgent::loadSessionLog(SessionRecord& record) const
 	record.nextSeq = maxSeq + 1;
 }
 
+QJsonObject UlinCoreMasterAgent::usageProjectionValues() const
+{
+	auto it = m_sessions.constFind(m_sessionId);
+	if (it == m_sessions.constEnd())
+		return QJsonObject();
+
+	int turns = 0;
+	int steps = 0;
+	qint64 llmMs = 0;
+	qint64 inputTokens = 0;
+	qint64 outputTokens = 0;
+	qint64 turnStart = 0;
+	for (const QJsonValue& value : it->events) {
+		const QJsonObject event = value.toObject();
+		const QString type = event.value(QStringLiteral("type")).toString();
+		const qint64 time = static_cast<qint64>(event.value(QStringLiteral("time")).toDouble());
+		if (type == QStringLiteral("turn/start")) {
+			turnStart = time;
+		} else if (type == QStringLiteral("turn/end")) {
+			++turns;
+			if (time > turnStart && turnStart > 0)
+				llmMs += time - turnStart;
+			const QJsonObject usage = event.value(QStringLiteral("usage")).toObject();
+			inputTokens += static_cast<qint64>(usage.value(QStringLiteral("inputTokens")).toDouble());
+			outputTokens += static_cast<qint64>(usage.value(QStringLiteral("outputTokens")).toDouble());
+		} else if (type == QStringLiteral("tool/call")) {
+			++steps;
+		}
+	}
+	if (turns == 0)
+		return QJsonObject();
+	return QJsonObject{
+		{ QStringLiteral("sessionStats"), QJsonObject{
+			{ QStringLiteral("turns"), turns },
+			{ QStringLiteral("steps"), steps },
+			{ QStringLiteral("llmMs"), static_cast<double>(llmMs) }
+		} },
+		{ QStringLiteral("tokenUsage"), QJsonObject{
+			{ QStringLiteral("uncachedInputTokens"), static_cast<double>(inputTokens) },
+			{ QStringLiteral("cacheReadTokens"), 0 },
+			{ QStringLiteral("cacheWriteTokens"), 0 },
+			{ QStringLiteral("outputTokens"), static_cast<double>(outputTokens) }
+		} }
+	};
+}
+
+void UlinCoreMasterAgent::sendUsageProjections()
+{
+	if (!m_main || m_sessionId.isEmpty())
+		return;
+	const QJsonObject values = usageProjectionValues();
+	if (values.isEmpty())
+		return;
+	auto it = m_sessions.constFind(m_sessionId);
+	const int seq = it == m_sessions.constEnd() ? 0 : it->nextSeq - 1;
+	m_main->HandleSessionProjections(m_sessionId, seq, values);
+}
 void UlinCoreMasterAgent::rebuildKernelHistory(const QJsonArray& events)
 {
 	if (!m_kernel)

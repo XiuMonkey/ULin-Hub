@@ -368,8 +368,10 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 	if (type == QStringLiteral("turn/start") || type == QStringLiteral("turn/end")) {
 		// 回合边界：下一个 assistant/message 开新气泡（一轮的典型事件序：turn/start → user → steps → turn/end）
 		if (type == QStringLiteral("turn/end")) {
-			const QJsonObject usage = event.value(QStringLiteral("data")).toObject()
-				.value(QStringLiteral("usage")).toObject();
+			const QJsonObject eventData = event.value(QStringLiteral("data")).toObject();
+			QJsonObject usage = eventData.value(QStringLiteral("usage")).toObject();
+			if (usage.isEmpty())
+				usage = event.value(QStringLiteral("usage")).toObject();
 			if (!usage.isEmpty()) {
 				const int row = (m_turnRow >= 0 && m_turnRow < m_messages->rowCount())
 					? m_turnRow : m_messages->lastAgentRow();
@@ -397,8 +399,10 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 		// assistant/message，同一 turn 的多条续写到 m_turnRow 指向的那一行，段顺序不变。
 		const QString thinking = extractThinking(event);
 		const QString reply = extractReply(event);
-		const QJsonObject usage = event.value(QStringLiteral("data")).toObject()
-			.value(QStringLiteral("usage")).toObject();
+		const QJsonObject eventData = event.value(QStringLiteral("data")).toObject();
+		QJsonObject usage = eventData.value(QStringLiteral("usage")).toObject();
+		if (usage.isEmpty())
+			usage = event.value(QStringLiteral("usage")).toObject();
 		if (thinking.isEmpty() && reply.isEmpty() && usage.isEmpty())
 			return;
 
