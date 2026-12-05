@@ -52,7 +52,7 @@ QString authoringPrompt()
 		"constraints may contain when (array of {left,op,right}) and because (string).\n"
 		"prompt-only Intent omits chain; Native Intent uses executor and omits chain; skill cannot execute alone.\n"
 		"chain.steps[].intent and executor must be existing IDs.\n"
-		"Native executors: builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, builtin.output, builtin.js, builtin.terminal.\n"
+		"Native executors: builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, builtin.output, builtin.js, builtin.terminal, builtin.web_search.\n"
 		"JS: use executor builtin.js with a script parameter; put a reusable script in parameter default; no builtin js Intent. "
 		"builtin.js/terminal require full-access."); 
 }

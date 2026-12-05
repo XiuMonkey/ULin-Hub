@@ -887,7 +887,7 @@ Click “New chat” above to start</translation>
         <translation>Clear</translation>
     </message>
     <message id="topbar_panelBar_tip">
-        <translation>Right panel</translation>
+        <translation>Panel</translation>
     </message>
     <message id="topbar_view_conversation">
         <translation>Conversation</translation>

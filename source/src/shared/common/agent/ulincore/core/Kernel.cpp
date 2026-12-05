@@ -398,7 +398,7 @@ QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeI
 				QStringLiteral("Invoke or author a ULinCore Intent by name. Mirrors `/it <name> {arguments} -> {metadata}`. "
 					"Use this for Intents that are not exposed as dedicated tools, or when defining/saving a new Intent. "
 					"metadata.__ulincore_meta may carry Intent, tags, defConst, defVar. "
-					"Native executors include builtin.js for reusable JavaScript (full access required). "
+					"Native executors include builtin.web_search for public web search, and builtin.js for reusable JavaScript (full access required). "
 					"Intent.name in metadata must equal name; a definition without save is not persisted.") },
 			{ QStringLiteral("parameters"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("object") },

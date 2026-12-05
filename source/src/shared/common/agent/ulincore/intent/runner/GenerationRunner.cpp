@@ -133,7 +133,7 @@ void UlinCoreGenerationRunner::runRawAuthoring(const IntentInvocation& invocatio
 	user.role = Role::User;
 	user.text = QStringLiteral("Goal:\n%1\n\nArguments:\n%2\n\nBuiltin executors:\n"
 		"builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, "
-		"builtin.output, builtin.js, builtin.terminal\n"
+		"builtin.output, builtin.js, builtin.terminal, builtin.web_search\n"
 		"Available intents are listed in the system prompt.")
 		.arg(goal,
 			QString::fromUtf8(QJsonDocument(invocation.args).toJson(QJsonDocument::Compact)));

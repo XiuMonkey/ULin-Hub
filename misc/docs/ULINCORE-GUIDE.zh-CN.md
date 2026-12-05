@@ -42,7 +42,7 @@ ulincore/
     Journal.{h,cpp}           JSONL 事件账本
   executor/
     NativeExecutor.{h,cpp}    原生执行接口 + NativeRegistry
-    BuiltinExecutors.{h,cpp}  内置工具（含 builtin.js / builtin.terminal 注册）
+    BuiltinExecutors.{h,cpp}  内置工具（含 builtin.js / builtin.terminal / builtin.web_search 注册）
     JsExecutor.{h,cpp}        builtin.js，无内置 Intent
     TerminalExecutor.{h,cpp}  builtin.terminal
     BuiltinIntents.{h,cpp}    内置 Intent（含 terminal）

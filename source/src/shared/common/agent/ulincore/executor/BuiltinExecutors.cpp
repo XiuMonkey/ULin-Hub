@@ -6,6 +6,14 @@
 
 #include <QDir>
 #include <QDirIterator>
+#include <QEventLoop>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QRegularExpression>
+#include <QTimer>
+#include <QUrlQuery>
+#include <QXmlStreamReader>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -236,6 +244,132 @@ namespace
 		}
 	};
 
+	// web_search：用 Bing 的无登录 RSS 入口做搜索；返回标题/URL/摘要，供 agent 再 web_fetch。
+	class WebSearchExecutor : public UlinCoreNativeExecutor
+	{
+	public:
+		ExecuteResult execute(const QJsonObject& args, const ExecutorContext&) override
+		{
+			const QString query = args.value(QStringLiteral("query")).toString().trimmed();
+			if (query.isEmpty())
+				return ExecuteResult::failure(QStringLiteral("query is required"));
+			const int maxResults = qBound(1, args.value(QStringLiteral("maxResults")).toInt(5), 10);
+
+			QUrl url(QStringLiteral("https://www.bing.com/search"));
+			QUrlQuery params;
+			params.addQueryItem(QStringLiteral("format"), QStringLiteral("rss"));
+			params.addQueryItem(QStringLiteral("q"), query);
+			params.addQueryItem(QStringLiteral("cc"), QStringLiteral("US"));
+			params.addQueryItem(QStringLiteral("setlang"), QStringLiteral("en-US"));
+			params.addQueryItem(QStringLiteral("mkt"), QStringLiteral("en-US"));
+			url.setQuery(params);
+
+			QNetworkAccessManager nam;
+			QNetworkRequest request(url);
+			request.setHeader(QNetworkRequest::UserAgentHeader,
+				QStringLiteral("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"));
+			request.setRawHeader("Accept", "application/rss+xml, application/xml;q=0.9, */*;q=0.8");
+			QNetworkReply* reply = nam.get(request);
+			QEventLoop loop;
+			QTimer timer;
+			timer.setSingleShot(true);
+			QObject::connect(&timer, &QTimer::timeout, &loop, [reply, &loop]() {
+				reply->abort();
+				loop.quit();
+			});
+			QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+			timer.start(15000);
+			loop.exec();
+			timer.stop();
+
+			const QByteArray body = reply->readAll();
+			const QNetworkReply::NetworkError networkError = reply->error();
+			const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+			const QString networkMessage = reply->errorString();
+			reply->deleteLater();
+
+			if (networkError != QNetworkReply::NoError)
+				return ExecuteResult::failure(QStringLiteral("web search network error: %1").arg(networkMessage));
+			if (httpStatus != 200)
+				return ExecuteResult::failure(QStringLiteral("web search HTTP %1").arg(httpStatus));
+
+			struct Hit {
+				QString title;
+				QString link;
+				QString snippet;
+				QString publishedAt;
+			};
+			QList<Hit> hits;
+			QXmlStreamReader xml(body);
+			Hit current;
+			QString field;
+			while (!xml.atEnd()) {
+				xml.readNext();
+				if (xml.isStartElement()) {
+					const QString name = xml.name().toString();
+					if (name == QStringLiteral("item")) {
+						current = Hit();
+					} else if (name == QStringLiteral("title") || name == QStringLiteral("link")
+						|| name == QStringLiteral("description") || name == QStringLiteral("pubDate")) {
+						field = name;
+					}
+				} else if (xml.isCharacters() && !xml.isWhitespace() && !field.isEmpty()) {
+					const QString text = xml.text().toString();
+					if (field == QStringLiteral("title"))
+						current.title += text;
+					else if (field == QStringLiteral("link"))
+						current.link += text;
+					else if (field == QStringLiteral("description"))
+						current.snippet += text;
+					else if (field == QStringLiteral("pubDate"))
+						current.publishedAt += text;
+				} else if (xml.isEndElement()) {
+					const QString name = xml.name().toString();
+					if (name == QStringLiteral("item")) {
+						if (!current.link.trimmed().isEmpty() && hits.size() < maxResults)
+							hits.append(current);
+					} else if (name == field) {
+						field.clear();
+					}
+				}
+			}
+			if (xml.hasError() && hits.isEmpty())
+				return ExecuteResult::failure(QStringLiteral("web search returned unreadable XML: %1").arg(xml.errorString()));
+
+			QJsonArray results;
+			QStringList content;
+			for (int i = 0; i < hits.size(); ++i) {
+				Hit hit = hits.at(i);
+				hit.title = hit.title.simplified();
+				hit.snippet = hit.snippet;
+				hit.snippet.remove(QRegularExpression(QStringLiteral("<[^>]*>")));
+				hit.snippet = hit.snippet.simplified();
+				if (hit.title.isEmpty())
+					hit.title = hit.link;
+				QJsonObject result{
+					{ QStringLiteral("title"), hit.title },
+					{ QStringLiteral("url"), hit.link.trimmed() },
+					{ QStringLiteral("snippet"), hit.snippet.left(600) }
+				};
+				if (!hit.publishedAt.trimmed().isEmpty())
+					result.insert(QStringLiteral("publishedAt"), hit.publishedAt.trimmed());
+				results.append(result);
+				content.append(QStringLiteral("%1. %2\n%3\n%4")
+					.arg(i + 1)
+					.arg(hit.title, hit.link.trimmed(), hit.snippet.left(600)));
+			}
+
+			QJsonObject data{
+				{ QStringLiteral("query"), query },
+				{ QStringLiteral("engine"), QStringLiteral("bing-rss") },
+				{ QStringLiteral("results"), results }
+			};
+			if (hits.isEmpty())
+				return ExecuteResult::success(QStringLiteral("no web results for: ") + query, data, QStringLiteral("search"));
+			return ExecuteResult::success(content.join(QStringLiteral("\n\n")), data, QStringLiteral("search"));
+		}
+	};
+
 	// output：把模板里的字符串、标量和池引用拼成最终 content。
 	// 它不做副作用；只是让 chain 的最后一个步骤有明确的输出形态。
 	class OutputExecutor : public UlinCoreNativeExecutor
@@ -279,6 +413,7 @@ void registerBuiltinExecutors(UlinCoreNativeRegistry& registry)
 	registry.add(QStringLiteral("builtin.write_file"), std::make_shared<WriteFileExecutor>());
 	registry.add(QStringLiteral("builtin.search_text"), std::make_shared<SearchTextExecutor>());
 	registry.add(QStringLiteral("builtin.output"), std::make_shared<OutputExecutor>());
+	registry.add(QStringLiteral("builtin.web_search"), std::make_shared<WebSearchExecutor>());
 	registerJsExecutor(registry);
 	registerTerminalExecutor(registry);
 }
