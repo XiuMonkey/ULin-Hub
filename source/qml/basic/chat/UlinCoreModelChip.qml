@@ -106,7 +106,7 @@ Item {
 
         x: 0
         y: -height - 8
-        width: 284
+        width: 320
         padding: 4
         modal: false
         focus: false
@@ -129,8 +129,8 @@ Item {
                 source: menuFace
                 shadowEnabled: true
                 shadowColor: Theme.color.shadowFloat
-                shadowBlur: Math.min(1.0, Theme.shadow.floatBlur / 64)
-                shadowVerticalOffset: 2
+                shadowBlur: Math.min(1.0, Theme.shadow.floatBlur / 96)
+                shadowVerticalOffset: 1
                 shadowHorizontalOffset: 0
                 autoPaddingEnabled: true
             }
@@ -209,7 +209,7 @@ Item {
                                 required property var modelData
                                 width: providerGroup.width
                                 title: modelData.name
-                                subtitle: modelData.id
+                                subtitle: providerGroup.modelData.name
                                 compact: true
                                 checked: root.cfg.selectedProvider === providerGroup.modelData.id
                                     && root.cfg.selectedModel === modelData.id

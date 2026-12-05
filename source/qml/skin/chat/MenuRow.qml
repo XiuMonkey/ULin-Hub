@@ -18,22 +18,23 @@ Rectangle {
     property bool muted: false
     // 紧凑模式：模型选择弹层用更轻的字号/行高，避免盖过输入区。
     property bool compact: false
+    readonly property bool showSubtitle: subtitle.length > 0 && subtitle !== title
 
     signal chosen()
 
     // 行高按两行文字的实际占用给余量：13px 标题 + 12px 副标题实测 35，上下各留 3.5；
     // 无副标题的档位行只有单行 13px，28 即可。
-    implicitHeight: Math.max(root.subtitle.length > 0
-        ? (root.compact ? 32 : 36)
-        : (root.compact ? 26 : 28), textColumn.implicitHeight + (root.compact ? 6 : 7))
+    implicitHeight: Math.max(root.showSubtitle
+        ? (root.compact ? 30 : 36)
+        : (root.compact ? 24 : 28), textColumn.implicitHeight + (root.compact ? 6 : 7))
     radius: root.compact ? 8 : 10
 
     // 选中态用 textPrimary 的 8% 灰，不用 accent 蓝：输入区是灰阶调子，弹层里冒出一块蓝会抢焦点。
     // 取 textPrimary 而非写死灰值，light/dark 共用一份表达式；hover 再深一档（13%），三态才分得开。
     readonly property color selectedBg: Qt.rgba(Theme.color.textPrimary.r, Theme.color.textPrimary.g,
-                                                Theme.color.textPrimary.b, root.compact ? 0.06 : 0.08)
+                                                Theme.color.textPrimary.b, root.compact ? 0.05 : 0.08)
     readonly property color selectedBgHover: Qt.rgba(Theme.color.textPrimary.r, Theme.color.textPrimary.g,
-                                                     Theme.color.textPrimary.b, root.compact ? 0.10 : 0.13)
+                                                     Theme.color.textPrimary.b, root.compact ? 0.09 : 0.13)
 
     color: root.checked
         ? (rowMouse.containsMouse ? root.selectedBgHover : root.selectedBg)
@@ -63,30 +64,32 @@ Rectangle {
                                                     : Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: root.compact ? Theme.font.body : Theme.font.title
-                font.weight: (root.muted && !root.checked) ? Font.Normal : Theme.font.weightMedium
+                font.weight: root.compact
+                    ? (root.checked ? Theme.font.weightMedium : Font.Normal)
+                    : ((root.muted && !root.checked) ? Font.Normal : Theme.font.weightMedium)
             }
 
             Text {
                 width: parent.width
-                visible: root.subtitle.length > 0
+                visible: root.showSubtitle
                 text: root.subtitle
                 elide: Text.ElideRight
                 color: Theme.color.textTertiary
                 font.family: Theme.font.uiFamily
-                font.pixelSize: Theme.font.caption
+                font.pixelSize: root.compact ? Theme.font.small : Theme.font.caption
             }
         }
 
         Canvas {
             id: check
 
-            width: 18
-            height: 18
+            width: root.compact ? 16 : 18
+            height: root.compact ? 16 : 18
             visible: root.checked
 
             // 对钩跟文字同色（textPrimary）：灰底 + 灰勾是"状态标记"，不承担强调职责，
             // 勾形本身（两段 45°、方头）已足够区分。
-            property color ink: Theme.color.textPrimary
+            property color ink: root.compact ? Theme.color.textSecondary : Theme.color.textPrimary
             onInkChanged: requestPaint()
 
             anchors.verticalCenter: parent.verticalCenter
@@ -97,8 +100,9 @@ Rectangle {
                 const ctx = getContext("2d")
                 ctx.reset()
                 ctx.clearRect(0, 0, width, height)
+                ctx.scale(width / 18, height / 18)
                 ctx.strokeStyle = ink
-                ctx.lineWidth = root.compact ? 1.6 : 1.9
+                ctx.lineWidth = root.compact ? 1.5 : 1.9
                 ctx.lineCap = "butt"
                 ctx.lineJoin = "miter"
                 ctx.beginPath()
