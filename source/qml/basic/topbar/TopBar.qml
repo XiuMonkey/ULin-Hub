@@ -82,6 +82,8 @@ Item {
     // · 其余（普通会话 / 空态）          ⇒ 普通标题。
     readonly property bool showPeerTabs: topBar.peerRootId.length > 0
         && (topBar.peerTabs.length > 0 || Hub.currentSessionId !== topBar.peerRootId)
+    readonly property bool onSubagent: topBar.peerRootId.length > 0
+        && Hub.currentSessionId !== topBar.peerRootId
 
     function selectView(view) {   // 选中一颗：值真的变了才发信号（连点同一颗不产生事件，外面接命令时不会被重复触发）
         if (view !== "conversation" && view !== "trace")
@@ -162,7 +164,8 @@ Item {
             id: titleBlock
 
             // 页签行接管时，这颗普通标题让位（见 topBar.showPeerTabs）；
-            // 没有页签时显示标题 + 工作区/模型副行。
+            // 没有页签时显示标题 + 工作区/模型副行；页签模式由下面的 peerBlock 显示同样的副行
+            // （子代理页签下隐藏，避免两颗页签再叠副行挤压布局）。
             visible: !topBar.showPeerTabs
             anchors.left: parent.left
             anchors.leftMargin: topBar.titleLeftMargin
@@ -185,53 +188,43 @@ Item {
                 elide: Text.ElideRight
             }
 
-            Row {
-                spacing: 4
-                height: Theme.size.statsLineHeight
-
-                Text {
-                    text: "●"
-                    color: Hub.streaming ? Theme.color.accent : Theme.color.textTertiary
-                    font.pixelSize: 7
-                }
-                Text {
-                    text: {
-                        const parts = []
-                        if (Hub.currentWorkspaceTitle.length > 0)
-                            parts.push(Hub.currentWorkspaceTitle)
-                        if (Hub.currentModelName.length > 0)
-                            parts.push(Hub.currentModelName)
-                        if (Hub.currentLevelName.length > 0)
-                            parts.push(Hub.currentLevelName)
-                        return parts.join(" · ")
-                    }
-                    color: Theme.color.textTertiary
-                    font.family: Theme.font.uiFamily
-                    font.pixelSize: Theme.font.small
-                    elide: Text.ElideRight
-                }
+            SessionMetaLine {
+                width: parent.width
             }
         }
 
         // 父 ↔ 子页签（点标题切会话）：父会话只有一颗父标题，子代理才显示两颗。
         // 数据只有父标题 + "当前子代理"那一行；全部子代理在「子智能体」下拉框里。
-        PeerTabs {
-            id: peerTabsBar
-
-            anchors.left: parent.left
-            anchors.leftMargin: topBar.titleLeftMargin
-            anchors.right: toolsButton.left   // 同 titleBlock：右边界跟着"两颗里左边那颗"
-            anchors.rightMargin: Theme.spacing.columnClearance
-            anchors.verticalCenter: parent.verticalCenter
+        Column {
+            id: peerBlock
 
             visible: topBar.showPeerTabs
-            enabled: visible
-            rootId: topBar.peerRootId
-            rootTitle: topBar.peerRootTitle.length > 0 ? topBar.peerRootTitle : topBar.peerRootId
-            peers: topBar.peerTabs
-            currentId: Hub.currentSessionId
-            currentTitle: Hub.currentSessionTitle
-            onSelected: (sessionId) => topBar.peerSelected(sessionId)
+            anchors.left: parent.left
+            anchors.leftMargin: topBar.titleLeftMargin
+            anchors.right: toolsButton.left
+            anchors.rightMargin: Theme.spacing.columnClearance
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
+
+            PeerTabs {
+                id: peerTabsBar
+
+                width: parent.width
+                enabled: peerBlock.visible
+                rootId: topBar.peerRootId
+                rootTitle: topBar.peerRootTitle.length > 0 ? topBar.peerRootTitle : topBar.peerRootId
+                peers: topBar.peerTabs
+                currentId: Hub.currentSessionId
+                currentTitle: Hub.currentSessionTitle
+                onSelected: (sessionId) => topBar.peerSelected(sessionId)
+            }
+
+            SessionMetaLine {
+                // 子代理页签已经占满标题行，再叠工作区/模型副行会挤压布局；
+                // 根会话（含带子代理的根会话）仍保留这一行。
+                visible: !topBar.onSubagent
+                width: parent.width
+            }
         }
 
         // 左会话栏展开键：**只在会话栏收起时出现**（展开时收起入口是会话栏右上角那颗）。

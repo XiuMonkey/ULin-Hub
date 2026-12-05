@@ -72,8 +72,18 @@ Item {
     readonly property real maxTabWidth: Math.max(72, (width - gap * (tabs.length - 1)) / tabs.length)
     readonly property int tabHeight: Theme.size.selectorChipHeight + 4
 
+    // 根会话只有一颗纯标题、没有 chip 底色；高度对齐 TopBar 的 titleText，
+    // 这样下面新加的 SessionMetaLine 与普通标题模式的第二行在同一基线。
+    FontMetrics {
+        id: titleMetrics
+        font.family: Theme.font.uiFamily
+        font.pixelSize: Theme.font.title
+        font.weight: Theme.font.weightMedium
+    }
+    readonly property int titleHeight: Math.ceil(titleMetrics.height)
+
     implicitWidth: contentRow.implicitWidth
-    implicitHeight: tabHeight
+    implicitHeight: tabs.length > 1 ? tabHeight : titleHeight
     clip: true
 
     Row {
@@ -102,7 +112,7 @@ Item {
                     ? Math.min(tabLabel.implicitWidth + 2 * Theme.spacing.labelGap + tab.dotExtra,
                                root.maxTabWidth)
                     : Math.min(tabLabel.implicitWidth, root.maxTabWidth)
-                height: root.tabHeight
+                height: tab.asTab ? root.tabHeight : root.titleHeight
 
                 Rectangle {
                     anchors.fill: parent

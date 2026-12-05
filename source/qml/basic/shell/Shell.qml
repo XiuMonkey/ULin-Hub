@@ -478,6 +478,10 @@ Item {
                 source: Style.url("skin/chat/InteractionPanel.qml")
             }
 
+            // 任务区与输入框的间距：两块都不显示时不留空，避免消息列表下沿凭空多出间距。
+            readonly property bool taskAreaActive: Hub.todos.length > 0
+                                                   || (Hub.goal.phase !== undefined && Hub.goal.phase !== "complete")
+
             // 会话目标条（goal 投影）：与 DSH Web 一致，贴在任务清单/输入框上方。
             Loader {
                 id: goalLoader
@@ -491,12 +495,13 @@ Item {
             }
 
             // 会话任务清单（todo 投影）：跟 DSH Web 一样贴在输入框上方；有任务时才创建。
+            // 与下方输入区留 4px，避免任务卡片贴住输入框（目标条在其上方，跟着一起上移）。
             Loader {
                 id: todoLoader
                 width: composerLoader.width
                 x: composerLoader.x
                 anchors.bottom: interactionLoader.top
-                anchors.bottomMargin: 0
+                anchors.bottomMargin: conversationCard.taskAreaActive ? 4 : 0
                 height: item ? item.implicitHeight : 0
                 active: Hub.todos.length > 0
                 source: Style.url("skin/chat/TodoDock.qml")

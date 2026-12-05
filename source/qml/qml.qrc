@@ -1,4 +1,4 @@
-﻿<RCC>
+<RCC>
     <!-- QML 壳的资源 = 内置风格包（见 docs/ui-qml-migration-plan.md §2.4）。
          目录：basic/（结构，引用 Hub.settings 等）、skin/（纯视觉，原 appearance/）、
          widgets/（通用控件）；包根只留入口 Main.qml 与清单 pack.json / metrics.json。
@@ -49,6 +49,7 @@
         <file>basic/topbar/EntryChip.qml</file>
         <!-- 主智能体 → 子智能体的标题页签行（点标题切会话） -->
         <file>basic/topbar/PeerTabs.qml</file>
+        <file>basic/topbar/SessionMetaLine.qml</file>
         <file>basic/topbar/TopBar.qml</file>
         <file>Main.qml</file>
         <file>metrics.json</file>

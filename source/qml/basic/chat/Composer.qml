@@ -1967,6 +1967,7 @@ Item {
                 text: Hub.statsLine
                 elide: Text.ElideRight
                 color: Theme.color.textTertiary
+                opacity: 0.8   // 用量小字比普通三级文字再淡两成
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.small
                 font.letterSpacing: 0.15
