@@ -49,7 +49,7 @@ QString authoringPrompt()
 		"Return ONLY one JSON object. No markdown.\n"
 		"Top-level fields: name, description, parameters, prompt, skill, chain, executor.\n"
 		"Do not return generationMode, caller, tags, or generation rules.\n"
-		"parameters must not contain default. prompt/skill are strings or arrays of strings / {\"$ref\":\"...\"}.\n"
+		"parameters may contain default only for fixed reusable literals (e.g. a JS script); do not bake current input values. prompt/skill are strings or arrays of strings / {\"$ref\":\"...\"}.\n"
 		"Use only $ref; never use $param, [name], or {{name}}.\n"
 		"Ref namespaces: inputs, constants, variables, steps.\n"
 		"chain must be {\"steps\":[...]}. Do not use chain.constants or chain.variables.\n"

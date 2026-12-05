@@ -398,7 +398,7 @@ output requires at least one successful work step
     {
       "name": "script",
       "type": "string",
-      "default": "const text = String(args.text || ''); return { words: text.split(/\\s+/).filter(Boolean).length };"
+      "default": "(() => { const text = String(args.text || ''); return { words: text.split(/\\s+/).filter(Boolean).length }; })()"
     },
     {
       "name": "args",
@@ -433,7 +433,7 @@ output requires at least one successful work step
       "description": "Count words in args.text.",
       "executor": "builtin.js",
       "parameters": [
-        { "name": "script", "type": "string", "default": "const text = String(args.text || ''); return { words: text.split(/\\s+/).filter(Boolean).length };" },
+        { "name": "script", "type": "string", "default": "(() => { const text = String(args.text || ''); return { words: text.split(/\\s+/).filter(Boolean).length }; })()"
         { "name": "args", "type": "object", "default": { "text": "hello world" } }
       ]
     }
@@ -484,6 +484,8 @@ js execution is disabled (allowShell=false)
 
 目前 `script` 只是普通参数：即使定义了 `default`，调用方仍可以传自己的 `script` 覆盖它。  
 如果要求脚本完全不可覆盖，需要后续给 `IntentParameter` 增加 `readonly` / `fixed` 语义，并在 `bindParameters` 中拒绝覆盖；当前没有这一层硬约束。
+Scripts are evaluated as expressions. Use `({ ... })` or an IIFE for multiple statements; a top-level `return` is invalid.
+
 ### generationMode=agentDependent
 
 默认语义是 **先工作，再固定 Intent**：

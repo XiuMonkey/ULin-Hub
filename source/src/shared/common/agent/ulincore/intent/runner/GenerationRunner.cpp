@@ -164,8 +164,7 @@ void UlinCoreGenerationRunner::runRawAuthoring(const IntentInvocation& invocatio
 			return;
 		}
 		authored.name = invocation.intentName;
-		for (IntentParameter& parameter : authored.parameters)
-			parameter.defaultValue = QJsonValue(QJsonValue::Undefined);
+		// rawGen 允许把固定脚本等字面量保留为参数默认值；当前输入值仍不应写死。
 
 		if (!authored.hasPrompt() && !authored.hasChain() && !authored.hasNative()) {
 			error = QStringLiteral("authored Intent has no executable form");

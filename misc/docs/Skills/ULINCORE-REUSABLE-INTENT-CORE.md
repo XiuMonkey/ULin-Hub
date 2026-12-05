@@ -131,13 +131,13 @@ withSkill     prompt + skill
   "name": "my_js",
   "executor": "builtin.js",
   "parameters": [
-    { "name": "script", "type": "string", "default": "return { ok: true };" },
+    { "name": "script", "type": "string", "default": "({ ok: true })" },
     { "name": "args", "type": "object", "default": {} }
   ]
 }
 ```
 
-Call it with `arguments: {}` to use the default script. JS reads `args` and `context`, returns JSON-serializable values. It requires full-access permission. Put a reusable script in a parameter default; a caller can still override `script` unless a readonly parameter is added in the future.
+Call it with `arguments: {}` to use the default script. Scripts are evaluated as expressions. Use `({ ... })` for one expression or an IIFE `(() => { ...; return value; })()` for multiple statements; top-level `return` is invalid. JS reads `args` and `context`, returns JSON-serializable values. It requires full-access permission. Put a reusable script in a parameter default; a caller can still override `script` unless a readonly parameter is added in the future.
 
 ## Before returning
 
