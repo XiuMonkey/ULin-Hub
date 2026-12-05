@@ -32,10 +32,7 @@ QString agentCallRules()
 		"dedicated tool calls normally need only caller/stepId/tags. "
 		"Prefer a dedicated tool when one exists; use `intent` for dynamic Intents and authoring. "
 		"metadata.Intent.name must equal the unified name. A definition without save is not persisted; "
-		"do not mix save with execution tags.\n"
-		"Native JS: `builtin.js` is a native executor, not a built-in Intent. "
-		"To run JavaScript, define a Native Intent with executor \"builtin.js\" and a script parameter; "
-		"put a fixed reusable script in the parameter default. builtin.js requires full-access permission.");
+		"do not mix save with execution tags.");
 }
 
 QString authoringPrompt()

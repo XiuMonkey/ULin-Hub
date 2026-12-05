@@ -80,7 +80,7 @@ QJsonObject metadataSchema(bool full)
 			} },
 			{ QStringLiteral("Intent"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("object") },
-				{ QStringLiteral("description"), QStringLiteral("Complete Intent definition. Native executor IDs include builtin.js; a reusable JS script can be stored as a parameter default.") },
+				{ QStringLiteral("description"), QStringLiteral("Complete Intent definition.") },
 				{ QStringLiteral("properties"), QJsonObject{
 					{ QStringLiteral("executor"), QJsonObject{
 						{ QStringLiteral("type"), QStringLiteral("string") },
@@ -90,7 +90,7 @@ QJsonObject metadataSchema(bool full)
 							QStringLiteral("builtin.output"), QStringLiteral("builtin.js"),
 							QStringLiteral("builtin.terminal")
 						} },
-						{ QStringLiteral("description"), QStringLiteral("Native executor ID. Use builtin.js for pure in-memory computation/transformation; it has no filesystem, process, or network APIs.") }
+						{ QStringLiteral("description"), QStringLiteral("Native executor ID.") }
 					} }
 				} }
 			} },
