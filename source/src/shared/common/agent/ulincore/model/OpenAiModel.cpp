@@ -113,7 +113,7 @@ void UlinCoreOpenAiModel::start(const ModelRequest& request, const ModelCallback
 		{ QStringLiteral("max_tokens"), m_config.maxTokens }
 	};
 	if (!request.tools.isEmpty())
-		body.insert(QStringLiteral("tools"), Protocol::encodeToolSchemas(request.tools));
+		body.insert(QStringLiteral("tools"), Protocol::encodeToolSchemas(request.tools, request.fullToolMetadata));
 
 	QNetworkRequest networkRequest(QUrl(endpointFor(m_config.baseUrl)));
 	networkRequest.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));

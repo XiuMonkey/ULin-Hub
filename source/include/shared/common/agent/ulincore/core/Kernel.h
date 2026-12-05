@@ -48,6 +48,7 @@ public:
 		int toolThreads = 4;
 		QString systemPrompt;
 		QString workflowSkill;
+		QString workflowSkillCore;   // Chat 的轻量规则；完整 skill 留给 Authoring/Generation
 		ExecutorContext intentContext;
 	};
 

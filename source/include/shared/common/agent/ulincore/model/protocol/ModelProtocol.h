@@ -15,7 +15,7 @@ QString wireName(const QString& intentName);
 QString intentNameFromWire(const QString& wireName);
 
 // 给每个 function tool 的 parameters 注入可选的 __ulincore_meta。
-QJsonArray encodeToolSchemas(const QJsonArray& tools);
+QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata = true);
 
 // 把 IntentCall.metadata 合入 arguments，供模型请求/历史消息使用。
 QJsonObject encodeToolArguments(const QJsonObject& arguments, const QJsonObject& metadata);
@@ -23,5 +23,5 @@ QJsonObject encodeToolArguments(const QJsonObject& arguments, const QJsonObject&
 // 从模型返回的 arguments 中取出 metadata，并从参数里删除保留键。
 QJsonObject decodeToolArguments(const QJsonObject& arguments, QJsonObject* metadata);
 
-QJsonObject metadataSchema();
+QJsonObject metadataSchema(bool full = true);
 } // namespace UlinCore::Protocol

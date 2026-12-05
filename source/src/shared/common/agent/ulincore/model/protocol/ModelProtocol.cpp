@@ -35,8 +35,30 @@ QString intentNameFromWire(const QString& wire)
 	return bytes.isEmpty() ? wire : QString::fromUtf8(bytes);
 }
 
-QJsonObject metadataSchema()
+QJsonObject metadataSchema(bool full)
 {
+	if (!full) {
+		// Chat 普通工具只需要调用身份和标签；Intent/defConst/defVar authoring 走 intent。
+		return QJsonObject{
+			{ QStringLiteral("type"), QStringLiteral("object") },
+			{ QStringLiteral("description"),
+				QStringLiteral("Optional metadata for this call: caller, stepId, tags. "
+					"Intent authoring (Intent, defConst, defVar) goes through the unified intent tool.") },
+			{ QStringLiteral("properties"), QJsonObject{
+				{ QStringLiteral("caller"), QJsonObject{
+					{ QStringLiteral("type"), QStringLiteral("string") },
+					{ QStringLiteral("enum"), QJsonArray{ QStringLiteral("agent") } }
+				} },
+				{ QStringLiteral("stepId"), QJsonObject{ { QStringLiteral("type"), QStringLiteral("string") } } },
+				{ QStringLiteral("tags"), QJsonObject{
+					{ QStringLiteral("type"), QStringLiteral("array") },
+					{ QStringLiteral("items"), QJsonObject{{ QStringLiteral("type"), QStringLiteral("string") }} }
+				} }
+			} },
+			{ QStringLiteral("additionalProperties"), true }
+		};
+	}
+
 	return QJsonObject{
 		{ QStringLiteral("type"), QStringLiteral("object") },
 		{ QStringLiteral("description"),
@@ -99,7 +121,7 @@ QJsonObject metadataSchema()
 	};
 }
 
-QJsonArray encodeToolSchemas(const QJsonArray& tools)
+QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata)
 {
 	// 每个工具都补一个 metadata 字段，承载 tags 与内联 Intent 定义。
 	QJsonArray out;
@@ -112,7 +134,8 @@ QJsonArray encodeToolSchemas(const QJsonArray& tools)
 		QJsonObject parameters = function.value(QStringLiteral("parameters")).toObject();
 		QJsonObject properties = parameters.value(QStringLiteral("properties")).toObject();
 		if (!properties.contains(QString::fromLatin1(kMetadataKey))) {
-			properties.insert(QString::fromLatin1(kMetadataKey), metadataSchema());
+			const bool full = fullMetadata || rawName == QStringLiteral("intent");
+			properties.insert(QString::fromLatin1(kMetadataKey), metadataSchema(full));
 			parameters.insert(QStringLiteral("properties"), properties);
 			function.insert(QStringLiteral("parameters"), parameters);
 			tool.insert(QStringLiteral("function"), function);

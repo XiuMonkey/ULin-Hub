@@ -124,11 +124,12 @@ void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocat
 	request.maxTokens = 4096;
 	Message user;
 	user.role = Role::User;
-	user.text = QStringLiteral("Goal:\n%1\n\nArguments:\n%2\n\nAvailable intents:\n%3\n\nBuiltin executors:\n"
-		"builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, builtin.output")
+	user.text = QStringLiteral("Goal:\n%1\n\nArguments:\n%2\n\nBuiltin executors:\n"
+		"builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, "
+		"builtin.output, builtin.js, builtin.terminal\n"
+		"Available intents are listed in the system prompt.")
 		.arg(goal,
-			QString::fromUtf8(QJsonDocument(invocation.args).toJson(QJsonDocument::Compact)),
-			m_kernel->m_intents.catalogText());
+			QString::fromUtf8(QJsonDocument(invocation.args).toJson(QJsonDocument::Compact)));
 	request.messages.append(user);
 
 	ModelCallbacks callbacks;

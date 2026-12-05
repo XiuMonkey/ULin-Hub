@@ -102,6 +102,12 @@ void UlinCoreMasterAgent::setDataDir(const QString& dir)
 			m_workflowSkill = QString::fromUtf8(skillFile.readAll());
 		else
 			m_workflowSkill.clear();
+		const QString coreSkillPath = m_dataDir + QStringLiteral("/skills/ulincore-reusable-intent-core.md");
+		QFile coreSkillFile(coreSkillPath);
+		if (coreSkillFile.open(QIODevice::ReadOnly))
+			m_workflowSkillCore = QString::fromUtf8(coreSkillFile.readAll());
+		else
+			m_workflowSkillCore = m_workflowSkill;   // 缺 core 时退回完整 skill
 		if (m_workspaceRoot.isEmpty())
 			m_workspaceRoot = m_dataDir + QStringLiteral("/launch-root");
 		QDir().mkpath(m_workspaceRoot);
@@ -182,6 +188,7 @@ void UlinCoreMasterAgent::reloadSettings()
 			? UlinCorePromptBuilder::defaultSystemPrompt()
 			: m_systemPrompt;
 		options.workflowSkill = m_workflowSkill;
+		options.workflowSkillCore = m_workflowSkillCore;
 		options.intentContext.workspaceRoot = m_workspaceRoot.isEmpty()
 			? QDir::currentPath()
 			: m_workspaceRoot;
@@ -241,6 +248,7 @@ void UlinCoreMasterAgent::ensureKernel()
 		? UlinCorePromptBuilder::defaultSystemPrompt()
 		: m_systemPrompt;
 	options.workflowSkill = m_workflowSkill;
+	options.workflowSkillCore = m_workflowSkillCore;
 	options.intentContext.workspaceRoot = m_workspaceRoot.isEmpty()
 		? QDir::currentPath()
 		: m_workspaceRoot;

@@ -103,6 +103,7 @@ private:
 	QString m_dataDir;
 	QString m_systemPrompt;
 	QString m_workflowSkill;
+	QString m_workflowSkillCore;
 	QHash<QString, SessionRecord> m_sessions;
 	QHash<QString, WorkspaceRecord> m_workspaces;
 	bool m_active = false;

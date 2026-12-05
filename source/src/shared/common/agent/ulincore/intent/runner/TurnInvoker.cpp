@@ -92,7 +92,10 @@ void UlinCoreTurnInvoker::startStep(int generation)
 		? QStringLiteral("ruleDependent") : k->m_generationRunner->m_generationMode;
 	promptContext.rules = k->m_generationRunner->m_generationRules;
 	promptContext.intentCatalog = k->m_intents.catalogText();
-	promptContext.workflowSkill = k->m_options.workflowSkill;
+	promptContext.workflowSkill = k->m_generationRunner->m_generationPending
+		? k->m_options.workflowSkill
+		: (k->m_options.workflowSkillCore.isEmpty()
+			? k->m_options.workflowSkill : k->m_options.workflowSkillCore);
 	request.systemPrompt = UlinCorePromptBuilder::buildSystemPrompt(promptContext);
 
 	QSet<QString> callIds;
@@ -108,6 +111,7 @@ void UlinCoreTurnInvoker::startStep(int generation)
 			continue;
 		request.messages.append(message);
 	}
+	request.fullToolMetadata = k->m_generationRunner->m_generationPending;
 	request.tools = k->executableIntentSchemas(k->m_generationRunner->m_generationPending, true);
 
 	const ModelCallbacks callbacks = makeCallbacks(generation);
