@@ -53,6 +53,8 @@ description: Build or generate a reusable ULinCore Intent. Covers constants, var
 错误：把输入的当前值复制成常量。正确：`{ "$ref": "inputs.entry" }`。
 错误：把本次结论写死成常量。结论每次都要重新产生，必须是变量。
 
+链步骤结果字段是 `steps.<stepId>.data.<field>`（或 `.content`）；普通 Chat 直接调工具不会解析 `$ref`，要在 Chat 里传字面值。
+
 ## 2. 输出
 
 `output` 只负责渲染，不产生业务结果：
@@ -145,6 +147,7 @@ stepId 重复            → unique id
 ```
 
 - 适合纯内存计算/转换（循环、正则、JSON 映射、算术）。
+- 未显式传 `args` 时，executor 会把顶层业务参数（除 script/timeoutMs）放进 `args`。
 - 不读写文件、不启动进程、不联网；这些用 `read_file` / `write_file` / `terminal`。
 - 需要 full-access。
 - 脚本按表达式求值；多语句用 IIFE：`(() => { ...; return value; })()`；顶层 `return` 非法。

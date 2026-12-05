@@ -61,7 +61,13 @@ ExecuteResult UlinCoreJsExecutor::execute(const QJsonObject& arguments, const Ex
 	if (script.toUtf8().size() > kMaxScriptBytes)
 		return jsFailure(QStringLiteral("script is too large (max %1 bytes)").arg(kMaxScriptBytes));
 
-	const QJsonObject jsArgs = arguments.value(QStringLiteral("args")).toObject();
+	QJsonObject jsArgs = arguments.value(QStringLiteral("args")).toObject();
+	if (jsArgs.isEmpty()) {
+		// Intent 直接把业务参数放在顶层时，也让脚本能通过 args.n 读取。
+		jsArgs = arguments;
+		jsArgs.remove(QStringLiteral("script"));
+		jsArgs.remove(QStringLiteral("timeoutMs"));
+	}
 	const int timeoutMs = qBound(kMinTimeoutMs,
 		arguments.value(QStringLiteral("timeoutMs")).toInt(kDefaultTimeoutMs), kMaxTimeoutMs);
 

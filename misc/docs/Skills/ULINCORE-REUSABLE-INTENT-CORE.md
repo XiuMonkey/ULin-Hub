@@ -15,6 +15,10 @@ A reusable task is not the current answer. Current inputs are one sample.
 - `steps.*` — an earlier step result.
 
 Use `$ref` only. Never use `$param`, `{{name}}`, or `[name]`.
+
+Step outputs inside a saved chain are addressed as `steps.<stepId>.data.<field>` (or `.content`). A step's `$ref` key is its `id` / `metadata.stepId`.
+
+`$ref` is resolved while executing an Intent/chain or during generation. A plain Chat tool call does **not** resolve `$ref`; pass literal values there.
 Changing value → variable. Fixed value → constant.
 
 ## Chain step metadata
@@ -63,7 +67,7 @@ Use a dedicated tool when it exists. Use `intent` for dynamic Intents or authori
 ]}
 ```
 
-Use it for pure in-memory computation/transformation only; it has no filesystem/process/network access. It requires full access. Scripts are expressions: use `({ ... })` or an IIFE; top-level `return` is invalid. Put reusable scripts in a parameter default.
+Use it for pure in-memory computation/transformation only; it has no filesystem/process/network access. It requires full access. Scripts are expressions: use `({ ... })` or an IIFE; top-level `return` is invalid. Put reusable scripts in a parameter default. If `args` is absent, top-level parameters (except `script`/`timeoutMs`) are exposed as `args`.
 
 ## Check
 

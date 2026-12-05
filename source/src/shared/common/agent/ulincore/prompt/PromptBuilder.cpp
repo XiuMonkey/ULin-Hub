@@ -15,8 +15,8 @@ QString catalogBlock(const QString& catalog)
 	if (catalog.trimmed().isEmpty())
 		return QString();
 	return QStringLiteral("\n\nSaved intents:\n%1\n"
-		"When a saved intent declares parameters, refer to them with "
-		"{\"$ref\":\"inputs.name\"} in tool arguments instead of hard-coding the current value.\n")
+		"Inside a saved Intent/chain, refer to parameters with {\"$ref\":\"inputs.name\"} instead of hard-coding the current value. "
+		"Do not put $ref in ordinary Chat tool calls; pass literal values there.\n")
 		.arg(catalog);
 }
 
