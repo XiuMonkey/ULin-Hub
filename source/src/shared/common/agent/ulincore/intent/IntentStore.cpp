@@ -116,10 +116,12 @@ QList<Intent> UlinCoreIntentStore::all() const
 }
 
 // 生成喂给模型的 Intent 目录：名字 - 描述 (参数) [能力标签]。
-QString UlinCoreIntentStore::catalogText() const
+QString UlinCoreIntentStore::catalogText(const QSet<QString>& hidden) const
 {
 	QStringList lines;
 	for (const Intent& intent : all()) {
+		if (hidden.contains(intent.name))
+			continue;
 		QString line = intent.name;
 		if (!intent.description.isEmpty())
 			line += QStringLiteral(" - ") + intent.description;

@@ -3,6 +3,7 @@
 #include "common/agent/ulincore/intent/Intent.h"
 
 #include <QHash>
+#include <QSet>
 #include <QString>
 
 namespace UlinCore
@@ -26,7 +27,7 @@ public:
 	int size() const { return m_intents.size(); }
 
 	// 给系统提示词用的简短目录。
-	QString catalogText() const;
+	QString catalogText(const QSet<QString>& hidden = QSet<QString>()) const;
 
 private:
 	QString m_filePath;

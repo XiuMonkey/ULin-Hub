@@ -1177,6 +1177,22 @@ void QmlBridge::openToolsFilter()
 	qInfo().noquote() << "[Shell] openToolsFilter: open=" << m_toolsFilterOpen
 		<< "session=" << (m_currentSessionId.isEmpty() ? QStringLiteral("(空)") : m_currentSessionId);
 
+	if (m_settings && m_settings->masterBackend() == QLatin1String("ulincore")) {
+		// ULinCore 模式下这颗按钮接管为 Intent 管理器；不再走官方工具过滤器。
+		if (m_toolsFilterOpen) {
+			closeToolsFilter();
+			return;
+		}
+		if (m_currentSessionId.isEmpty()) {
+			if (m_runtime->setStatus(qtTrId("toolfilter_no_session")))
+				emit statusTextChanged();
+			return;
+		}
+		m_toolsFilterOpen = true;
+		emit toolsFilterOpenChanged();
+		refreshIntentCatalog();
+		return;
+	}
 	if (m_toolsFilterOpen) {   // 顶栏那颗图标当开关用：再点一次收起
 		closeToolsFilter();
 		return;
@@ -1201,6 +1217,57 @@ void QmlBridge::closeToolsFilter()
 		return;
 	m_toolsFilterOpen = false;
 	emit toolsFilterOpenChanged();
+}
+
+void QmlBridge::refreshIntentCatalog()
+{
+	DshApiClient* api = m_runtime ? m_runtime->apiClient() : nullptr;
+	if (!api || m_currentSessionId.isEmpty()) {
+		m_intentCatalog.clear();
+		m_intentCatalogBusy = false;
+		emit intentCatalogChanged();
+		return;
+	}
+	m_intentCatalogBusy = true;
+	emit intentCatalogChanged();
+	QJsonObject request{ { QStringLiteral("sessionId"), m_currentSessionId } };
+	QJsonObject args{ { QStringLiteral("request"), request } };
+	api->callMethod(QStringLiteral("intent/list"), args,
+		[this](const QJsonObject& result) {
+			m_intentCatalog = result.value(QStringLiteral("intents")).toArray().toVariantList();
+			m_intentCatalogBusy = false;
+			emit intentCatalogChanged();
+		},
+		[this](const DshApiClient::RpcError&) {
+			m_intentCatalogBusy = false;
+			emit intentCatalogChanged();
+		});
+}
+
+void QmlBridge::setIntentVisible(const QString& name, bool visible)
+{
+	DshApiClient* api = m_runtime ? m_runtime->apiClient() : nullptr;
+	if (!api || m_currentSessionId.isEmpty() || name.isEmpty())
+		return;
+	QJsonObject request{
+		{ QStringLiteral("sessionId"), m_currentSessionId },
+		{ QStringLiteral("name"), name },
+		{ QStringLiteral("visible"), visible }
+	};
+	QJsonObject args{ { QStringLiteral("request"), request } };
+	// 先本地翻转，界面即时响应；服务端回包后再以 intent/list 为准。
+	for (int i = 0; i < m_intentCatalog.size(); ++i) {
+		QVariantMap row = m_intentCatalog.at(i).toMap();
+		if (row.value(QStringLiteral("name")).toString() == name) {
+			row.insert(QStringLiteral("hidden"), !visible);
+			m_intentCatalog[i] = row;
+			break;
+		}
+	}
+	emit intentCatalogChanged();
+	api->callMethod(QStringLiteral("intent/setVisibility"), args,
+		[this](const QJsonObject&) { refreshIntentCatalog(); },
+		[this](const DshApiClient::RpcError&) { refreshIntentCatalog(); });
 }
 
 namespace {

@@ -289,6 +289,7 @@ void UlinCoreMasterAgent::ensureKernel()
 	options.toolThreads = UlinCoreSettings::instance().toolThreads();
 	options.maxSteps = UlinCoreSettings::instance().maxSteps();
 	m_kernel->setOptions(options);
+	syncKernelHiddenIntents();
 
 	connect(m_kernel, &UlinCoreKernel::assistantDelta, this,
 		[this](const QString&, const QString& text, const QString& thinking) {
@@ -464,6 +465,8 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 				m_main->HandleSessionSnapshot(m_sessionId, 0, QJsonArray(), false);
 			}
 			if (switchedSession)
+				syncKernelHiddenIntents();
+			if (switchedSession)
 				sendUsageProjections();
 			if (m_host)
 				m_host->CompleteCall(rpcId, "{}");
@@ -507,6 +510,41 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 		const QByteArray result = QJsonDocument(sessionListResult()).toJson(QJsonDocument::Compact);
 		if (m_host)
 			m_host->CompleteCall(rpcId, result.constData());
+		return;
+	}
+
+	if (name == QStringLiteral("intent/list")) {
+		ensureKernel();
+		const QJsonObject body{ { QStringLiteral("intents"), intentListJson() } };
+		if (m_host)
+			m_host->CompleteCall(rpcId, QJsonDocument(body).toJson(QJsonDocument::Compact).constData());
+		return;
+	}
+
+	if (name == QStringLiteral("intent/setVisibility")) {
+		const QJsonObject request = args.value(QStringLiteral("request")).toObject();
+		QString sessionId = request.value(QStringLiteral("sessionId")).toString();
+		if (sessionId.isEmpty())
+			sessionId = m_sessionId;
+		const QString intentName = request.value(QStringLiteral("name")).toString();
+		const bool visible = request.value(QStringLiteral("visible")).toBool(true);
+		auto it = m_sessions.find(sessionId);
+		QJsonObject result;
+		if (it == m_sessions.end() || !m_kernel || !m_kernel->intents().contains(intentName)) {
+			result.insert(QStringLiteral("ok"), false);
+			result.insert(QStringLiteral("error"), QStringLiteral("unknown session or intent"));
+		} else {
+			if (visible)
+				it->hiddenIntents.remove(intentName);
+			else
+				it->hiddenIntents.insert(intentName);
+			saveState();
+			if (sessionId == m_sessionId)
+				syncKernelHiddenIntents();
+			result.insert(QStringLiteral("ok"), true);
+		}
+		if (m_host)
+			m_host->CompleteCall(rpcId, QJsonDocument(result).toJson(QJsonDocument::Compact).constData());
 		return;
 	}
 
@@ -900,6 +938,50 @@ void UlinCoreMasterAgent::sendUsageProjections()
 	const int seq = it == m_sessions.constEnd() ? 0 : it->nextSeq - 1;
 	m_main->HandleSessionProjections(m_sessionId, seq, values);
 }
+void UlinCoreMasterAgent::syncKernelHiddenIntents()
+{
+	if (!m_kernel)
+		return;
+	const auto it = m_sessions.constFind(m_sessionId);
+	m_kernel->setHiddenIntents(it == m_sessions.constEnd() ? QSet<QString>() : it->hiddenIntents);
+}
+
+QJsonArray UlinCoreMasterAgent::intentListJson() const
+{
+	QJsonArray list;
+	if (!m_kernel)
+		return list;
+	const auto sessionIt = m_sessions.constFind(m_sessionId);
+	const QSet<QString> hidden = sessionIt == m_sessions.constEnd() ? QSet<QString>() : sessionIt->hiddenIntents;
+	for (const Intent& intent : m_kernel->intents().all()) {
+		if (intent.name == QStringLiteral("null"))
+			continue;
+		QJsonArray parameters;
+		for (const IntentParameter& parameter : intent.parameters) {
+			parameters.append(QJsonObject{
+				{ QStringLiteral("name"), parameter.name },
+				{ QStringLiteral("type"), parameter.type }
+			});
+		}
+		QString kind = QStringLiteral("prompt");
+		if (intent.hasNative())
+			kind = QStringLiteral("native");
+		else if (intent.hasChain())
+			kind = QStringLiteral("chain");
+		else if (intent.hasSkill())
+			kind = QStringLiteral("skill");
+		list.append(QJsonObject{
+			{ QStringLiteral("name"), intent.name },
+			{ QStringLiteral("description"), intent.description },
+			{ QStringLiteral("executor"), intent.executor },
+			{ QStringLiteral("kind"), kind },
+			{ QStringLiteral("parameters"), parameters },
+			{ QStringLiteral("hidden"), hidden.contains(intent.name) }
+		});
+	}
+	return list;
+}
+
 void UlinCoreMasterAgent::rebuildKernelHistory(const QJsonArray& events)
 {
 	if (!m_kernel)
@@ -1038,6 +1120,11 @@ void UlinCoreMasterAgent::loadState()
 		record.cwd = object.value(QStringLiteral("cwd")).toString();
 		record.createdAt = static_cast<qint64>(object.value(QStringLiteral("createdAt")).toDouble());
 		record.updatedAt = static_cast<qint64>(object.value(QStringLiteral("updatedAt")).toDouble());
+		for (const QJsonValue& hidden : object.value(QStringLiteral("hiddenIntentIds")).toArray()) {
+			const QString intentName = hidden.toString();
+			if (!intentName.isEmpty())
+				record.hiddenIntents.insert(intentName);
+		}
 		if (remap.contains(record.workspaceId))
 			record.workspaceId = remap.value(record.workspaceId);
 		m_sessions.insert(record.id, record);
@@ -1078,7 +1165,8 @@ void UlinCoreMasterAgent::saveState() const
 			{ QStringLiteral("workspaceId"), session.workspaceId },
 			{ QStringLiteral("cwd"), session.cwd },
 			{ QStringLiteral("createdAt"), session.createdAt },
-			{ QStringLiteral("updatedAt"), session.updatedAt }
+			{ QStringLiteral("updatedAt"), session.updatedAt },
+			{ QStringLiteral("hiddenIntentIds"), [&session]() { QJsonArray ids; for (const QString& id : session.hiddenIntents) ids.append(id); return ids; }() }
 		});
 	}
 

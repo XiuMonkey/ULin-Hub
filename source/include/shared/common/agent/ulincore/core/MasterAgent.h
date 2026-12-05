@@ -65,6 +65,7 @@ private:
 		qint64 createdAt = 0;
 		qint64 updatedAt = 0;
 		QJsonArray events;   // 本地账本：turn/start、user/message、assistant/message、tool/*、turn/end
+		QSet<QString> hiddenIntents;   // 本会话对模型隐藏的 Intent（仍可直接调用）
 		int nextSeq = 1;
 	};
 
@@ -86,6 +87,8 @@ private:
 	void rebuildKernelHistory(const QJsonArray& events);
 	QJsonObject usageProjectionValues() const;
 	void sendUsageProjections();
+	void syncKernelHiddenIntents();
+	QJsonArray intentListJson() const;
 	void saveSessionLog(const SessionRecord& record) const;
 	void appendSessionEvent(const QString& type, const QJsonObject& data = QJsonObject());
 	void forwardWorkspaceSnapshot();

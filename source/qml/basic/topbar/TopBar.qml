@@ -269,7 +269,7 @@ Item {
             iconSize: 15
             iconSource: "qrc:/ULinHub/icons/ui/tools.svg"
             iconColor: Hub.toolsFilterOpen ? Theme.color.accent : Theme.color.iconButtonText
-            tooltip: qsTrId("toolfilter_title")
+            tooltip: Hub.settings.ulincoreMode ? "Intent 管理器" : qsTrId("toolfilter_title")
             selected: Hub.toolsFilterOpen   // 面板开着时高亮这颗按钮（当开关用的手感）
 
             // ⚠️ 只发信号，**不要**在这里同时直调 Hub.openToolsFilter()：Shell 已经接管该信号，

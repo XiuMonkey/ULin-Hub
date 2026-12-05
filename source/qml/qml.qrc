@@ -8,6 +8,7 @@
     <qresource prefix="/qml">
         <file>basic/chat/Composer.qml</file>
         <file>basic/chat/ToolsFilterPanel.qml</file>
+        <file>basic/chat/UlinCoreIntentPanel.qml</file>
         <file>basic/chat/SkillsManagerPage.qml</file>
         <file>basic/chat/MessageListView.qml</file>
         <!-- 轨迹：会话区的另一个视图（顶栏胶囊切换），数据面是 common/session/TraceModel -->

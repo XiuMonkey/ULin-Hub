@@ -91,7 +91,7 @@ void UlinCoreTurnInvoker::startStep(int generation)
 	promptContext.generationMode = k->m_generationRunner->m_generationMode.isEmpty()
 		? QStringLiteral("ruleDependent") : k->m_generationRunner->m_generationMode;
 	promptContext.rules = k->m_generationRunner->m_generationRules;
-	promptContext.intentCatalog = k->m_intents.catalogText();
+	promptContext.intentCatalog = k->m_intents.catalogText(k->hiddenIntents());
 	promptContext.workflowSkill = k->m_generationRunner->m_generationPending
 		? k->m_options.workflowSkill
 		: (k->m_options.workflowSkillCore.isEmpty()

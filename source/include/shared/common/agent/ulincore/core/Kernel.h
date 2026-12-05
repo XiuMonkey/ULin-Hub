@@ -66,6 +66,10 @@ public:
 	void setIntentsPath(const QString& filePath);
 
 	void setOptions(const Options& options);
+
+	// 当前会话对模型隐藏的 Intent：仍可直接调用，但不进工具清单/目录。
+	void setHiddenIntents(const QSet<QString>& names) { m_hiddenIntents = names; }
+	const QSet<QString>& hiddenIntents() const { return m_hiddenIntents; }
 	Options options() const { return m_options; }
 
 	void setJournalPath(const QString& filePath);
@@ -109,6 +113,7 @@ private:
 	UlinCoreNativeRegistry m_executors;
 	UlinCoreContentRunner m_contentRunner;
 	UlinCoreIntentStore m_intents;
+	QSet<QString> m_hiddenIntents;
 	QString m_intentsPath;
 	Options m_options;
 	std::unique_ptr<UlinCoreJournal> m_journal;

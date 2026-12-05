@@ -93,6 +93,9 @@ class QmlBridge : public QObject
 	// 用 Hub.toolsFilterOpen 决定面板是否装载；面板里的关闭走 closeToolsFilter。
 	Q_PROPERTY(ToolsFilterBridge* toolsFilter READ toolsFilter CONSTANT)
 	Q_PROPERTY(bool toolsFilterOpen READ toolsFilterOpen NOTIFY toolsFilterOpenChanged)
+	// ULinCore Agent 过滤器：Intent 管理器（当前会话可见性）。
+	Q_PROPERTY(QVariantList intentCatalog READ intentCatalog NOTIFY intentCatalogChanged)
+	Q_PROPERTY(bool intentCatalogBusy READ intentCatalogBusy NOTIFY intentCatalogChanged)
 	// Agent 过滤器里的“技能管理”页：官方 skills/list 的投影（只读目录 + 打开指令文件）。
 	Q_PROPERTY(QVariantList skills READ skills NOTIFY skillsChanged)
 	Q_PROPERTY(bool skillsBusy READ skillsBusy NOTIFY skillsChanged)
@@ -234,6 +237,8 @@ public:
 	bool themeSwitching() const;
 	ToolsFilterBridge* toolsFilter() const { return m_toolsFilterBridge; }
 	bool toolsFilterOpen() const { return m_toolsFilterOpen; }
+	QVariantList intentCatalog() const { return m_intentCatalog; }
+	bool intentCatalogBusy() const { return m_intentCatalogBusy; }
 	QVariantList skills() const { return m_skills; }
 	QVariantList scheduleTasks() const { return m_scheduleTasks; }
 	bool scheduleBusy() const { return m_scheduleBusy; }
@@ -266,6 +271,8 @@ public:
 	// 顶栏 ☰：开着就收起，否则打开并拉一次该会话的工具目录
 	Q_INVOKABLE void openToolsFilter();
 	Q_INVOKABLE void closeToolsFilter();
+	Q_INVOKABLE void refreshIntentCatalog();
+	Q_INVOKABLE void setIntentVisible(const QString& name, bool visible);
 	Q_INVOKABLE void refreshSkills(const QString& sessionId = QString());
 	// 应用内查看 SKILL.md：读文本给 QML 详情页，不再交给系统 .md 关联。
 	Q_INVOKABLE QString readSkillText(const QString& path) const;
@@ -318,6 +325,7 @@ signals:
 	void modelCatalogChanged();
 	void themeSwitchingChanged();
 	void toolsFilterOpenChanged();
+	void intentCatalogChanged();
 	void skillsChanged();
 	// 当前会话的权限预设变化（read-only / workspace-write / danger-full-access）
 	void permissionPresetChanged();
@@ -400,6 +408,8 @@ private:
 	// 这样"父 ↔ 子"可来回切；父会话本身只显示一颗标题。
 	QString m_peerRootId;
 	bool m_toolsFilterOpen = false;   // 纯界面状态：Agent 过滤器面板是否打开
+	QVariantList m_intentCatalog;
+	bool m_intentCatalogBusy = false;
 	QVariantList m_skills;            // 技能管理页：{name, description, whenToUse, modelInvocable, path}
 	bool m_skillsBusy = false;
 	QString m_skillsStatus;

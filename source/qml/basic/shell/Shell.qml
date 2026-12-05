@@ -865,7 +865,9 @@ Item {
         anchors.fill: parent
         z: 36
         shown: Hub.toolsFilterOpen
-        source: Style.url("basic/chat/ToolsFilterPanel.qml")
+        source: Hub.settings.ulincoreMode
+            ? Style.url("basic/chat/UlinCoreIntentPanel.qml")
+            : Style.url("basic/chat/ToolsFilterPanel.qml")
 
         // 面板自己读 Hub.toolsFilter（import ULinHub 1.0），这里只转它的关闭请求
         onPageLoaded: (item) => {

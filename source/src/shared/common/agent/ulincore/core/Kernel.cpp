@@ -376,6 +376,8 @@ QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeI
 	QJsonArray intents;
 	// 只把可读取/可执行的 Intent 暴露给模型：prompt/chain/native/skill 都算可调用形态。
 	for (const Intent& intent : m_intents.all()) {
+		if (m_hiddenIntents.contains(intent.name))
+			continue;
 		if (!intent.hasNative() && !intent.hasChain() && !intent.hasPrompt()
 			&& !intent.hasSkill() && intent.name != QStringLiteral("null"))
 			continue;
