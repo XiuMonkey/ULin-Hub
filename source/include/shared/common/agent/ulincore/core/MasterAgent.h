@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <memory>
 
 class VirtualMain;
@@ -94,6 +95,7 @@ private:
 	void forwardIntentResult(const QString& content, bool ok);
 	void forwardFullMessage(const Message& message);
 	QJsonArray messageContent(const Message& message) const;
+	QJsonArray archivedSessionIdsJson() const;
 
 	VirtualApiHost* m_host = nullptr;
 	VirtualMain* m_main = nullptr;
@@ -107,6 +109,7 @@ private:
 	QString m_workflowSkillCore;
 	QHash<QString, SessionRecord> m_sessions;
 	QHash<QString, WorkspaceRecord> m_workspaces;
+	QSet<QString> m_archivedSessionIds;
 	bool m_active = false;
 	bool m_streamedThisTurn = false;
 	bool m_modelExplicit = false;

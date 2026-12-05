@@ -514,7 +514,18 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 		if (sessionId.isEmpty())
 			sessionId = args.value(QStringLiteral("sessionId")).toString();
 		m_sessions.remove(sessionId);
+		m_archivedSessionIds.remove(sessionId);
 		QFile::remove(sessionLogPath(sessionId));
+		if (sessionId == m_sessionId) {
+			// 删除当前会话必须同时清掉模型历史；否则 UI 里删了，模型还记得。
+			if (m_kernel) {
+				if (m_kernel->running())
+					m_kernel->cancel();
+				m_kernel->session()->clear();
+			}
+			m_sessionId.clear();
+			m_streamedThisTurn = false;
+		}
 		saveState();
 		if (m_host)
 			m_host->CompleteCall(rpcId, "{}");
@@ -659,10 +670,44 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 	}
 
 	if (name == QStringLiteral("workspace/archiveSession")
-		|| name == QStringLiteral("workspace/unarchiveSession")
 		|| name == QStringLiteral("session/archive")) {
+		const QJsonObject request = args.value(QStringLiteral("request")).toObject();
+		QString sessionId = request.value(QStringLiteral("sessionId")).toString();
+		if (sessionId.isEmpty())
+			sessionId = args.value(QStringLiteral("sessionId")).toString();
+		if (!sessionId.isEmpty()) {
+			m_archivedSessionIds.insert(sessionId);
+			if (sessionId == m_sessionId) {
+				if (m_kernel) {
+					if (m_kernel->running())
+						m_kernel->cancel();
+					m_kernel->session()->clear();
+				}
+				m_sessionId.clear();
+				m_streamedThisTurn = false;
+			}
+			saveState();
+		}
+		const QByteArray result = QJsonDocument(QJsonObject{
+			{ QStringLiteral("archivedSessionIds"), archivedSessionIdsJson() }
+		}).toJson(QJsonDocument::Compact);
 		if (m_host)
-			m_host->CompleteCall(rpcId, "{}");
+			m_host->CompleteCall(rpcId, result.constData());
+		return;
+	}
+
+	if (name == QStringLiteral("workspace/unarchiveSession")) {
+		const QJsonObject request = args.value(QStringLiteral("request")).toObject();
+		QString sessionId = request.value(QStringLiteral("sessionId")).toString();
+		if (sessionId.isEmpty())
+			sessionId = args.value(QStringLiteral("sessionId")).toString();
+		m_archivedSessionIds.remove(sessionId);
+		saveState();
+		const QByteArray result = QJsonDocument(QJsonObject{
+			{ QStringLiteral("archivedSessionIds"), archivedSessionIdsJson() }
+		}).toJson(QJsonDocument::Compact);
+		if (m_host)
+			m_host->CompleteCall(rpcId, result.constData());
 		return;
 	}
 
@@ -743,6 +788,15 @@ void UlinCoreMasterAgent::forwardFullMessage(const Message& message)
 	});
 }
 
+QJsonArray UlinCoreMasterAgent::archivedSessionIdsJson() const
+{
+	QStringList ids = m_archivedSessionIds.values();
+	ids.sort();
+	QJsonArray out;
+	for (const QString& id : ids)
+		out.append(id);
+	return out;
+}
 QJsonArray UlinCoreMasterAgent::messageContent(const Message& message) const
 {
 	QJsonArray content;
@@ -873,6 +927,7 @@ void UlinCoreMasterAgent::loadState()
 {
 	m_sessions.clear();
 	m_workspaces.clear();
+	m_archivedSessionIds.clear();
 	if (m_dataDir.isEmpty())
 		return;
 
@@ -880,6 +935,12 @@ void UlinCoreMasterAgent::loadState()
 	if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
 		return;
 	const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+
+	for (const QJsonValue& value : root.value(QStringLiteral("archivedSessionIds")).toArray()) {
+		const QString id = value.toString();
+		if (!id.isEmpty())
+			m_archivedSessionIds.insert(id);
+	}
 
 	for (const QJsonValue& value : root.value(QStringLiteral("workspaces")).toArray()) {
 		const QJsonObject object = value.toObject();
@@ -968,7 +1029,8 @@ void UlinCoreMasterAgent::saveState() const
 		return;
 	file.write(QJsonDocument(QJsonObject{
 		{ QStringLiteral("workspaces"), workspaces },
-		{ QStringLiteral("sessions"), sessions }
+		{ QStringLiteral("sessions"), sessions },
+		{ QStringLiteral("archivedSessionIds"), archivedSessionIdsJson() }
 	}).toJson(QJsonDocument::Compact));
 	file.commit();
 }
@@ -1061,6 +1123,6 @@ void UlinCoreMasterAgent::forwardWorkspaceSnapshot()
 		});
 	}
 	qDebug().noquote() << "[UlinCore] workspace snapshot items=" << items.size();
-	m_main->HandleWorkspaceSnapshot(items, QJsonArray());
+	m_main->HandleWorkspaceSnapshot(items, archivedSessionIdsJson());
 }
 } // namespace UlinCore
