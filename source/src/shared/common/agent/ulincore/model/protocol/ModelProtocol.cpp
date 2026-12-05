@@ -90,7 +90,7 @@ QJsonObject metadataSchema(bool full)
 							QStringLiteral("builtin.output"), QStringLiteral("builtin.js"),
 							QStringLiteral("builtin.terminal")
 						} },
-						{ QStringLiteral("description"), QStringLiteral("Native executor ID. Use builtin.js for isolated JavaScript.") }
+						{ QStringLiteral("description"), QStringLiteral("Native executor ID. Use builtin.js for pure in-memory computation/transformation; it has no filesystem, process, or network APIs.") }
 					} }
 				} }
 			} },

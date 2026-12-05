@@ -137,6 +137,8 @@ withSkill     prompt + skill
 }
 ```
 
+When to use: prefer `builtin.js` for pure in-memory computation or transformation of `args` (loops, regex, JSON mapping, arithmetic) when doing it through `terminal` or file tools would be indirect. Do not use it to read/write files or run processes; use `read_file` / `write_file` / `terminal` instead. It requires full access. Define a Native Intent when the JS body is reusable or needs parameters; define it only when that is true.
+
 Call it with `arguments: {}` to use the default script. Scripts are evaluated as expressions. Use `({ ... })` for one expression or an IIFE `(() => { ...; return value; })()` for multiple statements; top-level `return` is invalid. JS reads `args` and `context`, returns JSON-serializable values. It requires full-access permission. Put a reusable script in a parameter default; a caller can still override `script` unless a readonly parameter is added in the future.
 
 ## Before returning

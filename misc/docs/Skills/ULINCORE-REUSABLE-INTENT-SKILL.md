@@ -385,6 +385,9 @@ output requires at least one successful work step
 
 ## 8. Native JavaScript executor（builtin.js）
 
+适用场景：`builtin.js` 适合对 `args` 做纯内存计算或转换（循环、正则、JSON 映射、算术）。不要用它读写文件或启动进程；那些场景用 `read_file` / `write_file` / `terminal`。需要 full-access。只有脚本可复用或需要参数化时才定义 Native Intent。
+
+
 `builtin.js` 是原生 executor，不是内置 Intent，不会直接出现在工具列表；要使用它，必须定义一个 executor=`builtin.js` 的 Native Intent。
 
 ### 定义一个可复用的 JS Intent
