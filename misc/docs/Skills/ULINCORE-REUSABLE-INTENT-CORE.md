@@ -1,150 +1,74 @@
 ---
 name: ulincore-reusable-intent-core
-description: Core rules for authoring or calling a reusable ULinCore Intent during Chat. Full chain/JS examples live in the authoring skill.
+description: Core rules for defining or calling a reusable ULinCore Intent during Chat.
 ---
 
-# ULinCore Intent — Chat core
+# ULinCore Intent — core
 
-You are not answering only this request; you may be building a reusable Intent.
-The current inputs are one sample. Values that may change on a later call are variables; values fixed forever are constants.
+A reusable task is not the current answer. Current inputs are one sample.
 
-## Inputs, constants, variables
+## Values
 
-- `inputs.*` — Intent parameters, bound before execution.
-- `constants.*` — defined by `defConst` on a chain step, inserted before that step runs.
-- `variables.*` — produced by `defVar` after a step or by a review/reasoning step.
-- `steps.*` — a prior chain step result.
+- `inputs.*` — Intent parameters.
+- `constants.*` — fixed with `defConst`.
+- `variables.*` — recomputed with `defVar`.
+- `steps.*` — an earlier step result.
 
-Use `$ref` only:
+Use `$ref` only. Never use `$param`, `{{name}}`, or `[name]`.
+Changing value → variable. Fixed value → constant.
 
-```json
-{ "$ref": "inputs.path" }
-{ "$ref": "constants.maxBytes" }
-{ "$ref": "variables.fileContent" }
-{ "$ref": "steps.read.data.text" }
-```
+## Chain step metadata
 
-Do not use `$param`, `{{name}}`, or `[name]`.
-
-## defConst / defVar (chain step metadata)
-
-`defConst` belongs to `Intent.chain.steps[].metadata`, before the step:
+`defConst` runs before its step:
 
 ```json
-{
-  "id": "read",
-  "intent": "read_file",
-  "metadata": {
-    "caller": "chain",
-    "defConst": [
-      { "name": "maxBytes", "value": 65536, "description": "fixed read limit" }
-    ]
-  },
-  "arguments": {
-    "path": { "$ref": "inputs.path" },
-    "maxBytes": { "$ref": "constants.maxBytes" }
-  }
-}
+{"caller":"chain","defConst":[{"name":"maxBytes","value":65536,"description":"fixed limit"}]}
 ```
 
-`defVar` belongs to `Intent.chain.steps[].metadata`, after the step:
+`defVar` runs after its step:
 
 ```json
-{
-  "id": "read",
-  "intent": "read_file",
-  "metadata": {
-    "caller": "chain",
-    "defVar": [
-      {
-        "name": "fileContent",
-        "type": "string",
-        "description": "content of inputs.entry; read from this step",
-        "source": { "kind": "step" }
-      }
-    ]
-  },
-  "arguments": { "path": { "$ref": "inputs.entry" } }
-}
+{"caller":"chain","defVar":[{"name":"text","type":"string","description":"content of this step","source":{"kind":"step"}}]}
 ```
 
-Rules:
+Rules: no name collision; `defVar` references a prior/current step; reasoning uses `source.kind="reasoning"`; do not bake today’s input values into `defConst`.
 
-- `defConst` names cannot collide with inputs/constants/variables.
-- `defVar` names cannot collide with constants/variables.
-- Use a prior step id in `source.stepId`; do not reference a later step.
-- A reasoning `defVar` uses `source.kind = "reasoning"` and a description; the filler model will produce it.
-- Do not put today's task-derived prose into `defConst`.
+## Chain / native
 
-## Chain / native basics
-
-- Chain steps execute in order.
-- Every step `metadata.caller` must be `"chain"`.
-- Every step needs a unique `id`.
-- Step `arguments` may contain `$ref`; the kernel resolves it before execution.
-- A Native Intent uses `executor` and omits `chain`.
-- An Intent with only `prompt` returns that prompt content when called.
-- An Intent with `prompt` + `chain`/`native` executes the executor by default; add `asPrompt` only when you want its prompt content instead.
+- Steps run in order; unique `id`; `metadata.caller` is `"chain"`.
+- Step `arguments` may use `$ref`; resolve before execution.
+- Native Intent sets `executor` and omits `chain`.
+- Prompt-only Intent returns prompt content. Chain/native executes by default; use `asPrompt` only to read its prompt instead.
 
 ## Unified intent tool
 
-During Chat, `/it` is exposed as:
+`/it` is `intent`:
 
 ```json
-{
-  "name": "intent",
-  "arguments": {
-    "name": "intent_name",
-    "arguments": {},
-    "__ulincore_meta": {
-      "tags": ["save"],
-      "Intent": { "name": "intent_name", "description": "...", "parameters": [] }
-    }
-  }
-}
+{"name":"tool","arguments":{},"__ulincore_meta":{"tags":["save"],"Intent":{"name":"tool","description":"...","parameters":[]}}}
 ```
 
-Use dedicated tools when they exist. Use `intent` for:
-
-- an Intent not exposed as a dedicated tool;
-- defining/saving a new Intent;
-- dynamic invocation by name.
-
-`Intent.name` must equal the outer `name`. Tags:
-
-```text
-save          save the definition
-save+defineOnly  save only, do not execute
-asPrompt      return prompt content
-asSkill       return skill content
-withSkill     prompt + skill
-```
-
-`save` cannot be combined with execution tags. Do not use `metadata` as a second field; the wire key is `__ulincore_meta`.
+Use a dedicated tool when it exists. Use `intent` for dynamic Intents or authoring.
+`Intent.name` must equal the outer `name`.
+`save` persists; `save` + `defineOnly` does not execute. Never mix `save` with execution tags.
 
 ## Native JS
 
-`builtin.js` is a native executor, not a builtin Intent. It runs isolated JavaScript with `script`, `args`, and `timeoutMs`. To use it, define a Native Intent:
+`builtin.js` is a native executor, not a builtin Intent. Define a Native Intent:
 
 ```json
-{
-  "name": "my_js",
-  "executor": "builtin.js",
-  "parameters": [
-    { "name": "script", "type": "string", "default": "({ ok: true })" },
-    { "name": "args", "type": "object", "default": {} }
-  ]
-}
+{"name":"my_js","executor":"builtin.js","parameters":[
+  {"name":"script","type":"string","default":"({ ok: true })"},
+  {"name":"args","type":"object","default":{}}
+]}
 ```
 
-When to use: prefer `builtin.js` for pure in-memory computation or transformation of `args` (loops, regex, JSON mapping, arithmetic) when doing it through `terminal` or file tools would be indirect. Do not use it to read/write files or run processes; use `read_file` / `write_file` / `terminal` instead. It requires full access. Define a Native Intent when the JS body is reusable or needs parameters; define it only when that is true.
+Use it for pure in-memory computation/transformation only; it has no filesystem/process/network access. It requires full access. Scripts are expressions: use `({ ... })` or an IIFE; top-level `return` is invalid. Put reusable scripts in a parameter default.
 
-Call it with `arguments: {}` to use the default script. Scripts are evaluated as expressions. Use `({ ... })` for one expression or an IIFE `(() => { ...; return value; })()` for multiple statements; top-level `return` is invalid. JS reads `args` and `context`, returns JSON-serializable values. It requires full-access permission. Put a reusable script in a parameter default; a caller can still override `script` unless a readonly parameter is added in the future.
+## Check
 
-## Before returning
-
-1. Is each changing value a variable rather than a constant?
-2. Is every `$ref` defined before use?
-3. Does every chain step have a unique id and `caller: "chain"`?
-4. Does the Intent have a callable form (`prompt`, `chain`, or `native`)?
-5. Is the final answer actually using the Intent result?
+1. Changing value is a variable, not a constant.
+2. Every `$ref` is defined before use.
+3. Chain ids unique; caller is `chain`.
+4. Intent has a callable form.
+5. Final answer uses the Intent result.
