@@ -124,7 +124,7 @@ withSkill     prompt + skill
 
 ## Native JS
 
-`builtin.js` is an executor, not a builtin Intent. Define a Native Intent:
+The built-in `js` tool runs isolated JavaScript directly (`script`, `args`, `timeoutMs`). Use it for one-off work. For a reusable fixed script, define a Native Intent with executor `builtin.js`:
 
 ```json
 {

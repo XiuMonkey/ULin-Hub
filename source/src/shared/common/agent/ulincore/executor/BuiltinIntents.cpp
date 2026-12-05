@@ -62,6 +62,18 @@ QList<Intent> builtinIntents()
 		param("maxOutputBytes", "number", 262144)
 	};
 
-	return { read, list, write, search, nullIntent, output, terminal };
+	// 直接把 JS 能力暴露成工具，让模型在工作回合里知道可以运行隔离脚本。
+	// 可复用的固定脚本仍应定义成 Native Intent（executor=builtin.js）。
+	Intent js;
+	js.name = QStringLiteral("js");
+	js.description = QStringLiteral("Run an isolated JavaScript expression or IIFE. Reads args/context; requires full access.");
+	js.executor = QStringLiteral("builtin.js");
+	js.parameters = {
+		param("script", "string"),
+		param("args", "object", QJsonObject{}),
+		param("timeoutMs", "number", 5000)
+	};
+
+	return { read, list, write, search, nullIntent, output, terminal, js };
 }
 } // namespace UlinCore

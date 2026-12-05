@@ -385,7 +385,7 @@ output requires at least one successful work step
 
 ## 8. Native JavaScript executor（builtin.js）
 
-`builtin.js` 是原生 executor，不是内置 Intent，因此它不会出现在工具列表或 Intent catalog 里。要使用它，必须定义一个 Native Intent。
+内置 `js` Intent 直接暴露 `builtin.js` 能力；工作回合可以直接调用 `js` 工具执行一次性脚本。要保存固定脚本时，再定义一个 executor=`builtin.js` 的 Native Intent。
 
 ### 定义一个可复用的 JS Intent
 
