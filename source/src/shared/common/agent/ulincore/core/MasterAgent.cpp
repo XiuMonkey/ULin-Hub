@@ -826,10 +826,7 @@ void UlinCoreMasterAgent::rebuildKernelHistory(const QJsonArray& events)
 		}
 	}
 
-	// 只保留最近一段，避免把整本会话历史重新塞回模型。
-	const int keep = 40;
-	if (history.size() > keep)
-		history = history.mid(history.size() - keep);
+
 	m_kernel->session()->clear();
 	for (const Message& message : history)
 		m_kernel->session()->append(message);
