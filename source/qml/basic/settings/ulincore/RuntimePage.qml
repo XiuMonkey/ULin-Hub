@@ -12,25 +12,22 @@ Item {
     readonly property var cfg: Hub.settings.ulincoreBridge   // 自研内核配置桥：字段读写与保存/恢复操作都走它
 
     Flickable {
-        anchors.fill: parent
+        id: scroll
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: footer.top
         clip: true
-        contentWidth: width
-        contentHeight: form.height + 8
+        // 给右侧滚动条留出沟槽，避免输入框右边框被压在滚动条下面。
+        contentWidth: width - 12
+        contentHeight: form.height + 12
 
         ScrollBar.vertical: AppScrollBar {}
 
         Column {
             id: form
             width: parent.width
-            spacing: 8
-
-            Text {
-                text: "运行时"
-                color: Theme.color.textPrimary
-                font.family: Theme.font.uiFamily
-                font.pixelSize: Theme.font.title
-                font.weight: Theme.font.weightBold
-            }
+            spacing: 10
 
             Text {
                 width: parent.width
@@ -50,7 +47,7 @@ Item {
 
             Rectangle {
                 width: parent.width
-                height: 86
+                height: 76
                 radius: Theme.radius.control
                 color: Theme.color.panelBg
                 border.width: 1
@@ -59,7 +56,7 @@ Item {
                 TextArea {
                     id: promptArea
                     anchors.fill: parent
-                    anchors.margins: 6
+                    anchors.margins: 8
                     padding: 0
                     background: null
                     wrapMode: TextArea.Wrap
@@ -87,13 +84,13 @@ Item {
                 onEdited: (text) => page.cfg.workspaceRoot = text
             }
 
-            // 工具线程数与最大步数：只接受可解析的整数，非数字输入直接丢弃。
+            // 两个数字参数不铺满整行：固定为较短的输入框，视觉上更像一组参数。
             Row {
                 width: parent.width
-                spacing: 8
+                spacing: 14
 
                 UlinCoreField {
-                    width: (parent.width - 8) / 2
+                    width: Math.min(190, (parent.width - 14) / 2)
                     label: "工具线程数（1..16）"
                     value: String(page.cfg.toolThreads)
                     placeholder: "4"
@@ -105,7 +102,7 @@ Item {
                 }
 
                 UlinCoreField {
-                    width: (parent.width - 8) / 2
+                    width: Math.min(190, (parent.width - 14) / 2)
                     label: "最大步数（1..64）"
                     value: String(page.cfg.maxSteps)
                     placeholder: "24"
@@ -128,28 +125,52 @@ Item {
                     value: page.cfg.allowWrites
                 }
             }
+        }
+    }
 
-            Row {
-                spacing: 8
+    // 操作栏固定在底部：内容再长，保存/恢复默认也不会被滚动出去。
+    Item {
+        id: footer
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 40
 
-                IconButton {
-                    label: "保存"
-                    onClicked: page.cfg.save()
-                }
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 1
+            color: Theme.color.border
+        }
 
-                IconButton {
-                    label: "恢复默认"
-                    onClicked: page.cfg.resetToDefaults()
-                }
+        Row {
+            id: footerButtons
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.cfg.status
-                    color: Theme.color.textSecondary
-                    font.family: Theme.font.uiFamily
-                    font.pixelSize: Theme.font.caption
-                }
+            IconButton {
+                label: "保存"
+                onClicked: page.cfg.save()
             }
+
+            IconButton {
+                label: "恢复默认"
+                onClicked: page.cfg.resetToDefaults()
+            }
+        }
+
+        Text {
+            anchors.left: footerButtons.right
+            anchors.right: parent.right
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: page.cfg.status
+            elide: Text.ElideRight
+            color: Theme.color.textSecondary
+            font.family: Theme.font.uiFamily
+            font.pixelSize: Theme.font.caption
         }
     }
 }
