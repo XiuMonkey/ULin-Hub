@@ -16,20 +16,24 @@ Rectangle {
     // 次要行（思考档位）降一档色：档位是"当前用多深"，不是"用哪个模型"，
     // 原来两者都是 13px 近黑，一屏 7 行全是同重的黑字，视线没有落点。
     property bool muted: false
+    // 紧凑模式：模型选择弹层用更轻的字号/行高，避免盖过输入区。
+    property bool compact: false
 
     signal chosen()
 
     // 行高按两行文字的实际占用给余量：13px 标题 + 12px 副标题实测 35，上下各留 3.5；
     // 无副标题的档位行只有单行 13px，28 即可。
-    implicitHeight: Math.max(root.subtitle.length > 0 ? 36 : 28, textColumn.implicitHeight + 7)
-    radius: 10
+    implicitHeight: Math.max(root.subtitle.length > 0
+        ? (root.compact ? 32 : 36)
+        : (root.compact ? 26 : 28), textColumn.implicitHeight + (root.compact ? 6 : 7))
+    radius: root.compact ? 8 : 10
 
     // 选中态用 textPrimary 的 8% 灰，不用 accent 蓝：输入区是灰阶调子，弹层里冒出一块蓝会抢焦点。
     // 取 textPrimary 而非写死灰值，light/dark 共用一份表达式；hover 再深一档（13%），三态才分得开。
     readonly property color selectedBg: Qt.rgba(Theme.color.textPrimary.r, Theme.color.textPrimary.g,
-                                                Theme.color.textPrimary.b, 0.08)
+                                                Theme.color.textPrimary.b, root.compact ? 0.06 : 0.08)
     readonly property color selectedBgHover: Qt.rgba(Theme.color.textPrimary.r, Theme.color.textPrimary.g,
-                                                     Theme.color.textPrimary.b, 0.13)
+                                                     Theme.color.textPrimary.b, root.compact ? 0.10 : 0.13)
 
     color: root.checked
         ? (rowMouse.containsMouse ? root.selectedBgHover : root.selectedBg)
@@ -58,7 +62,7 @@ Rectangle {
                 color: (root.muted && !root.checked) ? Theme.color.textSecondary
                                                     : Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
-                font.pixelSize: Theme.font.title
+                font.pixelSize: root.compact ? Theme.font.body : Theme.font.title
                 font.weight: (root.muted && !root.checked) ? Font.Normal : Theme.font.weightMedium
             }
 
@@ -94,7 +98,7 @@ Rectangle {
                 ctx.reset()
                 ctx.clearRect(0, 0, width, height)
                 ctx.strokeStyle = ink
-                ctx.lineWidth = 1.9
+                ctx.lineWidth = root.compact ? 1.6 : 1.9
                 ctx.lineCap = "butt"
                 ctx.lineJoin = "miter"
                 ctx.beginPath()

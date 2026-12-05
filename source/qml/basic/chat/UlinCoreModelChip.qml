@@ -106,18 +106,18 @@ Item {
 
         x: 0
         y: -height - 8
-        width: 300
+        width: 284
         padding: 4
         modal: false
         focus: false
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-        // 双层阴影 + 1px 描边，与 ModelSelectorChip 的弹层同一套画法（源面隐藏，由 MultiEffect 连同阴影绘制）。
+        // 单层轻阴影 + 1px 描边；模型弹层比通用菜单再轻一档。
         background: Item {
             Rectangle {
                 id: menuFace
                 anchors.fill: parent
-                radius: 12
+                radius: 10
                 color: Theme.color.menuBg
                 border.width: 1
                 border.color: Theme.color.menuBorder
@@ -135,16 +135,6 @@ Item {
                 autoPaddingEnabled: true
             }
 
-            MultiEffect {
-                anchors.fill: menuFace
-                source: menuFace
-                shadowEnabled: true
-                shadowColor: Theme.color.shadow
-                shadowBlur: Math.min(1.0, Theme.shadow.floatBlur / 32)
-                shadowVerticalOffset: Theme.shadow.floatDy
-                shadowHorizontalOffset: 0
-                autoPaddingEnabled: true
-            }
         }
 
         contentItem: Flickable {
@@ -164,7 +154,7 @@ Item {
                     text: "ULin Core 模型"
                     color: Theme.color.textSecondary
                     font.family: Theme.font.uiFamily
-                    font.pixelSize: Theme.font.caption
+                    font.pixelSize: Theme.font.small
                     font.weight: Theme.font.weightMedium
                     leftPadding: root.textInset
                     topPadding: 1
@@ -220,6 +210,7 @@ Item {
                                 width: providerGroup.width
                                 title: modelData.name
                                 subtitle: modelData.id
+                                compact: true
                                 checked: root.cfg.selectedProvider === providerGroup.modelData.id
                                     && root.cfg.selectedModel === modelData.id
                                 onChosen: {
