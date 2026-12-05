@@ -63,7 +63,7 @@ bool UlinCoreIntentPlanner::validateTags(const QStringList& tags, QString* error
 		QStringLiteral("asPrompt"), QStringLiteral("asSkill"),
 		QStringLiteral("withSkill"), QStringLiteral("generateOnly"),
 		QStringLiteral("save"), QStringLiteral("genSkill"),
-		QStringLiteral("defineOnly")
+		QStringLiteral("defineOnly"), QStringLiteral("rawGen")
 	};
 	QStringList seen;
 	for (const QString& tag : tags) {
@@ -174,6 +174,7 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 	const bool tagGenerateOnly = tags.contains(QStringLiteral("generateOnly"));
 	const bool tagGenSkill = tags.contains(QStringLiteral("genSkill"));
 	const bool tagDefineOnly = tags.contains(QStringLiteral("defineOnly"));
+	const bool tagRawGen = tags.contains(QStringLiteral("rawGen"));
 	const bool executionTag = tagAsPrompt || tagAsSkill || tagWithSkill;
 
 	if (invocation.hasGenerationMode
@@ -188,6 +189,18 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 	}
 	if (tagGenSkill && !invocation.agentDependent()) {
 		*error = QStringLiteral("genSkill requires generationMode=agentDependent");
+		return false;
+	}
+	if (tagRawGen && !invocation.agentDependent()) {
+		*error = QStringLiteral("rawGen requires generationMode=agentDependent");
+		return false;
+	}
+	if (tagRawGen && executionTag) {
+		*error = QStringLiteral("rawGen cannot be combined with execution tags");
+		return false;
+	}
+	if (tagRawGen && (invocation.hasDefinition || tagDefineOnly)) {
+		*error = QStringLiteral("rawGen cannot be combined with definition tags");
 		return false;
 	}
 	if (invocation.agentDependent() && !invocation.hasPromptOverride) {

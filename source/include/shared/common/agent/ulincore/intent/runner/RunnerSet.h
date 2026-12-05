@@ -6,6 +6,7 @@
 #include "common/agent/ulincore/intent/runner/CallScheduler.h"
 
 #include <QHash>
+#include <QMetaObject>
 #include <QSet>
 #include <QString>
 #include <QVector>
@@ -42,6 +43,9 @@ private:
 
 	void runGeneration(const IntentInvocation& invocation);
 	void runAgentAuthoring(const IntentInvocation& invocation);
+	void runRawAuthoring(const IntentInvocation& invocation, const QString& feedback, int attempt);
+	void beginRawExecution(const IntentInvocation& invocation, const Intent& intent, const QJsonObject& args, const QString& rawText, int attempt);
+	void finishRawExecution(const IntentInvocation& invocation, int attempt, const QString& error);
 	void executeAuthoredIntent(const Intent& intent, const QJsonObject& args,
 		const QString& rawText);
 	void runSkillAuthoring(const IntentInvocation& invocation);
@@ -65,6 +69,8 @@ private:
 	int m_generationBatchStart = 0;
 	QString m_generationActiveCallKey;
 	QList<IntentCall> m_generationCalls;
+	bool m_rawAwaitingResult = false;
+	QMetaObject::Connection m_rawTurnConnection;
 };
 
 class UlinCoreDefinitionRunner

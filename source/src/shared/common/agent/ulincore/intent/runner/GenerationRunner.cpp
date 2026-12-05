@@ -40,17 +40,19 @@ void UlinCoreGenerationRunner::runGeneration(const IntentInvocation& invocation)
 	generated.skill = invocation.hasSkillOverride ? QJsonValue(invocation.skillOverride) : QJsonValue(QString());
 	generated.parameters = inferParameters(invocation.args);
 
+	if (invocation.agentDependent() && invocation.rawGen()) {
+		// rawGen: pure authoring. generateOnly only authors; otherwise author+execute.
+		runAgentAuthoring(invocation);
+		return;
+	}
+
 	if (invocation.genSkill() && isTemplateEmpty(generated.skill)) {
 		runSkillAuthoring(invocation);
 		return;
 	}
 
-	if (invocation.agentDependent()) {
-		runAgentAuthoring(invocation);
-		return;
-	}
 
-	if (invocation.generateOnly()) {
+	if (!invocation.agentDependent() && invocation.generateOnly()) {
 		m_kernel->addIntent(generated, invocation.save());
 		finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 generated").arg(generated.name));
 		return;
@@ -89,6 +91,12 @@ void UlinCoreGenerationRunner::runGeneration(const IntentInvocation& invocation)
 }
 
 void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocation)
+{
+	runRawAuthoring(invocation, QString(), 0);
+}
+
+void UlinCoreGenerationRunner::runRawAuthoring(const IntentInvocation& invocation,
+	const QString& feedback, int attempt)
 {
 	if (!m_kernel->m_model) {
 		emit m_kernel->errorOccurred(QStringLiteral("generationMode=agentDependent needs a model"));
@@ -130,11 +138,15 @@ void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocat
 		"Available intents are listed in the system prompt.")
 		.arg(goal,
 			QString::fromUtf8(QJsonDocument(invocation.args).toJson(QJsonDocument::Compact)));
+	if (!feedback.trimmed().isEmpty()) {
+		user.text += QStringLiteral("\n\nPrevious attempt failed:\n%1\n"
+			"Return a corrected complete Intent JSON only.").arg(feedback);
+	}
 	request.messages.append(user);
 
 	ModelCallbacks callbacks;
 	callbacks.onDelta = [](const QString&, const QString&) {};
-	callbacks.onComplete = [this, generation, invocation](const QList<IntentCall>&, const QString& text,
+	callbacks.onComplete = [this, generation, invocation, attempt](const QList<IntentCall>&, const QString& text,
 		const QString&, const Usage& usage, const QString&) {
 		if (generation != m_kernel->m_turnInvoker->m_generation || !m_kernel->m_turnInvoker->m_running)
 			return;
@@ -143,6 +155,10 @@ void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocat
 		Intent authored;
 		QString error;
 		if (!parseIntentJson(text, &authored, &error)) {
+			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(invocation, error, attempt + 1);
+				return;
+			}
 			m_kernel->m_turnInvoker->m_running = false;
 			emit m_kernel->errorOccurred(error);
 			return;
@@ -152,24 +168,43 @@ void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocat
 			parameter.defaultValue = QJsonValue(QJsonValue::Undefined);
 
 		if (!authored.hasPrompt() && !authored.hasChain() && !authored.hasNative()) {
+			error = QStringLiteral("authored Intent has no executable form");
+			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(invocation, error, attempt + 1);
+				return;
+			}
 			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(QStringLiteral("authored Intent has no executable form"));
+			emit m_kernel->errorOccurred(error);
 			return;
 		}
 		if (authored.hasNative() && !m_kernel->m_executors.contains(authored.executor)) {
+			error = QStringLiteral("authored Intent uses unknown executor: %1").arg(authored.executor);
+			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(invocation, error, attempt + 1);
+				return;
+			}
 			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(QStringLiteral("authored Intent uses unknown executor: %1").arg(authored.executor));
+			emit m_kernel->errorOccurred(error);
 			return;
 		}
 		for (const ChainStep& step : authored.chain.steps) {
 			if (step.intent == authored.name || !m_kernel->m_intents.contains(step.intent)) {
+				error = QStringLiteral("authored chain references unknown intent: %1").arg(step.intent);
+				if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
+					runRawAuthoring(invocation, error, attempt + 1);
+					return;
+				}
 				m_kernel->m_turnInvoker->m_running = false;
-				emit m_kernel->errorOccurred(QStringLiteral("authored chain references unknown intent: %1").arg(step.intent));
+				emit m_kernel->errorOccurred(error);
 				return;
 			}
 		}
 		if (!validateIntentReferences(authored, &error)
 			|| !validateRuleDependent(authored, invocation.generationRules, &error)) {
+			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(invocation, error, attempt + 1);
+				return;
+			}
 			m_kernel->m_turnInvoker->m_running = false;
 			emit m_kernel->errorOccurred(error);
 			return;
@@ -180,7 +215,7 @@ void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocat
 			finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 authored").arg(authored.name));
 			return;
 		}
-		executeAuthoredIntent(authored, invocation.args, invocation.rawText);
+		beginRawExecution(invocation, authored, invocation.args, invocation.rawText, attempt);
 	};
 	callbacks.onError = [this, generation](const QString& error) {
 		if (generation != m_kernel->m_turnInvoker->m_generation)
@@ -191,6 +226,31 @@ void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocat
 	m_kernel->m_model->start(request, callbacks);
 }
 
+void UlinCoreGenerationRunner::beginRawExecution(const IntentInvocation& invocation,
+	const Intent& intent, const QJsonObject& args, const QString& rawText, int attempt)
+{
+	if (m_rawTurnConnection) {
+		QObject::disconnect(m_rawTurnConnection);
+		m_rawTurnConnection = QMetaObject::Connection();
+	}
+	m_rawAwaitingResult = true;
+	m_rawTurnConnection = QObject::connect(m_kernel, &UlinCoreKernel::turnFinished,
+		m_kernel, [this, invocation, attempt](const TurnResult& result) {
+			if (!m_rawAwaitingResult)
+				return;
+			m_rawAwaitingResult = false;
+			if (m_rawTurnConnection) {
+				QObject::disconnect(m_rawTurnConnection);
+				m_rawTurnConnection = QMetaObject::Connection();
+			}
+			if (result.cancelled || result.ok)
+				return;
+			const QString feedback = result.error.isEmpty() ? result.finalText : result.error;
+			if (attempt + 1 < 3)
+				runRawAuthoring(invocation, feedback, attempt + 1);
+		});
+	executeAuthoredIntent(intent, args, rawText);
+}
 void UlinCoreGenerationRunner::executeAuthoredIntent(const Intent& intent, const QJsonObject& args, const QString& rawText)
 {
 	QJsonObject bound;

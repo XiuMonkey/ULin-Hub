@@ -48,6 +48,7 @@ struct IntentInvocation
 	bool genSkill() const { return hasTag(QStringLiteral("genSkill")); }
 	bool withSkill() const { return hasTag(QStringLiteral("withSkill")); }
 	bool generateOnly() const { return hasTag(QStringLiteral("generateOnly")); }
+	bool rawGen() const { return hasTag(QStringLiteral("rawGen")); }
 	bool defineOnly() const { return hasTag(QStringLiteral("defineOnly")); }
 
 	QString error;

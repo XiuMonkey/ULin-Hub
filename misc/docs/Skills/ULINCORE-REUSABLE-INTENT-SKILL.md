@@ -484,3 +484,14 @@ js execution is disabled (allowShell=false)
 
 目前 `script` 只是普通参数：即使定义了 `default`，调用方仍可以传自己的 `script` 覆盖它。  
 如果要求脚本完全不可覆盖，需要后续给 `IntentParameter` 增加 `readonly` / `fixed` 语义，并在 `bindParameters` 中拒绝覆盖；当前没有这一层硬约束。
+### rawGen / genSkill 补充
+
+`rawGen` 是 `/it` 生成标签，不是模型工具标签：
+
+- 必须配合 `generationMode="agentDependent"`。
+- 纯思考生成 Intent，不进入工具工作回合。
+- 与 `asPrompt` / `asSkill` / `withSkill` / `Intent` / `defineOnly` 冲突。
+- 不带 `generateOnly`：生成 → 调用 → 失败后迭代重写。
+- 带 `generateOnly`：只做初始生成，不调用、不迭代。
+
+`genSkill` 表示“必须有 skill”，不是“只能有 skill”；prompt 仍会保留并用于后续执行。
