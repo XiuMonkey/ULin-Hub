@@ -80,6 +80,12 @@
              只是保证开箱即有中英可用；其它语言从外部目录补充即可。 -->
         <file alias="translations/ulinhub_zh_CN.qm">translations/ulinhub_zh_CN.qm</file>
         <file alias="translations/ulinhub_en.qm">translations/ulinhub_en.qm</file>
+        <!-- ulincore 内置 skill（写 Intent 的提示词文本，不是 executor）。随 exe 内置，
+             首次启动由 UlinCoreMasterAgent::setDataDir() 按文件补缺释放到
+             <dataDir>/skills/；已存在则不覆盖，用户可就地改。源文件同步自
+             misc/docs/Skills/ULINCORE-REUSABLE-INTENT-{SKILL,CORE}.md。 -->
+        <file alias="skills/ulincore-reusable-intent.md">skills/ulincore-reusable-intent.md</file>
+        <file alias="skills/ulincore-reusable-intent-core.md">skills/ulincore-reusable-intent-core.md</file>
         <!-- 内置插件 ulin-kit（当前承载工具过滤器：按会话隐藏模型可见的工具，见
              resources/ulin-kit/）。编译进 exe 是为了让内置插件不依赖
              发布目录里的散装文件；首次启动服务端时由

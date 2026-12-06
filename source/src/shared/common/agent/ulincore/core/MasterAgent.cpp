@@ -34,6 +34,29 @@ QString normalizedWorkspacePath(const QString& path)
 		normalized.chop(1);
 	return normalized;
 }
+
+// 内置 skill 编在 qrc 里；目标不存在时释放一份，已存在则不覆盖（用户可就地改）。
+QString loadOrReleaseSkill(const QString& skillDir, const QString& fileName, const QString& resourcePath)
+{
+	const QString path = skillDir + QLatin1Char('/') + fileName;
+	if (!QFile::exists(path)) {
+		QDir().mkpath(skillDir);
+		if (QFile::copy(resourcePath, path)) {
+			const QFileDevice::Permissions writable = QFileDevice::ReadOwner | QFileDevice::WriteOwner
+				| QFileDevice::ReadUser | QFileDevice::WriteUser
+				| QFileDevice::ReadGroup | QFileDevice::ReadOther;
+			QFile::setPermissions(path, writable);
+		}
+		else {
+			qWarning().noquote() << "[UlinCore] 释放内置 skill 失败:" << fileName;
+		}
+	}
+	QFile file(path);
+	if (!file.open(QIODevice::ReadOnly))
+		return QString();
+	return QString::fromUtf8(file.readAll());
+}
+
 QString eventPlainText(const QJsonObject& event)
 {
 	const QJsonObject message = event.value(QStringLiteral("message")).toObject();
@@ -127,18 +150,13 @@ void UlinCoreMasterAgent::setDataDir(const QString& dir)
 		// dataDir 决定设置文件、会话索引与默认工作区的位置。
 		QDir().mkpath(m_dataDir);
 		QDir().mkpath(m_dataDir + QStringLiteral("/sessions"));
-		const QString skillPath = m_dataDir + QStringLiteral("/skills/ulincore-reusable-intent.md");
-		QFile skillFile(skillPath);
-		if (skillFile.open(QIODevice::ReadOnly))
-			m_workflowSkill = QString::fromUtf8(skillFile.readAll());
-		else
-			m_workflowSkill.clear();
-		const QString coreSkillPath = m_dataDir + QStringLiteral("/skills/ulincore-reusable-intent-core.md");
-		QFile coreSkillFile(coreSkillPath);
-		if (coreSkillFile.open(QIODevice::ReadOnly))
-			m_workflowSkillCore = QString::fromUtf8(coreSkillFile.readAll());
-		else
-			m_workflowSkillCore = m_workflowSkill;   // 缺 core 时退回完整 skill
+		const QString skillDir = m_dataDir + QStringLiteral("/skills");
+		m_workflowSkill = loadOrReleaseSkill(skillDir, QStringLiteral("ulincore-reusable-intent.md"),
+			QStringLiteral(":/ULinHub/skills/ulincore-reusable-intent.md"));
+		m_workflowSkillCore = loadOrReleaseSkill(skillDir, QStringLiteral("ulincore-reusable-intent-core.md"),
+			QStringLiteral(":/ULinHub/skills/ulincore-reusable-intent-core.md"));
+		if (m_workflowSkillCore.isEmpty())
+			m_workflowSkillCore = m_workflowSkill;   // core 两份都缺时退回完整 skill
 		if (m_workspaceRoot.isEmpty())
 			m_workspaceRoot = m_dataDir + QStringLiteral("/launch-root");
 		QDir().mkpath(m_workspaceRoot);
