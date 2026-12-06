@@ -160,7 +160,7 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 {
 	const QStringList& tags = invocation.tags;
 
-	if (invocation.hasCaller
+	if (!invocation.getDef() && invocation.hasCaller
 		&& invocation.caller != QStringLiteral("user")
 		&& invocation.caller != QStringLiteral("agent")) {
 		*error = invocation.caller == QStringLiteral("chain")
@@ -281,12 +281,25 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 			*error = QStringLiteral("getDef cannot be combined with other tags");
 			return false;
 		}
-		if (invocation.rawMetadata.size() != 1
-			|| !invocation.rawMetadata.contains(QStringLiteral("tags"))) {
+		bool metadataOk = false;
+		bool hasTags = false;
+		for (auto it = invocation.rawMetadata.constBegin(); it != invocation.rawMetadata.constEnd(); ++it) {
+			if (it.key().compare(QStringLiteral("tags"), Qt::CaseInsensitive) == 0) {
+				hasTags = true;
+				metadataOk = true;
+				continue;
+			}
+			if (it.key().compare(QStringLiteral("caller"), Qt::CaseInsensitive) == 0)
+				continue;
+			metadataOk = false;
+			break;
+		}
+		// tags 必须存在；caller 可以带，但对 getDef 没有语义。
+		if (!hasTags || !metadataOk) {
 			*error = QStringLiteral("getDef cannot be combined with other metadata");
 			return false;
 		}
-		if (invocation.hasDefinition || invocation.hasGenerationMode || invocation.hasCaller
+		if (invocation.hasDefinition || invocation.hasGenerationMode
 			|| invocation.hasPromptOverride || invocation.hasSkillOverride
 			|| invocation.save() || invocation.defineOnly()) {
 			*error = QStringLiteral("getDef is only valid for an execution-phase intent call");

@@ -296,10 +296,26 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 					IntentResult::failure(QStringLiteral("getDef is only valid for an execution-phase intent call")));
 				return;
 			}
-			if (bridgeTags.size() != 1 || call.metadata.size() != 1
-				|| !call.metadata.contains(QStringLiteral("tags"))) {
+			if (bridgeTags.size() != 1) {
 				completeIntentCall(generation, calls, index, call,
-					IntentResult::failure(QStringLiteral("getDef cannot be combined with other metadata or tags")));
+					IntentResult::failure(QStringLiteral("getDef cannot be combined with other tags")));
+				return;
+			}
+			bool metadataOk = false;
+			for (auto it = call.metadata.constBegin(); it != call.metadata.constEnd(); ++it) {
+				if (it.key().compare(QStringLiteral("tags"), Qt::CaseInsensitive) == 0) {
+					metadataOk = true;
+					continue;
+				}
+				if (it.key().compare(QStringLiteral("caller"), Qt::CaseInsensitive) == 0)
+					continue;
+				metadataOk = false;
+				break;
+			}
+			// caller 可以带，但对 getDef 没有语义；其它 metadata 一律拒绝。
+			if (!metadataOk) {
+				completeIntentCall(generation, calls, index, call,
+					IntentResult::failure(QStringLiteral("getDef cannot be combined with other metadata")));
 				return;
 			}
 			if (!bridgeArguments.toObject().isEmpty()) {

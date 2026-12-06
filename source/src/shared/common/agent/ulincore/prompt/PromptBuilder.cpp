@@ -31,7 +31,7 @@ QString agentCallRules()
 		"Intent authoring metadata (Intent, defConst, defVar) belongs to the `intent` tool; " 
 		"dedicated tool calls normally need only caller/stepId/tags. "
 		"Prefer a dedicated tool when one exists; use `intent` for dynamic Intents and authoring. "
-		"During execution, tags:[\"getDef\"] returns an existing Intent definition; it must be the only tag, with no other metadata. "
+		"During execution, tags:[\"getDef\"] returns an existing Intent definition; it must be the only tag; caller may be present but is ignored, and no other metadata is allowed. "
 		"metadata.Intent.name must equal the unified name. A definition without save is not persisted; "
 		"do not mix save with execution tags.");
 }
