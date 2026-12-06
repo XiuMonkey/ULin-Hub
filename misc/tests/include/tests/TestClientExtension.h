@@ -51,4 +51,5 @@ private:
 
 	QString m_root;
 	void* m_lockHandle = nullptr;   // HANDLE；类型留在 .cpp，头文件不引 windows.h
+	bool m_canDelete = true;        // 受限环境里 removeRecursively 会被拦，相关用例 QSKIP
 };

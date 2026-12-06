@@ -14,6 +14,9 @@ class TestUlinCoreStorage : public QObject
 {
 	Q_OBJECT
 
+public:
+	TestUlinCoreStorage();
+
 private:
 	QTemporaryDir m_tempDir;
 

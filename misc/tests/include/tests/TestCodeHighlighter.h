@@ -14,6 +14,9 @@ class TestCodeHighlighter : public QObject
 {
 	Q_OBJECT
 
+public:
+	TestCodeHighlighter();
+
 private:
 	QTemporaryDir m_tempDir;
 	QString m_rulesPath;

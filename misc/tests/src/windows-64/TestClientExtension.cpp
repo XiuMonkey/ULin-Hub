@@ -1,5 +1,6 @@
 #include "TestClientExtension.h"
 
+#include "TestTempDir.h"
 #include "ExtensionSystem/ClientExtension.h"
 
 #include <QCoreApplication>
@@ -64,13 +65,24 @@ void TestClientExtension::unlockMainDll()
 
 void TestClientExtension::initTestCase()
 {
-	// 指到临时目录：测试绝不能碰真正的 <exe>/extensions
-	m_root = QDir(QDir::tempPath()).filePath(QStringLiteral("ulinhub-clientext-test-%1").arg(QCoreApplication::applicationPid()));
+	// 指到临时目录：测试绝不能碰真正的 <exe>/extensions。
+	// 不放在 %TEMP%：受限环境里那里可能只读（见 TestTempDir.h）。
+	m_root = TestTemp::dirPath("clientextension");
 	QDir(m_root).removeRecursively();
-	QVERIFY(QDir().mkpath(m_root));
+	QVERIFY2(QDir().mkpath(m_root), qPrintable(m_root));
 
 	qputenv("ULINHUB_CLIENT_EXTENSION_DIR", m_root.toLocal8Bit());
 	QCOMPARE(ClientExtension::extensionDirectory(), m_root);
+
+	// 探测当前环境能否删除目录：受限沙箱里 QDir::removeRecursively() 会被拦截，
+	// 这时下面两条依赖"删得掉"的用例无法验证真实行为，跳过而不是误报产品 bug。
+	const QString probeDir = TestTemp::dirPath("clientext-delete-probe");
+	QDir().mkpath(probeDir);
+	QFile probe(QDir(probeDir).filePath(QStringLiteral("probe.txt")));
+	if (probe.open(QIODevice::WriteOnly))
+		probe.write("x");
+	probe.close();
+	m_canDelete = QDir(probeDir).removeRecursively();
 }
 
 void TestClientExtension::cleanupTestCase()
@@ -90,6 +102,9 @@ void TestClientExtension::installedNamesReflectsRegulation()
 
 void TestClientExtension::removeDeletesEverythingWhenUnlocked()
 {
+	if (!m_canDelete)
+		QSKIP("受限环境下 removeRecursively() 被拦截，无法验证'删得掉'的路径");
+
 	const QString dir = makeExtensionDir(QStringLiteral("Unlocked"), true);
 
 	QString error;
@@ -121,6 +136,9 @@ void TestClientExtension::removeMarksLeftoverWhenDllLocked()
 
 void TestClientExtension::sweepOnNextStartClearsLeftover()
 {
+	if (!m_canDelete)
+		QSKIP("受限环境下 removeRecursively() 被拦截，清扫同样删不掉");
+
 	// 接上一条用例：这里就是"宿主重启之后"的世界
 	const QString dir = QDir(m_root).filePath(QStringLiteral("Locked"));
 	QVERIFY(QDir(dir).exists());

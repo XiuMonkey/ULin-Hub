@@ -1,5 +1,6 @@
 #include "TestCodeHighlighter.h"
 
+#include "TestTempDir.h"
 #include "common/util/CodeHighlighter.h"
 
 #include <QFile>
@@ -8,9 +9,14 @@
 #include <QJsonObject>
 #include <QTest>
 
+TestCodeHighlighter::TestCodeHighlighter()
+	: m_tempDir(TestTemp::templateName("codehighlighter"))
+{
+}
+
 void TestCodeHighlighter::initTestCase()
 {
-	QVERIFY(m_tempDir.isValid());
+	QVERIFY2(m_tempDir.isValid(), qPrintable(m_tempDir.errorString()));
 
 	m_rulesPath = m_tempDir.filePath(QStringLiteral("highlight-rules.json"));
 	QFile file(m_rulesPath);

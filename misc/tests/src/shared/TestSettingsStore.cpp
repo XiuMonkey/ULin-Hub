@@ -1,5 +1,6 @@
 #include "TestSettingsStore.h"
 
+#include "TestTempDir.h"
 #include "common/settings/ClientSettings.h"
 #include "common/settings/SettingsStore.h"
 
@@ -17,9 +18,14 @@ namespace
 	}
 }
 
+TestSettingsStore::TestSettingsStore()
+	: m_dir(TestTemp::templateName("settingsstore"))
+{
+}
+
 void TestSettingsStore::initTestCase()
 {
-	QVERIFY(m_dir.isValid());
+	QVERIFY2(m_dir.isValid(), qPrintable(m_dir.errorString()));
 
 	// 把设置根指到临时目录：必须在任何 ClientSettings 调用之前生效
 	qputenv("ULINHUB_CLIENT_SETTING_DIR", m_dir.path().toLocal8Bit());

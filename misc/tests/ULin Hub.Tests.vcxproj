@@ -219,6 +219,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\tests\TestPaths.h" />
+    <ClInclude Include="include\tests\TestTempDir.h" />
     <None Include="fixtures\test_signature.json" />
   </ItemGroup>
   <!-- 内嵌的 VT 解析器（3rdparty/libvterm）：9 个 C99 编译单元，上游零改动。

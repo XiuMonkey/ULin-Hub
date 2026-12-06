@@ -1,5 +1,6 @@
 #include "TestClientSettings.h"
 
+#include "TestTempDir.h"
 #include "common/settings/ClientSettings.h"
 
 #include <QByteArray>
@@ -7,8 +8,10 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QString>
 #include <QTest>
+#include <QUuid>
 
 namespace
 {
@@ -41,9 +44,14 @@ namespace
 	}
 }
 
+TestClientSettings::TestClientSettings()
+	: m_dir(TestTemp::templateName("clientsettings"))
+{
+}
+
 void TestClientSettings::initTestCase()
 {
-	QVERIFY(m_dir.isValid());
+	QVERIFY2(m_dir.isValid(), qPrintable(m_dir.errorString()));
 
 	// 把设置根指到临时目录：必须在任何 ClientSettings 调用之前生效
 	qputenv("ULINHUB_CLIENT_SETTING_DIR", m_dir.path().toLocal8Bit());
@@ -181,13 +189,21 @@ void TestClientSettings::jsonRootNotAnObjectFallsBackToDefaults()
 
 void TestClientSettings::writeCreatesMissingDirectory()
 {
-	// 整个设置目录都不存在时，首次写入要自己把目录建出来
-	QVERIFY(QDir(m_dir.path()).removeRecursively());
-	QVERIFY(!QDir(m_dir.path()).exists());
+	// 整个设置目录都不存在时，首次写入要自己把目录建出来。
+	// 通过临时把设置根改指到一个全新的子目录来构造"目录不存在"，而不是删掉
+	// 现有目录 —— 受限环境下 QDir::removeRecursively() 会失败（沙箱拦截删除）。
+	const QString uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
+	const QString missingDir = QDir(m_dir.path()).filePath(QStringLiteral("fresh-%1").arg(uuid));
+	QVERIFY(!QDir(missingDir).exists());
+
+	qputenv("ULINHUB_CLIENT_SETTING_DIR", missingDir.toLocal8Bit());
+	const auto restoreDir = qScopeGuard([this] {
+		qputenv("ULINHUB_CLIENT_SETTING_DIR", m_dir.path().toLocal8Bit());
+	});
 
 	AppearanceSetting::setLanguageCode(QStringLiteral("en"));
 
-	QVERIFY(QDir(m_dir.path()).exists());
+	QVERIFY(QDir(missingDir).exists());
 	QVERIFY(QFile::exists(appearanceFilePath()));
 	QCOMPARE(AppearanceSetting::languageCode(), QStringLiteral("en"));
 }

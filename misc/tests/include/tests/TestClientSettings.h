@@ -16,6 +16,9 @@ class TestClientSettings : public QObject
 {
 	Q_OBJECT
 
+public:
+	TestClientSettings();
+
 private slots:
 	void initTestCase();
 	void cleanupTestCase();

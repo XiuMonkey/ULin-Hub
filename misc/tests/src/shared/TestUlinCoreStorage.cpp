@@ -1,5 +1,6 @@
 #include "TestUlinCoreStorage.h"
 
+#include "TestTempDir.h"
 #include "common/agent/ulincore/intent/IntentStore.h"
 #include "common/agent/ulincore/core/Journal.h"
 
@@ -32,9 +33,14 @@ bool writeFile(const QString& path, const QByteArray& bytes)
 }
 } // namespace
 
+TestUlinCoreStorage::TestUlinCoreStorage()
+	: m_tempDir(TestTemp::templateName("ulincorestorage"))
+{
+}
+
 void TestUlinCoreStorage::initTestCase()
 {
-	QVERIFY(m_tempDir.isValid());
+	QVERIFY2(m_tempDir.isValid(), qPrintable(m_tempDir.errorString()));
 }
 
 void TestUlinCoreStorage::storeEmptyPathIsNoOp()

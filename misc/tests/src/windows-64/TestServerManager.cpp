@@ -1,5 +1,6 @@
 #include "TestServerManager.h"
 
+#include "TestTempDir.h"
 #include "core/ServerManager.h"
 
 #include <QFile>
@@ -48,8 +49,8 @@ void TestServerManager::factorySettingsCreatedOnlyWhenMissing()
 	// 空路径不该去拼 "/settings.yaml"
 	QVERIFY(!ServerManager::ensureFactorySettings(QString()));
 
-	QTemporaryDir dir;
-	QVERIFY(dir.isValid());
+	QTemporaryDir dir(TestTemp::templateName("servermanager"));
+	QVERIFY2(dir.isValid(), qPrintable(dir.errorString()));
 
 	const QString path = dir.path() + QStringLiteral("/settings.yaml");
 	QVERIFY(!QFile::exists(path));

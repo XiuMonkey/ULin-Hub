@@ -322,6 +322,9 @@
     <ClInclude Include="include\tests\TestPaths.h">
       <Filter>测试用例</Filter>
     </ClInclude>
+    <ClInclude Include="include\tests\TestTempDir.h">
+      <Filter>测试用例</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="fixtures\test_signature.json">
