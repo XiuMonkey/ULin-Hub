@@ -118,6 +118,13 @@ void DshApiClient::setBaseUrl(const QUrl& url)   // 服务端给的是带 ?token
 	if (query.hasQueryItem(QStringLiteral("token")))
 		m_launchToken = query.queryItemValue(QStringLiteral("token"));
 
+	// 换址 = 换了一个服务端进程（baseUrlReady 每次引擎启动只发一次）：旧进程上还没回来的请求
+	// 永远不会再有回包，端口复用也一样。不在这里收尾，调用方（设置页、模型目录、预设）的回调
+	// 会永久悬着 —— 设置页就一直停在「正在读取服务端模型目录…」。非空才清，避免首启时的空转。
+	if (!m_baseUrl.isEmpty())
+		failInFlightCalls(QStringLiteral("transport"),
+			QStringLiteral("服务端已重启，这条请求被取消"));
+
 	m_baseUrl = url;
 	m_baseUrl.setQuery(QString());   // token 已单独取出：基础 URL 必须干净，否则拼 /api 路径会带上 query
 	m_baseUrl.setFragment(QString());
@@ -127,6 +134,7 @@ void DshApiClient::setBaseUrl(const QUrl& url)   // 服务端给的是带 ?token
 
 	qInfo().noquote() << "[DshApi] baseUrl set:" << m_baseUrl.toString()
 		<< "launchToken:" << (m_launchToken.isEmpty() ? QStringLiteral("(none)") : QStringLiteral("present"));
+	emit baseUrlChanged(m_baseUrl);   // 等地址的订阅方（设置页的首轮 RPC）在这里才起跑
 }
 
 QUrl DshApiClient::baseUrl() const
@@ -213,6 +221,21 @@ void DshApiClient::failAuthQueue(const QString& code, const QString& message)
 	const QList<QueuedCall> queued = m_authQueue;
 	m_authQueue.clear();
 	for (const QueuedCall& call : queued) {
+		if (call.onError)
+			call.onError(RpcError{ code, message });
+	}
+}
+
+void DshApiClient::failInFlightCalls(const QString& code, const QString& message)
+{
+	// 已发出但还没回包的请求：m_pending 只存回调，不清就会一直挂着（HTTP 那条路没有超时）。
+	if (m_pending.isEmpty())
+		return;
+	qWarning().noquote() << "[DshApi] 服务端换址，就地收掉在飞的请求:" << m_pending.size()
+		<< "code=" << code;
+	const auto pending = m_pending;   // 拷贝：回调可能重入 post()
+	m_pending.clear();
+	for (const PendingCall& call : pending) {
 		if (call.onError)
 			call.onError(RpcError{ code, message });
 	}
@@ -401,6 +424,10 @@ bool DshApiClient::isConnected() const   // = mux 已打开且 $events 已收到
 }
 
 // 接管态分流：把出站交给通用层（MasterCoreHub 按 active core 决定 sink / 内置 dsh）。
+// ⚠️ 参数按值收、但**调用方必须传左值（拷贝）而不是 std::move**：本函数返回 false 时（没有接管、
+// 走内置 HTTP）回调还要继续往下传给 post()，std::move 在实参求值那一刻就把调用方的 std::function
+// 搬空了，post() 拿到的是空回调 —— 回包到达后 onSuccess/onError 都不在位，请求静默永久挂起
+// （2026-12-07 实测：llm/listConfigurableProviders 就是这么丢的，settle 永远到不了 0）。
 bool DshApiClient::routeToHost(const QString& method, const QJsonValue& args,
 	std::function<void(const QJsonValue&)> onSuccess,
 	std::function<void(const RpcError&)> onError)
@@ -419,12 +446,13 @@ bool DshApiClient::routeToHost(const QString& method, const QJsonValue& args,
 // POST /api/<method>；接管态已在 callMethod* 入口分流
 void DshApiClient::callMethod(const QString& method, const QJsonObject& payload, std::function<void(const QJsonObject& value)> onSuccess, std::function<void(const RpcError& error)> onError)
 {
+	// 传左值：routeToHost 返回 false 时 onError 还要接着传给 post()（见 routeToHost 的注记）
 	if (routeToHost(method, QJsonValue(payload),
 		[onSuccess](const QJsonValue& value) {
 			if (onSuccess)
 				onSuccess(value.toObject());
 		},
-		std::move(onError)))
+		onError))
 		return;
 
 	const QString rpcId = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -449,7 +477,7 @@ void DshApiClient::callMethod(const QString& method, const QJsonObject& payload,
 // 同 callMethod，但成功回调拿裸 JSON 值
 void DshApiClient::callMethodValue(const QString& method, const QJsonObject& payload, std::function<void(const QJsonValue& value)> onSuccess, std::function<void(const RpcError& error)> onError)
 {
-	if (routeToHost(method, QJsonValue(payload), std::move(onSuccess), std::move(onError)))
+	if (routeToHost(method, QJsonValue(payload), onSuccess, onError))
 		return;
 
 	const QString rpcId = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -469,7 +497,7 @@ void DshApiClient::callMethodValue(const QString& method, const QJsonObject& pay
 // 同 callMethodValue，但 args 可以是数组（RPC 位置参数，如 settings/update(ns, patch, rev)）
 void DshApiClient::callMethodArgs(const QString& method, const QJsonValue& args, std::function<void(const QJsonValue& value)> onSuccess, std::function<void(const RpcError& error)> onError)
 {
-	if (routeToHost(method, args, std::move(onSuccess), std::move(onError)))
+	if (routeToHost(method, args, onSuccess, onError))
 		return;
 
 	const QString rpcId = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -631,6 +659,11 @@ void DshApiClient::handleParsedResponse(const QString& rpcId, const QJsonDocumen
 
 	const QJsonObject result = root.value(QStringLiteral("result")).toObject();
 	// 成功信封 { result: { ok:true, value } }，失败 { result: { ok:false, error:{ code, message } } }。
+	// 回调不在位 = 回包没人接，请求会静默永久挂起（调用方的 busy/超时全靠它兜底）。这是 bug 的指纹，
+	// 不是正常分支，所以只在真的发生时打一行 warn，别给每个回包都加日志。
+	if (!pending.onSuccess && !pending.onError)
+		qWarning().noquote() << "[DshApi] 回包无人接收（请求的回调在发出前就被搬空了）:" << pending.path
+			<< "rpcId=" << rpcId;
 	if (result.value(QStringLiteral("ok")).toBool()) {
 		if (pending.onSuccess)
 			pending.onSuccess(result.value(QStringLiteral("value")));

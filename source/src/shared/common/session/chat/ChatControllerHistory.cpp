@@ -199,13 +199,18 @@ int ChatController::trimRowsToKeep()
 void ChatController::enforceRowCap()
 {
 	const int removed = trimRowsToKeep();
-	if (removed <= 0)
+	// 批重建里 trimRowsToKeep 已经裁过（此时第二次调用拿不到可裁的行），
+	// 但"被裁掉的行要靠翻页取回"同样成立 —— 不补 hasMore 的话长会话的历史
+	// 就永久断在 60 行之前：顶部没有「加载更多」，后端也再没被问过。
+	if (removed <= 0 && !m_rowsTrimmed)
 		return;
 
 	if (!m_hasOlder) {
 		m_hasOlder = true;   // 被收掉的行靠顶部「加载更多」重新拉
 		emit olderChanged();
 	}
+	if (removed <= 0)
+		return;
 	emit messagesChanged();
 	qInfo().noquote() << "[Chat] 行数收束" << (removed + kRowKeep) << "->" << kRowKeep
 		<< "removed=" << removed << "session=" << m_sessionId;

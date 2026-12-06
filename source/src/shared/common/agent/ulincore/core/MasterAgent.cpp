@@ -88,6 +88,77 @@ bool hiddenUserEvent(const QJsonObject& event)
 	return kind == QStringLiteral("agent-message") || kind == QStringLiteral("subagent-settled");
 }
 
+// DSH 的 session/follow 与 session/page 共用一套历史窗口语义：maxMessages 数的是
+// user/assistant 消息（不是事件），turnWindow 给出下限（至少 minMessages 条消息、
+// 跨 minTurns 个 turn），截断点只落在 turn/start 上，不把一轮劈成两半。
+// ulincore 的账本是本地全量 events，必须按同一套语义切片，喂给前端的快照/分页
+// 才和 DSH 同形 —— 否则前端"首帧收束到 60 行 + 翻页补位"那套几何补偿会失配。
+struct EventPage
+{
+	QJsonArray records;    // {type:"event", event:{…}}，按 seq 升序
+	int cursor = 0;        // 本页最后一条的 seq
+	bool hasMore = false;  // 左侧是否还有更早的记录
+};
+
+EventPage sliceEventPage(const QJsonArray& events, int throughSeq, int beforeSeq,
+	int maxMessages, int minMessages, int minTurns)
+{
+	EventPage page;
+	if (events.isEmpty())
+		return page;
+
+	// 预取调用可以不带 turnWindow：此时按"整页"处理，别退化成只取最后一轮。
+	if (minMessages <= 0 && minTurns <= 0) {
+		minMessages = maxMessages > 0 ? maxMessages : 60;
+		minTurns = 1;
+	}
+	if (minTurns <= 0)
+		minTurns = 1;
+
+	// 右端（不含）：seq <= throughSeq；上翻时还要 < beforeSeq。throughSeq 缺省取账本末尾。
+	if (throughSeq <= 0)
+		throughSeq = events.at(events.size() - 1).toObject().value(QStringLiteral("seq")).toInt();
+	int hi = events.size();
+	for (int i = 0; i < events.size(); ++i) {
+		const int seq = events.at(i).toObject().value(QStringLiteral("seq")).toInt();
+		if (seq > throughSeq || (beforeSeq > 0 && seq >= beforeSeq)) {
+			hi = i;
+			break;
+		}
+	}
+	if (hi <= 0)
+		return page;
+
+	// 从右往左凑窗口；截断点落在 turn/start 上（或账本开头）。
+	int messages = 0;
+	int turns = 0;
+	int start = 0;
+	for (int i = hi - 1; i >= 0; --i) {
+		const QString type = events.at(i).toObject().value(QStringLiteral("type")).toString();
+		if (type == QStringLiteral("turn/start")) {
+			++turns;
+			if ((messages >= minMessages && turns >= minTurns)
+				|| (maxMessages > 0 && messages >= maxMessages)) {
+				start = i;
+				break;
+			}
+			continue;
+		}
+		if (type == QStringLiteral("user/message") || type == QStringLiteral("assistant/message"))
+			++messages;
+	}
+
+	for (int i = start; i < hi; ++i) {
+		page.records.append(QJsonObject{
+			{ QStringLiteral("type"), QStringLiteral("event") },
+			{ QStringLiteral("event"), events.at(i) }
+		});
+	}
+	page.cursor = events.at(hi - 1).toObject().value(QStringLiteral("seq")).toInt();
+	page.hasMore = start > 0;
+	return page;
+}
+
 } // namespace
 UlinCoreMasterAgent::UlinCoreMasterAgent(VirtualApiHost* host, VirtualMain* main, QObject* parent)
 	: QObject(parent)
@@ -468,16 +539,19 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 				loadSessionLog(*it);
 			if (switchedSession && m_kernel && it != m_sessions.end())
 				rebuildKernelHistory(it->events);
-			QJsonArray records;
 			if (it != m_sessions.end()) {
-				for (const QJsonValue& value : it->events) {
-					records.append(QJsonObject{
-						{ QStringLiteral("type"), QStringLiteral("event") },
-						{ QStringLiteral("event"), value }
-					});
-				}
+				// 与 DSH 一致：首帧只给一页（maxMessages + turnWindow），更早的靠 session/page 上翻。
+				// 原来一次下发全量，前端按"首帧只留 60 行"收束后，被收掉的行既翻不回来
+				// （session/page 是空桩）也撑不住滚动几何 —— 长会话会停在半截且能滚出空白。
+				const QJsonObject turnWindow = request.value(QStringLiteral("turnWindow")).toObject();
+				const EventPage page = sliceEventPage(it->events, it->nextSeq - 1, 0,
+					request.value(QStringLiteral("maxMessages")).toInt(0),
+					turnWindow.value(QStringLiteral("minMessages")).toInt(0),
+					turnWindow.value(QStringLiteral("minTurns")).toInt(0));
+				qInfo().noquote() << "[UlinCore] session/follow 首帧 records=" << page.records.size()
+					<< "hasMore=" << page.hasMore << "events=" << it->events.size();
 				if (m_main)
-					m_main->HandleSessionSnapshot(m_sessionId, it->nextSeq - 1, records, false);
+					m_main->HandleSessionSnapshot(m_sessionId, it->nextSeq - 1, page.records, page.hasMore);
 			}
 			else if (m_main) {
 				m_main->HandleSessionSnapshot(m_sessionId, 0, QJsonArray(), false);
@@ -590,14 +664,36 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 		return;
 	}
 
+	// 上翻历史：原来恒回空页，于是前端一旦收束过行就永远翻不回更早的内容
+	// （只能走"展开本地收束行"那条整表重建的兜底，滚动几何会错位）。
+	// 现在和 DSH 同语义：按 beforeSeq 从本地账本切一页更早的记录。
 	if (name == QStringLiteral("session/page")) {
-		const QByteArray result = QJsonDocument(QJsonObject{
+		const QJsonObject request = args.value(QStringLiteral("request")).toObject();
+		const QString sessionId = request.value(QStringLiteral("address")).toObject()
+			.value(QStringLiteral("sessionId")).toString();
+		QJsonObject result{
 			{ QStringLiteral("records"), QJsonArray() },
 			{ QStringLiteral("cursor"), 0 },
 			{ QStringLiteral("hasMore"), false }
-		}).toJson(QJsonDocument::Compact);
+		};
+		auto it = m_sessions.constFind(sessionId.isEmpty() ? m_sessionId : sessionId);
+		if (it != m_sessions.constEnd()) {
+			const QJsonObject turnWindow = request.value(QStringLiteral("turnWindow")).toObject();
+			const EventPage page = sliceEventPage(it->events,
+				request.value(QStringLiteral("throughSeq")).toInt(0),
+				request.value(QStringLiteral("beforeSeq")).toInt(0),
+				request.value(QStringLiteral("maxMessages")).toInt(0),
+				turnWindow.value(QStringLiteral("minMessages")).toInt(0),
+				turnWindow.value(QStringLiteral("minTurns")).toInt(0));
+			result.insert(QStringLiteral("records"), page.records);
+			result.insert(QStringLiteral("cursor"), page.cursor);
+			result.insert(QStringLiteral("hasMore"), page.hasMore);
+			qInfo().noquote() << "[UlinCore] session/page records=" << page.records.size()
+				<< "hasMore=" << page.hasMore << "beforeSeq="
+				<< request.value(QStringLiteral("beforeSeq")).toInt(0);
+		}
 		if (m_host)
-			m_host->CompleteCall(rpcId, result.constData());
+			m_host->CompleteCall(rpcId, QJsonDocument(result).toJson(QJsonDocument::Compact).constData());
 		return;
 	}
 

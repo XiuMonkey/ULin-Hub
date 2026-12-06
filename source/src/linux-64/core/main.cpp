@@ -33,7 +33,11 @@
 #include "qmlbridge/WindowBridge.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFileInfo>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QLockFile>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStyleHints>
@@ -53,6 +57,28 @@ int main(int argc, char* argv[])
 	QtWebEngineQuick::initialize();
 
 	QApplication app(argc, argv);
+
+	// 单实例守卫（与 Windows 入口同一份语义）：第二次启动只把已有窗口叫到前台，
+	// 不再起第二套内核 / 服务端。锁文件放 <exe>/temp —— 运行时目录契约里唯一保证可写的位置。
+	const QString appDirEarly = QCoreApplication::applicationDirPath();
+	QDir().mkpath(appDirEarly + QStringLiteral("/temp"));
+	QLockFile instanceLock(appDirEarly + QStringLiteral("/temp/instance.lock"));
+	const bool lockAcquired = instanceLock.tryLock(100);
+	// 只有「确实被另一个进程占着」才让路；目录不可写之类的一律照常启动（退回加锁之前的行为）。
+	if (!lockAcquired && instanceLock.error() == QLockFile::LockFailedError) {
+		QLocalSocket probe;
+		probe.connectToServer(QStringLiteral("ulinhub-instance"));
+		if (probe.waitForConnected(300)) {
+			probe.write("activate\n");
+			probe.waitForBytesWritten(300);
+			probe.disconnectFromServer();
+		}
+		return 0;   // 已有实例在跑：本次不建日志、不建窗口、不起服务端
+	}
+
+	QLocalServer instanceServer;
+	instanceServer.setSocketOptions(QLocalServer::UserAccessOption);
+	instanceServer.listen(QStringLiteral("ulinhub-instance"));
 
 	// 本地数据契约（<exe>/data 持久化、<exe>/temp/run-<uuid> 临时化）收进 util/RuntimeDirs.h。
 	(void)prepareRuntimeDirs();
@@ -140,6 +166,20 @@ int main(int argc, char* argv[])
 	}
 
 	TimingLogger::mark(QStringLiteral("qml shell ready"));
+
+	// 第二实例的「叫窗口」请求：拿到主窗口之后才接信号，之前到的连接按静默退出处理。
+	if (auto* mainWindow = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
+		QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, mainWindow]() {
+			while (QLocalSocket* socket = instanceServer.nextPendingConnection()) {
+				socket->readAll();
+				socket->deleteLater();
+			}
+			mainWindow->showNormal();
+			mainWindow->raise();
+			mainWindow->requestActivate();
+			mainWindow->alert(800);   // 系统拒绝前台抢占时，至少闪一下任务栏
+		});
+	}
 
 	// 客户端扩展 ABI：扫描 <exe>/extensions，QPluginLoader 装载 main.so。
 	const QStringList loadedExtensions = ClientExtension::loadAll();

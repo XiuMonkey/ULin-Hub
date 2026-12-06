@@ -130,6 +130,9 @@ signals:
 	void terminalStreamError(const QString& streamId, const QString& code, const QString& message);
 
 	void jobRosterReady(const QJsonArray& jobs);
+	// 基础 URL 已就位（引擎每次启动只给一次）。首帧启动时设置页可能先于它就绪：
+	// 那时发出去的 RPC 只会以 transport「Protocol "" is unknown」失败，订阅方应等这条再发。
+	void baseUrlChanged(const QUrl& url);
 
 private:
 	struct PendingCall
@@ -196,6 +199,9 @@ private:
 
 	void flushAuthQueue();
 	void failAuthQueue(const QString& code, const QString& message);
+	// 服务端换址/重启：已在飞的 HTTP 请求不可能再被新进程回包，就地按传输错误收尾，
+	// 否则调用方（设置页、目录、预设）会永远等不到回调。
+	void failInFlightCalls(const QString& code, const QString& message);
 
 private:
 public:

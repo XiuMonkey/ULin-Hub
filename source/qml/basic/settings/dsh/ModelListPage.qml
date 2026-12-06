@@ -546,7 +546,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    visible: Hub.settings.models.length === 0
+                    visible: !Hub.settings.busy && Hub.settings.models.length === 0   // 加载中不摆空态：两份矛盾状态并排看着像已失败
                     text: qsTrId("model_catalog_empty")   // 空态只描述「没有模型」，加载/错误另由状态行承担
                     wrapMode: Text.WordWrap
                     color: Theme.color.textSecondary

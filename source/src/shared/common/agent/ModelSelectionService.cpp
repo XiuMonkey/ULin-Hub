@@ -87,21 +87,35 @@ namespace ModelSelectionService
 			ServerModelView view;
 			int pending = 3; // 还有几个 RPC 没回来
 			bool catalogDone = false;
+			bool catalogFailed = false;
+			DshApiClient::RpcError catalogError;
 			bool delivered = false;
 
-			void settle(const std::function<void(const ServerModelView&)>& onLoaded)   // 一个 RPC 有了着落；三个都回来且目录到手之后回调一次
+			// 一个 RPC 有了着落；三个都有着落之后回调一次。
+			// 注意：目录失败也必须交付（走 onError），否则调用方的 busy 永远收不起来 ——
+			// 之前把 catalogDone 当硬门槛，目录一失败就既不成功也不报错，页面就永久停在「正在读取」。
+			void settle(const std::function<void(const ServerModelView&)>& onLoaded,
+				const std::function<void(const DshApiClient::RpcError&)>& onError)
 			{
 				--pending;
-				if (delivered || pending > 0 || !catalogDone)
+				qInfo().noquote() << "[ModelSelection] settle pending=" << pending
+					<< "catalogDone=" << catalogDone << "catalogFailed=" << catalogFailed
+					<< "delivered=" << delivered;
+				if (delivered || pending > 0)
 					return;
 				delivered = true;
+				if (catalogFailed) {
+					if (onError)
+						onError(catalogError);
+					return;
+				}
 				if (onLoaded)
 					onLoaded(view);
 			}
 		};
 
 		auto shared = std::make_shared<Accumulator>();
-		auto settle = [shared, onLoaded]() { shared->settle(onLoaded); };  // 三个回调都收敛到这一份：省掉每处重复写条件与空函数
+		auto settle = [shared, onLoaded, onError]() { shared->settle(onLoaded, onError); };  // 三个回调都收敛到这一份：省掉每处重复写条件与空函数
 
 		api->callMethod(QLatin1String(kModelsMethod), SessionCommands::emptyArgs(),
 			[shared, settle](const QJsonObject& value) {
@@ -110,10 +124,10 @@ namespace ModelSelectionService
 				shared->catalogDone = true;
 				settle();
 			},
-			[settle, onError](const DshApiClient::RpcError& error) {
+			[shared, settle](const DshApiClient::RpcError& error) {
+				shared->catalogFailed = true;   // 目录是整体成败的判据，交给 settle 在三条都到齐后统一报错
+				shared->catalogError = error;
 				settle();
-				if (onError)
-					onError(error);
 			});
 
 		api->callMethodValue(QLatin1String(kLlmProvidersMethod), SessionCommands::emptyArgs(),  // 0.1.5：llm/models 已并入 catalog，提供方路由走这里；回包是裸数组 [{ provider, displayName, settingsNs, settingsPath, … }] ⇒ callMethodValue

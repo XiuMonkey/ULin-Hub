@@ -30,8 +30,12 @@
 #include "qmlbridge/WindowBridge.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QFileInfo>
 #include <QFont>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QLockFile>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStyleHints>
@@ -53,6 +57,33 @@ int main(int argc, char* argv[])
 	QtWebEngineQuick::initialize();
 
 	QApplication app(argc, argv);
+
+	// 单实例守卫：第二次启动只负责把已有窗口叫到前台，不再起第二套内核 / 服务端。
+	// 关窗 ≠ 进程结束 —— 扩展退场、WebEngine、终端会话与 node 收尾都排在关窗之后，
+	// 那几秒里再点一次图标就会起出第二个进程；第二份抢不到 ulinhub-bridge 管道，
+	// 又要连同一个服务端 / 同一个 data 目录，最后表现为「模型列表永远在读取」。
+	// 锁文件放 <exe>/temp：运行时目录契约里唯一保证可写的位置（受限机器上 %TEMP% 不可靠）。
+	const QString appDirEarly = QCoreApplication::applicationDirPath();
+	QDir().mkpath(appDirEarly + QStringLiteral("/temp"));
+	QLockFile instanceLock(appDirEarly + QStringLiteral("/temp/instance.lock"));
+	const bool lockAcquired = instanceLock.tryLock(100);
+	// 只有「确实被另一个进程占着」才让路；目录不可写之类的一律照常启动（退回加锁之前的行为）。
+	if (!lockAcquired && instanceLock.error() == QLockFile::LockFailedError) {
+		// 已经有一个实例：请它把窗口拿到前台（前台权限被系统拒绝时，对方会闪任务栏）。
+		QLocalSocket probe;
+		probe.connectToServer(QStringLiteral("ulinhub-instance"));
+		if (probe.waitForConnected(300)) {
+			probe.write("activate\n");
+			probe.waitForBytesWritten(300);
+			probe.disconnectFromServer();
+		}
+		return 0;   // 不建日志、不建窗口、不起服务端：这一份到此为止
+	}
+
+	QLocalServer instanceServer;
+	instanceServer.setSocketOptions(QLocalServer::UserAccessOption);
+	// 监听失败不致命：锁已经保证了唯一性，只是「再点一次叫窗口」退化成静默退出。
+	instanceServer.listen(QStringLiteral("ulinhub-instance"));
 
 	// 版本号收口到 common/ClientInfo.h，日志、崩溃报告与 helpdesk 都从 applicationVersion 取。
 	// 运行时目录契约（<exe>/data 持久化、<exe>/temp/run-<uuid> 临时化）由 util/RuntimeDirs.h 负责。
@@ -189,6 +220,20 @@ int main(int argc, char* argv[])
 	}
 
 	TimingLogger::mark(QStringLiteral("qml shell ready"));
+
+	// 第二实例的「叫窗口」请求：能拿到主窗口之后才接这个信号，之前到的连接按静默退出处理。
+	if (auto* mainWindow = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
+		QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, mainWindow]() {
+			while (QLocalSocket* socket = instanceServer.nextPendingConnection()) {
+				socket->readAll();
+				socket->deleteLater();
+			}
+			mainWindow->showNormal();
+			mainWindow->raise();
+			mainWindow->requestActivate();
+			mainWindow->alert(800);   // 系统拒绝前台抢占时，至少闪一下任务栏
+		});
+	}
 
 	// 启动装载客户端扩展（DLL 扩展的运行入口）。位置刻意在 engine.load() 之后：
 	// DLL 的 attachHost() 要用的宿主对象（主题 / 多语言 / 宿主 index）此时已就绪。

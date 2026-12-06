@@ -977,8 +977,56 @@ void SettingsController::refresh()
 	if (!m_api)
 		return;
 
+	// 服务端地址还没回填就发整轮 RPC，三条都会以 transport「Protocol "" is unknown」失败，
+	// 设置页先闪一次「读取失败」再自愈（实测 01:02:25 失败 → 01:02:29 成功）。
+	// 这里整体挂起，等引擎把地址交过来再起跑；等不到也有兜底，不能把 busy 挂着转圈。
+	if (m_api->baseUrl().isEmpty()) {
+		setBusy(true);
+		setStatus(QString());
+		if (m_waitingBaseUrl)
+			return;
+		m_waitingBaseUrl = true;
+		QTimer::singleShot(10000, this, [this]() {
+			if (!m_waitingBaseUrl)
+				return;
+			m_waitingBaseUrl = false;
+			setBusy(false);
+			setStatus(qtTrId("model_server_not_ready"));
+		});
+		connect(m_api, &DshApiClient::baseUrlChanged, this, [this](const QUrl& url) {
+			if (url.isEmpty())
+				return;
+			m_waitingBaseUrl = false;
+			refresh();   // 地址到位，从这一步重新跑一遍（挂起期间不记代次，看门狗没动过）
+		}, Qt::SingleShotConnection);
+		return;
+	}
+	m_waitingBaseUrl = false;
+
 	setBusy(true);
 	setStatus(QString());   // 清掉上一次的状态行，旧的失败文案不该留在新一次读取里
+
+	// 看门狗：fetchView 的三条 RPC 只要有一条永远不回包（服务端重启、接管态扩展不应答、请求丢失），
+	// busy 就会永久停在 true，页面一直显示「正在读取服务端模型目录…」。这里按代次兜底，
+	// 超时先自动重试，重试也没着落就收起 busy 并说明服务端没响应。
+	const quint64 refreshSeq = ++m_refreshSeq;
+	const int attempt = m_refreshRetries;
+	static constexpr int kCatalogTimeoutMs = 6000;
+	static constexpr int kCatalogMaxRetries = 2;
+	QTimer::singleShot(kCatalogTimeoutMs, this, [this, refreshSeq, attempt]() {
+		if (refreshSeq != m_refreshSeq || !m_busy)
+			return;   // 已经重开了一轮，或回包已到
+		if (attempt < kCatalogMaxRetries && m_open) {
+			m_refreshRetries = attempt + 1;
+			qWarning().noquote() << "[Settings] 模型目录读取超时，自动重试第" << m_refreshRetries << "次";
+			refresh();
+			return;
+		}
+		m_refreshRetries = 0;
+		qWarning().noquote() << "[Settings] 模型目录读取超时（服务端没有回包），收起 busy";
+		setBusy(false);
+		setStatus(qtTrId("model_server_not_ready"));
+	});
 
 	loadAgentPresets();   // 同一行为 Settings::refreshOnOpen：每次打开重同步服务端地址、预设、模型目录
 	loadMasterBackend();
@@ -993,8 +1041,11 @@ void SettingsController::refresh()
 	ModelSelectionService::fetchView(m_api,
 		[this](const ServerModelView& view) {
 			m_view = view;   // 整份替换：m_view 只代表最近一次 fetchView 的结果
+			m_refreshRetries = 0;   // 目录到手：把看门狗的重试计数归零，下一次卡住还是从第一档重试
 			setBusy(false);
 			rebuildProviders();
+			qInfo().noquote() << "[Settings] 模型目录到位 groups=" << m_view.groups.size()
+				<< "providers=" << m_view.providers.size() << "rows=" << m_models.size();
 
 			m_credentials.clear();  // 逐个 provider 查凭据状态：配没配、可不可写、来源（env / file）
 			// 凭据查询是逐 provider 的异步扇出：每回来一条就 rebuild 一次，界面渐进补全；
@@ -1029,8 +1080,10 @@ void SettingsController::refresh()
 				setStatus(qtTrId("model_provider_none_reported"));
 		},
 		[this](const DshApiClient::RpcError& error) {
+			m_refreshRetries = 0;
 			setBusy(false);
 			setStatus(qtTrId("settings_read_failed_fmt").arg(error.code, error.message));
+			qWarning().noquote() << "[Settings] 模型目录读取失败:" << error.code << error.message;
 		});
 }
 

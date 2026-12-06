@@ -242,4 +242,7 @@ private:
 	int m_page = 0;
 	bool m_open = false;
 	bool m_busy = false;
+	quint64 m_refreshSeq = 0;   // 刷新代次：看门狗只对最后那次 refresh 生效，迟到的超时不得收掉新一轮的 busy
+	int m_refreshRetries = 0;   // 模型目录读取超时后的自动重试次数；拿到回包就清零
+	bool m_waitingBaseUrl = false;   // 服务端地址未就位，首轮 RPC 先挂起等 baseUrlChanged
 };
