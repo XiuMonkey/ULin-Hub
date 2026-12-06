@@ -27,6 +27,9 @@ public:
 
 	// 根窗口创建后调一次：补回 WS_THICKFRAME/WS_CAPTION 等样式位、关掉 Win11 系统圆角（幂等）。
 	void applyNativeStyle(QWindow* window);
+	// 让 DWM 画的 1px 非客户区边框跟随应用主题：补回 WS_THICKFRAME 后系统仍会画这圈边框，
+	// 默认按浅色画，暗色模式下就是窗口四周的白边。换肤时由 WindowBridge 再调一次。
+	void applyDarkMode(QWindow* window, bool dark);
 
 	// 自绘标题栏的拖动区（QML 的 TitleBar item），为空 = 没有拖动区。
 	// 按 item 所属窗口生效：本类服务多扇窗（主窗口 + 面板栏副窗口），登记项只影响自己那扇窗。
@@ -80,6 +83,8 @@ private:
 		quintptr hwnd = 0;
 	};
 
+	// 只从缓存查原生句柄：本类会被 QML 绑定反复调用，绝不能在这里调 winId() 重建平台窗口。
+	quintptr cachedHandle(const QWindow* window) const;
 	QWindow* findByHwnd(void* hwnd);
 	// 命中该点的窗口按钮（没有则 nullptr）。只算**属于 window 这扇窗**的登记项
 	const ControlEntry* windowControlAt(QWindow* window, const QPoint& logicalPos) const;

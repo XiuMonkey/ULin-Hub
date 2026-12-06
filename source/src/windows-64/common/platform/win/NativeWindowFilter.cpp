@@ -9,6 +9,7 @@
 #include <QQuickWindow>
 #include <QSizeF>
 #include <QWindow>
+#include <QtMath>   // qFloor
 
 #ifdef Q_OS_WIN
 #  ifndef NOMINMAX
@@ -26,6 +27,12 @@
 #  endif
 #  ifndef DWMWCP_DONOTROUND
 #    define DWMWCP_DONOTROUND 1
+#  endif
+#  ifndef DWMWA_USE_IMMERSIVE_DARK_MODE    // Win10 2004+；1903 用 19，运行时按 HRESULT 回退
+#    define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#  endif
+#  ifndef DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1
+#    define DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 19
 #  endif
 #endif
 
@@ -137,6 +144,32 @@ void NativeWindowFilter::applyNativeStyle(QWindow* window)
 #endif
 }
 
+void NativeWindowFilter::applyDarkMode(QWindow* window, bool dark)
+{
+#ifdef Q_OS_WIN
+	// 句柄走缓存（同 maximizedContentInset）：换肤会被 QML 反复触发，不能在这里 winId()。
+	const quintptr handle = cachedHandle(window);
+	if (!handle)
+		return;
+	HWND hwnd = reinterpret_cast<HWND>(handle);
+	if (!hwnd)
+		return;
+
+	// 补回 WS_THICKFRAME/WS_CAPTION 后 DWM 仍会给窗口画 1px 非客户区边框；它默认按浅色画，
+	// 暗色主题下就露出截图里那圈白边。这个属性让边框与系统按钮跟着应用的明暗主题走。
+	const BOOL useDark = dark ? TRUE : FALSE;
+	if (FAILED(DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &useDark, sizeof(useDark))))
+		DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, &useDark, sizeof(useDark));
+
+	// 部分 Windows 版本上单设属性不会立刻重画边框，补一帧 FRAMECHANGED 让它立即生效。
+	SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+		SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+#else
+	Q_UNUSED(window);
+	Q_UNUSED(dark);
+#endif
+}
+
 void NativeWindowFilter::setCaptionItem(QQuickItem* item)
 {
 	m_captionItem = item;
@@ -186,6 +219,15 @@ void NativeWindowFilter::setHoveredKindChanged(std::function<void(int)> callback
 	m_hoveredKindChanged = std::move(callback);
 }
 
+quintptr NativeWindowFilter::cachedHandle(const QWindow* window) const
+{
+	for (const WindowEntry& entry : m_windows) {
+		if (entry.window == window)
+			return entry.hwnd;
+	}
+	return 0;
+}
+
 int NativeWindowFilter::maximizedContentInset(const QWindow* window) const
 {
 	int inset = 0;
@@ -193,19 +235,13 @@ int NativeWindowFilter::maximizedContentInset(const QWindow* window) const
 
 	// 句柄一律走缓存：这个函数会被 QML 绑定反复求值（anchors.margins），绝不能在这里调 winId()
 	// —— 那会在窗口关闭后又把它创建出来（见 safeHandle 的说明）
-	quintptr cachedHandle = 0;
-	for (const WindowEntry& entry : m_windows) {
-		if (entry.window == window) {
-			cachedHandle = entry.hwnd;
-			break;
-		}
-	}
+	const quintptr handle = cachedHandle(window);
 
 	// 最大化矩形比工作区多一圈不可见缩放边框；客户区不能再动、带 WS_MAXIMIZE 的窗口又没法用
 	// SetWindowPos 挪，故在内容层补回来
-	if (cachedHandle != 0 && window && window->windowStates().testFlag(Qt::WindowMaximized)
+	if (handle != 0 && window && window->windowStates().testFlag(Qt::WindowMaximized)
 		&& !window->windowStates().testFlag(Qt::WindowFullScreen)) {
-		if (HWND hwnd = reinterpret_cast<HWND>(cachedHandle)) {
+		if (HWND hwnd = reinterpret_cast<HWND>(handle)) {
 			RECT windowRect{};
 			MONITORINFO info{};
 			info.cbSize = sizeof(info);
@@ -216,7 +252,10 @@ int NativeWindowFilter::maximizedContentInset(const QWindow* window) const
 					qMin(static_cast<int>(windowRect.right) - info.rcWork.right,
 						static_cast<int>(windowRect.bottom) - info.rcWork.bottom));
 				const qreal scale = window->devicePixelRatio() > 0.0 ? window->devicePixelRatio() : 1.0;
-				inset = qMax(0, qRound(overflow / scale));
+				// 必须向下取整：溢出量/DPR 常带 .5（200% 下 13 物理像素 = 6.5 逻辑像素），
+				// qRound 会进位成 7，内容比工作区多缩 0.5 逻辑像素 = 1 物理像素，
+				// 最大化时四周就漏出一圈透出后面窗口的亮边。宁可少缩半像素，也不能露缝。
+				inset = qMax(0, static_cast<int>(qFloor(overflow / scale)));
 			}
 		}
 	}

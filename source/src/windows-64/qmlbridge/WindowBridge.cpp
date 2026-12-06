@@ -62,6 +62,7 @@ void WindowBridge::attachWindow(QObject* window)
 	m_window = quickWindow;
 
 	NativeWindowFilter::instance().applyNativeStyle(quickWindow);   // 样式位必须在窗口已原生创建之后补；winId() 会强制创建原生窗口
+	NativeWindowFilter::instance().applyDarkMode(quickWindow, isDark());   // DWM 边框别在暗色主题下留白边
 
 	connect(quickWindow, &QWindow::windowStateChanged, this,
 		[this](Qt::WindowState) { refreshFrameState(); });
@@ -86,12 +87,14 @@ void WindowBridge::attachAuxWindow(QObject* window)
 	// （主窗口的样式位本来就是同一套，applyNativeStyle 幂等）。但 m_window 一个字段都不动。
 	if (m_window == quickWindow) {
 		NativeWindowFilter::instance().applyNativeStyle(quickWindow);
+		NativeWindowFilter::instance().applyDarkMode(quickWindow, isDark());
 		return;
 	}
 
 	// 只补原生样式位：附加窗口没有自绘标题栏、没有窗口按钮、也不参与"弹出位置"上下文
 	// （见头文件的说明），所以这里刻意不接信号、不装事件过滤器、不改任何状态。
 	NativeWindowFilter::instance().applyNativeStyle(quickWindow);
+	NativeWindowFilter::instance().applyDarkMode(quickWindow, isDark());
 	m_auxWindow = quickWindow;
 	m_auxMinimizeWasMaximized = false;
 
@@ -129,6 +132,7 @@ void WindowBridge::markAppWindow(QObject* window)
 	if (!quickWindow)
 		return;
 	NativeWindowFilter::instance().applyNativeStyle(quickWindow);
+	NativeWindowFilter::instance().applyDarkMode(quickWindow, isDark());
 #ifdef Q_OS_WIN
 	if (HWND hwnd = reinterpret_cast<HWND>(quickWindow->winId())) {
 		LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
@@ -336,6 +340,14 @@ void WindowBridge::startSystemResize(int edges)
 
 void WindowBridge::notifyThemeChanged()
 {
+	// 换肤/系统深色切换：DWM 画的边框也要跟着切，否则暗色主题四周会留一圈浅色白边。
+	// 主窗与脱出的面板副窗都要刷（两者都注册在 NativeWindowFilter 里）。
+	NativeWindowFilter& filter = NativeWindowFilter::instance();
+	if (m_window)
+		filter.applyDarkMode(m_window.data(), isDark());
+	if (m_auxWindow)
+		filter.applyDarkMode(m_auxWindow.data(), isDark());
+
 	emit themeChanged();
 }
 
