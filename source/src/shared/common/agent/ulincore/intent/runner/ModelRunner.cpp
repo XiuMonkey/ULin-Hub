@@ -22,6 +22,11 @@ void UlinCoreModelRunner::prompt(const QString& rawText, const QString& promptTe
 	m_kernel->m_turnInvoker->runPromptText(rawText, promptText);
 }
 
+void UlinCoreModelRunner::definition(const QString& rawText, const QJsonObject& definition)
+{
+	m_kernel->m_turnInvoker->runDefinitionResponse(rawText, definition);
+}
+
 void UlinCoreModelRunner::fail(const QString& error)
 {
 	emit m_kernel->errorOccurred(error);

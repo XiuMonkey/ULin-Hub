@@ -401,6 +401,7 @@ QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeI
 					"Use this for Intents that are not exposed as dedicated tools, or when defining/saving a new Intent. "
 					"metadata.__ulincore_meta may carry Intent, tags, defConst, defVar. "
 					"Native executors include builtin.web_search for public web search, and builtin.js for reusable JavaScript (full access required). "
+					"During execution, metadata.tags:[\"getDef\"] returns an existing Intent definition; use no other metadata/tags. "
 					"Intent.name in metadata must equal name; a definition without save is not persisted.") },
 			{ QStringLiteral("parameters"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("object") },

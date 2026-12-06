@@ -18,6 +18,21 @@ ContentPick defaultContentPick(const Intent& intent)
 }
 } // namespace
 
+namespace {
+QJsonObject definitionJson(const Intent& intent)
+{
+	QJsonObject definition = intent.toJson();
+	QJsonArray dependencies;
+	for (const ChainStep& step : intent.chain.steps) {
+		if (!step.intent.isEmpty())
+			dependencies.append(step.intent);
+	}
+	definition.insert(QStringLiteral("dependencies"), dependencies);
+	definition.insert(QStringLiteral("editable"), true);
+	return definition;
+}
+} // namespace
+
 UlinCoreIntentPlanner::UlinCoreIntentPlanner(const UlinCoreIntentStore* store)
 	: m_store(store)
 {
@@ -39,6 +54,10 @@ void UlinCoreIntentPlanner::dispatch(const IntentInvocation& invocation,
 		if (prompt.trimmed().isEmpty())
 			prompt = invocation.rawText;
 		runners.model->prompt(invocation.rawText, prompt);
+		return;
+	}
+	if (plan.route == DispatchRoute::DefinitionQuery) {
+		runners.model->definition(invocation.rawText, plan.definition);
 		return;
 	}
 	if (plan.route == DispatchRoute::Generation) {
@@ -63,7 +82,7 @@ bool UlinCoreIntentPlanner::validateTags(const QStringList& tags, QString* error
 		QStringLiteral("asPrompt"), QStringLiteral("asSkill"),
 		QStringLiteral("withSkill"), QStringLiteral("generateOnly"),
 		QStringLiteral("save"), QStringLiteral("genSkill"),
-		QStringLiteral("defineOnly"), QStringLiteral("rawGen")
+		QStringLiteral("defineOnly"), QStringLiteral("rawGen"), QStringLiteral("getDef")
 	};
 	QStringList seen;
 	for (const QString& tag : tags) {
@@ -257,6 +276,23 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 		*error = QStringLiteral("Intent definition cannot be combined with execution/agent/generation tags");
 		return false;
 	}
+	if (invocation.getDef()) {
+		if (invocation.tags.size() != 1) {
+			*error = QStringLiteral("getDef cannot be combined with other tags");
+			return false;
+		}
+		if (invocation.rawMetadata.size() != 1
+			|| !invocation.rawMetadata.contains(QStringLiteral("tags"))) {
+			*error = QStringLiteral("getDef cannot be combined with other metadata");
+			return false;
+		}
+		if (invocation.hasDefinition || invocation.hasGenerationMode || invocation.hasCaller
+			|| invocation.hasPromptOverride || invocation.hasSkillOverride
+			|| invocation.save() || invocation.defineOnly()) {
+			*error = QStringLiteral("getDef is only valid for an execution-phase intent call");
+			return false;
+		}
+	}
 	return true;
 }
 
@@ -279,6 +315,17 @@ InvocationPlan UlinCoreIntentPlanner::plan(const IntentInvocation& invocation) c
 	const QString name = invocation.intentName;
 	if (!validateInvocation(invocation, &plan.error))
 		return plan;
+
+	if (invocation.getDef()) {
+		if (!m_store || !m_store->contains(name)) {
+			plan.error = QStringLiteral("unknown intent: %1").arg(name);
+			return plan;
+		}
+		plan.intent = m_store->find(name);
+		plan.definition = definitionJson(plan.intent);
+		plan.route = DispatchRoute::DefinitionQuery;
+		return plan;
+	}
 
 	if (invocation.hasDefinition) {
 		if (name.trimmed().isEmpty()) {

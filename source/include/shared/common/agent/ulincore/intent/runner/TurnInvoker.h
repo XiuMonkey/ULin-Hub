@@ -22,6 +22,7 @@ public:
 		const QString& finalText, bool cancelled);
 	void cancelTurn(const QString& reason);
 	void runEmpty(const QString& rawText);
+	void runDefinitionResponse(const QString& rawText, const QJsonObject& definition);
 	bool running() const { return m_running; }
 
 private:

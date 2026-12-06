@@ -128,6 +128,7 @@ stepId 重复            → unique id
 - `Intent.name` 必须等于外层 `name`。
 - `metadata.Intent` 携带完整定义；`tags` 控制语义。
 - `save` 落盘；`save+defineOnly` 只定义不执行；`save` 不能和执行标签同用。
+- 执行期可用 `tags:["getDef"]` 只读取定义；它必须是唯一标签，且不能带其它 metadata。
 - 不要把 `metadata` 写两遍；线上 key 是 `__ulincore_meta`。
 
 ## 6. Native JS executor

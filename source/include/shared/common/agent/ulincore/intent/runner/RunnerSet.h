@@ -24,6 +24,7 @@ class UlinCoreModelRunner
 public:
 	explicit UlinCoreModelRunner(UlinCoreKernel* kernel) : m_kernel(kernel) {}
 	void prompt(const QString& rawText, const QString& promptText);
+	void definition(const QString& rawText, const QJsonObject& definition);
 	void fail(const QString& error);
 
 private:

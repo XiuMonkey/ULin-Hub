@@ -7,6 +7,7 @@
 #include "common/agent/ulincore/intent/runner/RunnerSet.h"
 
 #include <QJsonObject>
+#include <QJsonDocument>
 #include <QPointer>
 #include <QSet>
 #include <QTimer>
@@ -199,6 +200,33 @@ void UlinCoreTurnInvoker::runEmpty(const QString& rawText)
 	finishTurn(m_generation, true, QString(), QString(), false);
 }
 
+void UlinCoreTurnInvoker::runDefinitionResponse(const QString& rawText, const QJsonObject& definition)
+{
+	UlinCoreKernel* k = m_kernel;
+	k->m_session->appendUserText(rawText);
+	m_running = true;
+	m_cancelled = false;
+	m_steps = 0;
+	m_turnUsage = Usage();
+	m_turnId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+	++m_generation;
+	k->journal(QStringLiteral("turn/start"), QJsonObject{
+		{ QStringLiteral("turnId"), m_turnId },
+		{ QStringLiteral("text"), rawText }
+	});
+	emit k->turnStarted(m_turnId);
+	const QString text = QString::fromUtf8(QJsonDocument(definition).toJson(QJsonDocument::Indented));
+	Message assistant = Message::assistant(text);
+	k->m_session->append(assistant);
+	emit k->assistantMessage(assistant);
+	k->journal(QStringLiteral("assistant/message"), QJsonObject{
+		{ QStringLiteral("turnId"), m_turnId },
+		{ QStringLiteral("text"), text },
+		{ QStringLiteral("definition"), true }
+	});
+	finishTurn(m_generation, true, QString(), text, false);
+}
+
 void UlinCoreTurnInvoker::cancelTurn(const QString& reason)
 {
 	emitTurnFinished(false, reason, QString(), true);
@@ -255,6 +283,51 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 				IntentResult::failure(QStringLiteral("unified intent tool requires name and an arguments object")));
 			return;
 		}
+		// getDef：执行期的只读定义查询。要求 metadata 只有 tags:["getDef"]，
+		// 且不进入生成捕获/工具执行。
+		QStringList bridgeTags;
+		for (const QJsonValue& tag : call.metadata.value(QStringLiteral("tags")).toArray()) {
+			if (tag.isString())
+				bridgeTags.append(tag.toString());
+		}
+		if (bridgeTags.contains(QStringLiteral("getDef"))) {
+			if (k->m_generationRunner->m_generationPending) {
+				completeIntentCall(generation, calls, index, call,
+					IntentResult::failure(QStringLiteral("getDef is only valid for an execution-phase intent call")));
+				return;
+			}
+			if (bridgeTags.size() != 1 || call.metadata.size() != 1
+				|| !call.metadata.contains(QStringLiteral("tags"))) {
+				completeIntentCall(generation, calls, index, call,
+					IntentResult::failure(QStringLiteral("getDef cannot be combined with other metadata or tags")));
+				return;
+			}
+			if (!bridgeArguments.toObject().isEmpty()) {
+				completeIntentCall(generation, calls, index, call,
+					IntentResult::failure(QStringLiteral("getDef requires empty arguments")));
+				return;
+			}
+			const Intent targetIntent = k->m_intents.find(target);
+			if (targetIntent.name.isEmpty() || k->hiddenIntents().contains(target)) {
+				completeIntentCall(generation, calls, index, call,
+					IntentResult::failure(QStringLiteral("unknown intent: %1").arg(target)));
+				return;
+			}
+			QJsonObject definition = targetIntent.toJson();
+			QJsonArray dependencies;
+			for (const ChainStep& step : targetIntent.chain.steps) {
+				if (!step.intent.isEmpty())
+					dependencies.append(step.intent);
+			}
+			definition.insert(QStringLiteral("dependencies"), dependencies);
+			definition.insert(QStringLiteral("editable"), true);
+			QJsonObject data{ { QStringLiteral("definition"), definition } };
+			completeIntentCall(generation, calls, index, call,
+				IntentResult::success(QString::fromUtf8(QJsonDocument(definition).toJson(QJsonDocument::Indented)),
+					data, QStringLiteral("definition")));
+			return;
+		}
+
 		const QJsonValue definition = call.metadata.value(QStringLiteral("Intent"));
 		if (definition.isObject()) {
 			const QString definitionName = definition.toObject().value(QStringLiteral("name")).toString().trimmed();

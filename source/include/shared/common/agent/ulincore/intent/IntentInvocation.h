@@ -25,6 +25,7 @@ struct IntentInvocation
 	QString intentName;
 	QString promptText;       // Prompt fallback 时真正发给模型的文本
 	QJsonObject args;
+	QJsonObject rawMetadata;   // parser 保留的原始 metadata；getDef 用来拒绝其它字段
 
 	QStringList tags;         // 单数组标签
 	QString caller = QStringLiteral("user"); // user / agent；chain 只用于 ChainStep
@@ -50,6 +51,7 @@ struct IntentInvocation
 	bool generateOnly() const { return hasTag(QStringLiteral("generateOnly")); }
 	bool rawGen() const { return hasTag(QStringLiteral("rawGen")); }
 	bool defineOnly() const { return hasTag(QStringLiteral("defineOnly")); }
+	bool getDef() const { return hasTag(QStringLiteral("getDef")); }
 
 	QString error;
 };

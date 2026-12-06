@@ -355,6 +355,8 @@ IntentInvocation IntentInvocationParser::parse(const QString& rawText)
 		}
 		pos = close + 1;
 
+		invocation.rawMetadata = metadata;
+
 		const QJsonValue prompt = metadata.value(QStringLiteral("prompt"));
 		if (prompt.isString() || prompt.isArray() || prompt.isObject()) {
 			invocation.promptOverride = prompt;

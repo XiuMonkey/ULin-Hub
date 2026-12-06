@@ -3,6 +3,8 @@
 #include "common/agent/ulincore/intent/Intent.h"
 #include "common/agent/ulincore/intent/IntentInvocation.h"
 
+#include <QJsonObject>
+
 namespace UlinCore
 {
 class UlinCoreIntentStore;
@@ -16,7 +18,8 @@ enum class DispatchRoute
 	DefinitionOnly,       // 定义并落库，不执行
 	DefinitionAndExecute, // 定义后立刻执行
 	Generation,           // 名字不存在，进入生成
-	Execution             // 名字已存在，执行
+	Execution,            // 名字已存在，执行
+	DefinitionQuery       // getDef：只返回定义，不执行
 };
 
 // 执行型再细分到“怎么执行”。
@@ -51,6 +54,7 @@ struct InvocationPlan
 {
 	DispatchRoute route = DispatchRoute::Error;
 	Intent intent;          // Execution / DefinitionAndExecute 的目标
+	QJsonObject definition; // DefinitionQuery 的响应
 	ExecutionPlan execution;
 	QString error;
 };

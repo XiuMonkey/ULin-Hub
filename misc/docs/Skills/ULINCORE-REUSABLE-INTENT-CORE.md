@@ -56,6 +56,8 @@ Use a dedicated tool when it exists. Use `intent` for dynamic Intents or authori
 `Intent.name` must equal the outer `name`.
 `save` persists; `save` + `defineOnly` does not execute. Never mix `save` with execution tags.
 
+During execution, `tags:["getDef"]` returns the saved Intent definition; it must be the only tag and no other metadata is allowed.
+
 ## Native JS
 
 `builtin.js` is a native executor, not a builtin Intent. Define a Native Intent:
