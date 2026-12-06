@@ -704,6 +704,11 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 			.value(QStringLiteral("workspaceId")).toString();
 		m_workspaces.remove(workspaceId);
 		saveState();
+		// 前端工作区分组只认 workspace/follow 推来的帧，refreshSessions() 刻意不刷新分组。
+		// 这里必须补一条 remove 增量帧，否则后端虽然删了，UI 上分组还挂着
+		// （表现为"只归档了组内会话、工作区没删掉"）。
+		if (m_main)
+			m_main->HandleWorkspaceRemoved(workspaceId);
 		if (m_host)
 			m_host->CompleteCall(rpcId, "{}");
 		return;

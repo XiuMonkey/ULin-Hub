@@ -549,7 +549,12 @@ void ClientRuntime::deleteWorkspace(const QString& workspaceId)
 			return;
 		}
 		m_api->callMethod(QStringLiteral("workspace/delete"), SessionCommands::workspaceDelete(workspaceId),
-			[this](const QJsonObject&) {
+			[this, workspaceId](const QJsonObject&) {
+				// 兜底：后端若没及时推 workspace/remove 帧，本地先把分组摘掉，
+				// 否则 refreshSessions() 只刷会话、不刷分组，UI 上工作区会残留。
+				// removeWorkspace 幂等，重复推帧再删一次也无害。
+				m_catalog.removeWorkspace(workspaceId);
+				emit catalogChanged();
 				refreshSessions();
 			},
 			[this](const DshApiClient::RpcError& error) {
