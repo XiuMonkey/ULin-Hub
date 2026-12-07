@@ -8,7 +8,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Effects
 import QtWebEngine
 import ULinHub 1.0
-import "../../widgets"
+import "../../../widgets"
 
 Item {
     id: root

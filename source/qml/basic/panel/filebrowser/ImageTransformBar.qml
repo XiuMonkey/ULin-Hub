@@ -1,6 +1,6 @@
 import QtQuick
 import ULinHub 1.0
-import "../../widgets"
+import "../../../widgets"
 
 // 图片预览底部的半透明胶囊：缩放百分比 / 放大缩小 / 旋转 / 翻转 / 适应窗口 / 还原。
 // 只发信号，缩放、旋转、翻转、平移的状态全在 ImagePreviewPane —— 本件没有自己的编辑状态。

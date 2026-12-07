@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import ULinHub 1.0
-import "../../widgets"
+import "../../../widgets"
 
 // 文件浏览器 · 目录树：地址栏（↑ 上级 / 路径 / ↵ 跳转 / ⟳ 刷新）+ 当前目录一层列表 + 底部计数。
 // 只列一层：目录点进去，文件交给 FileBrowser.openFile() 走它的预览分派（本件不认识任何预览方式）。

@@ -3,7 +3,7 @@
 import QtQuick
 import QtQuick.Window
 import ULinHub 1.0
-import "../../widgets"
+import "../widgets"
 
 Window {
     id: win

@@ -7,7 +7,7 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Effects
 import ULinHub 1.0
-import "../../widgets"
+import "../widgets"
 
 Item {
     id: root

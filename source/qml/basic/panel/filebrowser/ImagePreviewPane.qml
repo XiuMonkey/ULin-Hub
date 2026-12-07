@@ -1,6 +1,6 @@
 import QtQuick
 import ULinHub 1.0
-import "../../widgets"
+import "../../../widgets"
 
 // 图片预览：服务端只给一条 file:// 地址，缩放 / 旋转 / 翻转 / 平移全在 QML 侧做。
 // 旋转只走 90° 整档，所以外接框永远是"宽高互换"，不需要为任意角度算包围盒。

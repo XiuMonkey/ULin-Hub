@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import ULinHub 1.0
-import "../../widgets"
+import "../../../widgets"
 
 // 文本与代码预览：按块虚拟化的连续滚动（chunks / ensureWindow）+ 行号列 + 语法高亮。
 // 也兼作 Office 文本降级：原版预览不可用时顶部挂一条横幅，正文仍是提取出来的纯文本。

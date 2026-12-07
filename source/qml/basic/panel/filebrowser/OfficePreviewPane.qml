@@ -1,7 +1,7 @@
 import QtQuick
 import QtWebEngine
 import ULinHub 1.0
-import "../../widgets"
+import "../../../widgets"
 
 // 办公文档：本机 Office/WPS 导出 PDF，PDF.js 渲染；失败则走下面的原始文本降级。
 Item {

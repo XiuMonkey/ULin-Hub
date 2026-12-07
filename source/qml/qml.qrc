@@ -1,6 +1,6 @@
 <RCC>
     <!-- QML 壳的资源 = 内置风格包（见 docs/ui-qml-migration-plan.md §2.4）。
-         目录：basic/（应用页面与壳层装配）、panel/（面板栏全域：页签条、面板坞、各块视图）、
+         目录：basic/（应用页面与壳层装配；面板栏全域收在 basic/panel/ 下：页签条、面板坞、各块视图）、
          skin/（纯视觉，原 appearance/）、widgets/（通用控件）；
          包根只留入口 Main.qml 与清单 pack.json / metrics.json。
          ⚠️ 这里列的文件会在首启被释放到 <exe>/resources/ui/（ThemeManager::ensureStylePack）；
@@ -31,30 +31,30 @@
         <file>basic/settings/SettingsPage.qml</file>
         <file>basic/shell/ConversationPlaceholder.qml</file>
         <file>basic/shell/Shell.qml</file>
-        <!-- 面板栏全域收在 panel/ 下：页签条 / 面板坞 / 脱窗 / 落点提示 / 各块视图（browser、terminal、filebrowser、plugin） -->
-        <file>panel/PanelBar.qml</file>
-        <file>panel/PanelBarDockView.qml</file>
-        <file>panel/DetachedBlockWindow.qml</file>
-        <file>panel/DockDropHint.qml</file>
-        <file>panel/PanelPlaceholder.qml</file>
+        <!-- 面板栏全域收在 basic/panel/ 下：页签条 / 面板坞 / 脱窗 / 落点提示 / 各块视图（browser、terminal、filebrowser、plugin） -->
+        <file>basic/panel/PanelBar.qml</file>
+        <file>basic/panel/PanelBarDockView.qml</file>
+        <file>basic/panel/DetachedBlockWindow.qml</file>
+        <file>basic/panel/DockDropHint.qml</file>
+        <file>basic/panel/PanelPlaceholder.qml</file>
         <!-- 面板栏整体"拿起来"跟着光标走 / 脱离成**无边框**独立窗口（自绘标题栏与四边缩放；
              内容是 reparent 进去的同一份 PanelBar）-->
-        <file>panel/PanelBarWindow.qml</file>
+        <file>basic/panel/PanelBarWindow.qml</file>
         <!-- 网页块：Panel 是面板坞那个块；WebWindow 是扩展的网页兜底落点（宿主只给窗口，不认识插件） -->
-        <file>panel/browser/WebBrowserPanel.qml</file>
-        <file>panel/browser/WebWindow.qml</file>
+        <file>basic/panel/browser/WebBrowserPanel.qml</file>
+        <file>basic/panel/browser/WebWindow.qml</file>
         <!-- 终端：Panel 是面板坞那个块，View 是宿主自绘的网格渲染（TerminalVtModel → TerminalVt） -->
-        <file>panel/terminal/TerminalPanel.qml</file>
-        <file>panel/terminal/TerminalView.qml</file>
+        <file>basic/panel/terminal/TerminalPanel.qml</file>
+        <file>basic/panel/terminal/TerminalView.qml</file>
         <!-- 文件浏览器：一个壳按浏览模式分派到目录树 / 文本 / 图片 / Office 四个件 -->
-        <file>panel/filebrowser/FileBrowserPanel.qml</file>
-        <file>panel/filebrowser/FileTreePane.qml</file>
-        <file>panel/filebrowser/TextPreviewPane.qml</file>
-        <file>panel/filebrowser/ImagePreviewPane.qml</file>
-        <file>panel/filebrowser/ImageTransformBar.qml</file>
-        <file>panel/filebrowser/OfficePreviewPane.qml</file>
+        <file>basic/panel/filebrowser/FileBrowserPanel.qml</file>
+        <file>basic/panel/filebrowser/FileTreePane.qml</file>
+        <file>basic/panel/filebrowser/TextPreviewPane.qml</file>
+        <file>basic/panel/filebrowser/ImagePreviewPane.qml</file>
+        <file>basic/panel/filebrowser/ImageTransformBar.qml</file>
+        <file>basic/panel/filebrowser/OfficePreviewPane.qml</file>
         <!-- 插件数据块：宿主只给外壳（标题 + 空态 + pluginData.host 容器），内容由扩展注入 -->
-        <file>panel/plugin/PluginDataPanel.qml</file>
+        <file>basic/panel/plugin/PluginDataPanel.qml</file>
         <file>basic/session/SessionBar.qml</file>
         <file>basic/topbar/EntryChip.qml</file>
         <!-- 主智能体 → 子智能体的标题页签行（点标题切会话） -->

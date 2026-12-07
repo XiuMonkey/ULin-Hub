@@ -11,7 +11,7 @@ import QtQuick
 import QtQuick.Controls.Basic   // ScrollBar.vertical（启动器条目多了要能滚动；与其它列表同一套）
 import QtQuick.Window
 import ULinHub 1.0
-import "../../widgets"
+import "../widgets"
 
 Item {
     id: dock

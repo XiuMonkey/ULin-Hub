@@ -60,17 +60,17 @@ PanelBarDockModel::ViewSpec PanelBarDockModel::viewFor(const QString& kind, bool
 	}
 
 	if (kind == QLatin1String(kKindBrowser))   // 逻辑路径，不是 url：QML 侧还要过 Style.url() 让 <exe>/ui/ 的同名文件能遮蔽内置
-		return ViewSpec{ QStringLiteral("panel/browser/WebBrowserPanel.qml"), false, QString() };
+		return ViewSpec{ QStringLiteral("basic/panel/browser/WebBrowserPanel.qml"), false, QString() };
 	if (kind == QLatin1String(kKindTerminal))
-		return ViewSpec{ QStringLiteral("panel/terminal/TerminalPanel.qml"), true, QString() };
+		return ViewSpec{ QStringLiteral("basic/panel/terminal/TerminalPanel.qml"), true, QString() };
 
 	// 插件数据块：宿主只提供外壳（标题 + 空态 + 一个名为 pluginData.host 的容器），
 	// 内容由扩展 MountInto 进来 —— 因此它不依赖 WebEngine。
 	if (kind == QLatin1String(kKindPluginData))
-		return ViewSpec{ QStringLiteral("panel/plugin/PluginDataPanel.qml"), false, QString() };
+		return ViewSpec{ QStringLiteral("basic/panel/plugin/PluginDataPanel.qml"), false, QString() };
 
 	if (kind == QLatin1String("files"))
-		return ViewSpec{ QStringLiteral("panel/filebrowser/FileBrowserPanel.qml"), false, QString() };
+		return ViewSpec{ QStringLiteral("basic/panel/filebrowser/FileBrowserPanel.qml"), false, QString() };
 
 	return ViewSpec{ QString(), false,
 		QStringLiteral("文件浏览还在接入中，暂时不可用。") };

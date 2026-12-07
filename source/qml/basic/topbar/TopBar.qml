@@ -13,7 +13,7 @@ Item {
     Component.onCompleted: HostUi.registerItem("topBar", this)
 
     signal toolsFilterRequested()   // ⚠️ 保留这个信号：Shell 在 onToolsFilterRequested 里调 Hub.openToolsFilter()，删了按钮就没反应
-    signal panelBarRequested()   // 面板栏开合（面板本体在 panel/PanelBar.qml，由 Shell.qml 装载；这里只发"点了一下"）
+    signal panelBarRequested()   // 面板栏开合（面板本体在 basic/panel/PanelBar.qml，由 Shell.qml 装载；这里只发"点了一下"）
 
     // 左会话栏开合：只在会话栏**收起**时露出（展开时那颗收起键在会话栏自己右上角）。
     // 语义与 panelBarRequested 对称，动作归 Shell（左边列宽 / 会话栏位置都是壳层的布局）

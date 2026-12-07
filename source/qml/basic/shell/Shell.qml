@@ -7,10 +7,10 @@ import QtQml.Models
 import ULinHub 1.0
 import "../../widgets"
 
-// 跨目录使用裸组件名必须显式 import。面板栏全域（页签条 / 面板坞 / 脱窗 / 落点提示）都在 panel/ 下。
+// 跨目录使用裸组件名必须显式 import。面板栏全域（页签条 / 面板坞 / 脱窗 / 落点提示）都在 basic/panel/ 下。
 import "../session"
 import "../topbar"
-import "../../panel"
+import "../panel"
 
 Item {
     id: shell
