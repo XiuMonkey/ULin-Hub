@@ -21,6 +21,15 @@ Item {
     // 由 PanelBarDock 注入的稳定块 id：网页块离开/回附后据此把当前地址写回模型。
     property string blockId: ""
 
+    // 网页配色：-1 = 跟随客户端主题（初始态，客户端换主题也跟着换）；0 = 强制浅色；1 = 强制深色。
+    // 用户在下栏手动切过一次后就固定下来，不再被客户端主题改动覆盖。
+    property int pageThemeMode: -1
+    readonly property bool pageDark: pageThemeMode < 0 ? Theme.isDark : pageThemeMode === 1
+
+    // 缩放档位：Chromium 自身可到 5 倍，这里收窄到面板宽度真正用得上的范围（25%–300%）。
+    readonly property real zoomMin: 0.25
+    readonly property real zoomMax: 3.0
+
     // 地址也可由外部给：PanelBarDock 把 activeViewUrl 活绑到 startUrl，切块/换面板时由这条 handler 真正导航（手输仍走 navigate）。
     onStartUrlChanged: openExternal(startUrl)
 
@@ -54,6 +63,20 @@ Item {
         if (target.length === 0 || target === view.url.toString())
             return
         view.url = target
+    }
+
+    // 所有缩放入口（下栏按钮/拖动、以及日后新增的快捷方式）都经过这里，范围只有一处。
+    function setZoom(factor) {
+        view.zoomFactor = Math.max(zoomMin, Math.min(zoomMax, factor))
+    }
+
+    // 按档位走时先取整到 0.1，避免 1.0000001→0.9 这类浮点累积把百分比显示成 89%。
+    function stepZoom(delta) {
+        setZoom(Math.round((view.zoomFactor + delta) * 10) / 10)
+    }
+
+    function togglePageTheme() {
+        pageThemeMode = pageDark ? 0 : 1
     }
 
     // 右键上下文：request 是临时对象（js GC），弹菜单前把要用的值抄出来。
@@ -190,17 +213,22 @@ Item {
         }
 
         // 高度减掉"当前真正占位的宿主装饰"：地址栏隐藏时 bar 被 Column 跳过，不能按它的旧高度算（否则底部空一条）；
-        // 进度条只在加载时占 2px。
+        // 进度条只在加载时占 2px，下栏在 appView 里高度为 0。
         Item {
             id: viewHost
             width: parent.width
-            height: parent.height - bar.height - (loadingBar.visible ? loadingBar.height : 0)
+            height: parent.height - bar.height - bottomBar.height
+                - (loadingBar.visible ? loadingBar.height : 0)
 
             WebEngineView {
                 id: view
                 anchors.fill: parent
                 backgroundColor: Theme.color.panelBg
                 settings.javascriptEnabled: true
+
+                // 网页亮暗：初始跟随客户端主题；用户在下栏手动切换后由 pageThemeMode 固定。
+                // forceDarkMode 是 Chromium 的自动暗色，只改渲染层，不改页面自身配色。
+                settings.forceDarkMode: root.pageDark
 
                 onUrlChanged: root.syncChrome()   // 页面地址一变就重判"这是不是应用视图"（扩展打开时带 chrome=0）
 
@@ -241,6 +269,131 @@ Item {
                 font.pixelSize: Theme.font.caption
                 horizontalAlignment: Text.AlignHCenter
                 lineHeight: 1.4
+            }
+        }
+
+        // 底部细栏：缩放 + 网页亮暗 + 选项入口。appView（扩展 harness，chrome=0）不画宿主装饰，与地址栏同一口径。
+        Rectangle {
+            id: bottomBar
+            width: parent.width
+            height: root.appView ? 0 : 26
+            visible: !root.appView
+            color: Theme.color.toolbarBg
+
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: Theme.color.border
+            }
+
+            Row {
+                anchors.left: parent.left
+                anchors.leftMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 1
+
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    boxSize: 22
+                    glyph: "−"
+                    glyphSize: 14
+                    tooltip: "缩小"
+                    enabled: view.zoomFactor > root.zoomMin + 0.005
+                    opacity: enabled ? 1 : 0.35
+                    onClicked: root.stepZoom(-0.1)
+                }
+
+                // 比例：左右拖动微调（约 150px 走满一档），单击回到 100%。面板窄，按钮之外只有这一处手势位。
+                Item {
+                    id: zoomReadout
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 42
+                    height: 22   // 与两侧按钮同高；写 parent.height 会与 Row 的隐式高度互指成绑定环
+                    property bool dragging: false
+                    property real pressX: 0
+                    property real pressZoom: 1
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: Math.round(view.zoomFactor * 100) + "%"
+                        color: zoomMouse.containsMouse ? Theme.color.textPrimary : Theme.color.textSecondary
+                        font.family: Theme.font.uiFamily
+                        font.pixelSize: Theme.font.small
+                    }
+
+                    MouseArea {
+                        id: zoomMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: zoomReadout.dragging ? Qt.SizeHorCursor : Qt.PointingHandCursor
+
+                        onPressed: (mouse) => {
+                            zoomReadout.pressX = mouse.x
+                            zoomReadout.pressZoom = view.zoomFactor
+                            zoomReadout.dragging = false
+                        }
+                        onPositionChanged: (mouse) => {
+                            if (!pressed)
+                                return
+                            const dx = mouse.x - zoomReadout.pressX
+                            if (!zoomReadout.dragging && Math.abs(dx) < 4)
+                                return
+                            zoomReadout.dragging = true
+                            root.setZoom(zoomReadout.pressZoom + dx / 150)
+                        }
+                        onReleased: {
+                            if (!zoomReadout.dragging)
+                                root.setZoom(1.0)
+                            zoomReadout.dragging = false
+                        }
+                        onCanceled: zoomReadout.dragging = false
+                    }
+
+                    AppToolTip {
+                        text: "拖动调整缩放，单击恢复 100%"
+                        visible: zoomMouse.containsMouse && !zoomMouse.pressed
+                    }
+                }
+
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    boxSize: 22
+                    glyph: "+"
+                    glyphSize: 14
+                    tooltip: "放大"
+                    enabled: view.zoomFactor < root.zoomMax - 0.005
+                    opacity: enabled ? 1 : 0.35
+                    onClicked: root.stepZoom(0.1)
+                }
+            }
+
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 1
+
+                // 亮暗用墨色区分状态：深色档用 accent，浅色档用常规图标色。工具提示补一句"点击后去哪一档"。
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    boxSize: 22
+                    iconSize: 13
+                    iconSource: "qrc:/ULinHub/icons/ui/theme.svg"
+                    iconColor: root.pageDark ? Theme.color.accent : Theme.color.iconButtonText
+                    tooltip: root.pageDark ? "网页深色（点击切到浅色）" : "网页浅色（点击切到深色）"
+                    onClicked: root.togglePageTheme()
+                }
+
+                IconButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    boxSize: 22
+                    iconSize: 13
+                    iconSource: "qrc:/ULinHub/icons/ui/more-horizontal.svg"
+                    tooltip: "更多选项"
+                    onClicked: optionsPopup.open()
+                }
             }
         }
     }
@@ -396,6 +549,40 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // 选项入口：本期只留入口与弹层壳（面板栏窄，具体设置项不放这一层），占位文案直说未做，不做假开关。
+    Popup {
+        id: optionsPopup
+        parent: root
+        width: 188
+        padding: 6
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        x: Math.max(8, root.width - width - 6)
+        y: Math.max(8, root.height - bottomBar.height - implicitHeight - 6)   // 底栏贴面板下缘：向上开，向下会出界
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.motion.fast }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.motion.fast }
+        }
+
+        background: Rectangle {
+            radius: 10
+            color: Theme.color.menuBg
+            border.width: 0.5
+            border.color: Theme.color.menuBorder
+        }
+
+        contentItem: Text {
+            text: "选项功能开发中"
+            color: Theme.color.textTertiary
+            font.family: Theme.font.uiFamily
+            font.pixelSize: Theme.font.body
         }
     }
 }
