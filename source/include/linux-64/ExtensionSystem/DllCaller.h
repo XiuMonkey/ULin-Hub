@@ -53,10 +53,13 @@ public:
 
 	// 读取并解析 JSON5 描述文件
 	bool loadDescriptor(const QString& json5Path);
+
 	// 加载 DLL 文件
 	bool loadLibrary(const QString& dllPath);
+
 	// 释放全部已加载 DLL 与扩展描述符（析构时使用）
 	void unloadLibrary();
+
 	// 卸载单个扩展（按扩展名，即描述文件所在目录名）并释放其专属 DLL 的文件占用；其它扩展不受影响。移除扩展前调用。
 	bool removeExtension(const QString& name);
 

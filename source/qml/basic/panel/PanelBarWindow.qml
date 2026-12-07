@@ -14,6 +14,7 @@ import ULinHub 1.0
 
 Window {
     id: win
+
     // 不挂到主窗口的 transient 链：否则 Windows 把副窗口当 tool/transient，
     // 任务栏没有入口，最小化也只会缩成贴在主窗口上的条。
     transientParent: null

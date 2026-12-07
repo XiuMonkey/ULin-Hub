@@ -134,6 +134,7 @@ bool StyleResolver::reset()
 			qWarning().noquote() << "[Style] 重置时删不掉：" << target;
 	}
 	QFile::remove(m_stylesDir + QLatin1Char('/') + QLatin1String(kPackFileName));
+
 	// 释放基线也清掉：否则下次启动会拿旧基线去比，用户改过的文件会被当成"内置没变"而跳过。
 	QFile::remove(m_stylesDir + QLatin1Char('/') + QStringLiteral("release-manifest.json"));
 

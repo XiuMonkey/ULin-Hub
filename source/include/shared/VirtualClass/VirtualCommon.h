@@ -1,10 +1,7 @@
 #pragma once
 
-// 兼容伞头：旧的扩展/宿主代码仍可 #include "VirtualClass/VirtualCommon.h"。
-// 新代码请按需包含具体接口头，避免一个头里塞进全部宿主能力。
-// 接口一览：VirtualTheme（主题）、VirtualMain（主窗口 / 数据注入）、VirtualConnectionManager（信号槽登记表）、
-// VirtualTranslation（多语言）、VirtualUiHost（UI 注入 / 账户入口）、VirtualBlockBackendHost（面板块后端替换）、
-// VirtualHostServices（会话 / 设置 / 命令 / 文件浏览 / 插件市场业务对象）。
+// 兼容伞头：旧代码仍可 include 本头；新代码按需包含 VirtualClass/ 下的具体接口头。
+// 接口：Theme、Main、ConnectionManager、Translation、UiHost、BlockBackendHost、HostServices。
 
 #include "VirtualClass/VirtualTheme.h"
 #include "VirtualClass/VirtualMain.h"

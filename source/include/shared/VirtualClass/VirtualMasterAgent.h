@@ -13,13 +13,11 @@ class VirtualMasterAgent
 public:
 	virtual ~VirtualMasterAgent() = default;
 
-	// 稳定 id（不能是 "dsh"）、展示名、可选说明。
-	virtual const char* MasterAgentId() const = 0;
+	virtual const char* MasterAgentId() const = 0;  // 稳定 id（不能是 "dsh"）、展示名、可选说明。
 	virtual const char* MasterAgentName() const = 0;
 	virtual const char* MasterAgentDescription() const { return ""; }
 
-	// 启动/停止自己的后端会话和前端入口；宿主在切换事务里成对调用。
-	virtual void ActivateMasterAgent() = 0;
+	virtual void ActivateMasterAgent() = 0;  // 启动/停止自己的后端会话和前端入口；宿主在切换事务里成对调用。
 	virtual void DeactivateMasterAgent() = 0;
 };
 Q_DECLARE_INTERFACE(VirtualMasterAgent, "com.ulinhub.VirtualMasterAgent/1.0")

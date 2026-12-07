@@ -6,6 +6,7 @@ import QtQuick.Window
 import QtQml.Models
 import ULinHub 1.0
 import "../../widgets"
+
 // 跨目录使用裸组件名必须显式 import。
 import "../session"
 import "../topbar"
@@ -29,6 +30,7 @@ Item {
     // 避免终端/网页各跑一份会话。时序：越过手感阈值先进入无边框临时窗口并 1:1 跟手，
     // 此时不改主窗口布局；松手落在原区域则回附，落在区域外才确认脱离并腾出空间。
     property bool panelBarDetached: false
+
     // 独立窗口几何统一经 applyPanelBarWindowGeometry 设置。
     property real panelBarWinX: 0
     property real panelBarWinY: 0
@@ -88,6 +90,7 @@ Item {
     function liftPanelBarForDrag() {
         if (panelBarInWindow)
             return
+
         // 窗口几何与面板栏矩形逐像素一致，内容零跳变地落进新窗口。
         const r = panelBarScreenRect()
         const w = Math.max(Math.round(r.width), Theme.size.panelBarMinWidth)
@@ -96,6 +99,7 @@ Item {
         const y = Math.round(r.y)
 
         panelBarWindow.prepareForLift(x, y, w, h)
+
         // ⚠️ 必须在 reparent 前置位：换宿主会让抓手的 MouseArea 丢掉抓取。
         panelBarFloating = true
         panelBarWindow.normalizeForLift()   // 清掉上一次可能残留的最大化/最小化
@@ -284,6 +288,7 @@ Item {
         }
     }
     readonly property bool sessionBarAnimating: Math.abs(sessionBarInset - sessionBarTargetInset) > 0.5
+
     // ⚠️ 与面板栏方向相反，必须取反；直接除会让启动时会话栏整块不可见。
     readonly property real sessionBarT: sessionBarFull > 0
         ? 1 - Math.min(1, sessionBarInset / sessionBarFull) : 1
@@ -301,6 +306,7 @@ Item {
     // 左侧会话栏（几何归壳层；外观面经 Style.url 装载，包可整件替换）
     Item {
         id: sessionBarCard
+
         // T = 1 贴左留白；T = 0 时右缘正好落在窗口左缘。
         x: Theme.spacing.windowMargin
            - (1 - shell.sessionBarT) * (Theme.size.sessionBarWidth + Theme.spacing.windowMargin)
@@ -311,6 +317,7 @@ Item {
         anchors.topMargin: Theme.spacing.contentSideInset
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.spacing.contentSideInset
+
         // 删除按钮/确认卡是会话栏内的浮层；会话栏本身默认 z=0，会被右侧输入卡盖住。
         // 出现待删除项时把整张会话栏抬到内容区之上，确认卡才能跨出会话栏边界显示。
         z: (sessionBarView.pendingId.length > 0 || sessionBarView.confirmOpen) ? 50 : 0
@@ -363,6 +370,7 @@ Item {
     // 右侧顶栏卡片 + 会话卡片
     Item {
         id: contentColumn
+
         // 不锚在会话栏卡片右缘上，避免会话栏滑动时内容列逐帧重排。
         anchors.left: parent.left
         anchors.leftMargin: Theme.spacing.windowMargin + Theme.size.sessionBarWidth
@@ -396,6 +404,7 @@ Item {
                 widthAnimating: shell.contentWidthDriven   // 避免叠第二段高度/位置补间
                 sessionBarCollapsed: shell.sessionBarCollapsed
                 onSessionBarRequested: shell.setSessionBarCollapsed(false)
+
                 // Hub 属性缺失时用空值兜底，保证老宿主也能正常显示。
                 peerTabs: Hub.peerTabs || []
                 peerRootId: Hub.peerRootId || ""
@@ -443,6 +452,7 @@ Item {
             // 选中会话时显示消息列表与输入区
             Loader {
                 id: composerLoader
+
                 // 宽度不超过上限，多出的空间水平居中留白。
                 width: Math.max(0, Math.min(parent.width - 2 * Theme.spacing.columnClearance,
                                             shell.conversationInputMaxWidth))
@@ -459,6 +469,7 @@ Item {
                         return
                     if (typeof item.widthAnimating !== "undefined")
                         item.widthAnimating = Qt.binding(function () { return shell.contentWidthDriven })
+
                     // 拖面板栏边框时禁止滚动锁底/夹取：0.1.1c 的 contentY Binding
                     // 会让 maxContentY→builtBottom→contentY 递归，主线程卡死。
                     if (typeof item.widthResizing !== "undefined")
@@ -514,8 +525,10 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: goalLoader.top
                 anchors.bottomMargin: 0
+
                 // 切到轨迹时用 visible 让位，而不是销毁列表，保留各自滚动位置。
                 visible: Hub.currentSessionId.length > 0 && topBar.activeView !== "trace"
+
                 // 宽度定下来后再创建列表，避免首帧按假宽度排版；用单向闩防止缩窗时重建。
                 property bool everWide: false
                 onWidthChanged: if (width > 200) everWide = true
@@ -615,6 +628,7 @@ Item {
 
             ConversationPlaceholder {
                 anchors.fill: parent
+
                 // 启动/自动选会话期间 currentSessionId 短暂为空，这不是“请开始会话”；
                 // 只有初始化结束且确实没有会话时才显示占位。
                 visible: Hub.currentSessionId.length === 0 && !Hub.initializing
@@ -639,6 +653,7 @@ Item {
             opacity: shell.panelBarInWindow ? 1 : shell.panelBarT
             sideDetached: shell.panelBarDetached
             attachZoneProvider: shell.panelBarScreenRect
+
             // 只有铺满卡片的块内容需要按圆角裁切，避免把 WebEngine 内容整块栅格化。
             contentNeedsMask: !PanelBarDock.homeVisible
             onCloseRequested: {
@@ -651,6 +666,7 @@ Item {
             onPanelBarLiftRequested: shell.liftPanelBarForDrag()
             onPanelBarDropRequested: (screenX, screenY) => shell.finishPanelBarDrag(screenX, screenY)
             onPanelBarAttachRequested: shell.attachPanelBar(true)
+
             // 窗口按钮转发给 PanelBarWindow
             onMinimizeWindowRequested: shell.minimizePanelBarWindow()
             onToggleMaximizeRequested: shell.toggleMaximizePanelBarWindow()
@@ -696,6 +712,7 @@ Item {
         visible: Hub.panelBarOpen
         enabled: visible
         property real frozenX: 0   // 按下时冻结的 x
+
         // ⚠️ 贴附着槽位的左缘；脱离时 PanelBar 的 x 是独立窗口里的 0。
         x: shell.resizing ? frozenX : panelBarSlot.x - width / 2
 
@@ -721,6 +738,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.SplitHCursor
+
             // 用窗口坐标记录按下点，避免拖柄自身移动导致自我参照。
             property real pressWindowX: 0
             property real pressWidth: 0
@@ -748,6 +766,7 @@ Item {
         anchors.fill: parent
         visible: Hub.initializing || Hub.masterSwitching
         color: Theme.color.overlayBg
+
         // 盖住整个窗口时也要跟窗口外框同圆角；最大化/全屏时才是直角。
         readonly property bool edgeToEdge: Window.window
             ? (Window.window.visibility === Window.Maximized
@@ -777,6 +796,7 @@ Item {
                 width: 32
                 height: 32
                 color: Theme.isDark ? Theme.color.textPrimary : Theme.color.textOnAccent
+
                 // 必须门控 running：父级不可见时动画仍在跑会持续标脏场景。
                 running: Hub.initializing || Hub.masterSwitching
                 visible: Hub.initializing || Hub.masterSwitching

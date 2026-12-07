@@ -71,6 +71,7 @@ void ClientRuntime::start()
 
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kApiClient, m_coreHub);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kMainWindow, m_coreHub);
+
 	// dsh 专属能力（带认证 HTTP / 服务器地址）单独登记，通用扩展不该依赖它。
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kDshHost, m_api);
 

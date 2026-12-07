@@ -96,6 +96,7 @@ Item {
     function reloadRows(first, last) {   // 重新取一段行（含越界钳制）。整屏重画时 first=0/last=rows-1
         if (!model)
             return
+
         // 行数据只从 C++ 的结构化接口取；QML 不再解析 rowsJson 序列化文本。
         var parsed = model.rowSegments(first, last)
         if (!parsed || parsed.length === 0)

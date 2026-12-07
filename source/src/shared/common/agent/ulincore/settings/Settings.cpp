@@ -327,6 +327,7 @@ void UlinCoreSettings::addModel(const QString& providerId, const QString& id, co
 		unique = model.id + QStringLiteral("-%1").arg(suffix);
 	model.id = unique;
 	model.name = name.trimmed().isEmpty() ? model.id : name.trimmed();
+
 	// 模型参数写入前做范围夹取。
 	model.maxTokens = qBound(128, maxTokens, 65536);
 	model.temperature = temperature;

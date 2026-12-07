@@ -93,6 +93,7 @@ QString unquote(const QString& token)
 	const QString trimmed = token.trimmed();
 	if (trimmed.size() < 2 || !trimmed.startsWith(QLatin1Char('"')) || !trimmed.endsWith(QLatin1Char('"')))
 		return trimmed;
+
 	// 手工去引号并处理常见转义；协议里的字符串不需要完整 JSON 解码器。
 	QString result = trimmed.mid(1, trimmed.size() - 2);
 	result.replace(QStringLiteral("\\\""), QStringLiteral("\""));

@@ -17,6 +17,7 @@ PanelBarDockBridge::PanelBarDockBridge(QObject* parent)
 	connect(&base, &PanelBarDockModel::activeViewChanged, this, &PanelBarDockBridge::activeViewChanged);
 	connect(&base, &PanelBarDockModel::launcherItemsChanged, this, &PanelBarDockBridge::launcherItemsChanged);
 	connect(&base, &PanelBarDockModel::detachedBlocksChanged, this, &PanelBarDockBridge::detachedBlocksChanged);
+
 	// QML 的 Repeater/ListView 监听的是桥自己的模型信号；基类插删行不会自动跨对象转发。
 	connect(&base, &QAbstractItemModel::rowsInserted, this, &PanelBarDockBridge::rowsInserted);
 	connect(&base, &QAbstractItemModel::rowsRemoved, this, &PanelBarDockBridge::rowsRemoved);

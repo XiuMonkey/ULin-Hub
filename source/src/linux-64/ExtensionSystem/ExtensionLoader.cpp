@@ -271,6 +271,7 @@ bool ExtensionLoader::loadAndInstall(const QString& extFilePath, const QString& 
 
 		const QString destDll = destDir + QStringLiteral("/")
 			+ QFileInfo(loaded.dllPath).fileName();
+
 		// 客户端扩展的描述文件一律叫 info.json5（老包里的 regulation.json5 在这里完成改名）
 		const QString destInfo = destDir + QStringLiteral("/info.json5");
 		QFile::remove(destInfo);

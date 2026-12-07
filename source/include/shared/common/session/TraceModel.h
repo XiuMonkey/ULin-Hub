@@ -22,6 +22,7 @@ class TraceModel : public QAbstractListModel
 {
 	Q_OBJECT
 	Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+
 	// 顶部概览：turns / steps / tools / tokens / durationMs / errors
 	Q_PROPERTY(QVariantMap summary READ summary NOTIFY summaryChanged)
 
@@ -55,6 +56,7 @@ public:
 
 	// 快照 / 上翻一页：整表重建（records 是 [{type:"event", event:{…}}]，与 ChatController 同形）
 	void setRecords(const QJsonArray& records);
+
 	// 上翻一页：把更早的 records 前插进轨迹账本。聊天区收束会裁 m_historyRecords，
 	// 轨迹保留全量（不参与聊天区内存收束），所以这里不能用 setRecords(裁剪后的 records) 覆盖。
 	void prependRecords(const QJsonArray& records);
@@ -93,20 +95,26 @@ private:
 	};
 
 	void rebuild();
+
 	// 一条事件能变成 0..n 行；新行先落在 m_pendingRows 里
 	void projectEvent(const QJsonObject& event);
 	void recomputeSummary();
 
 	// 清投影状态（跨事件保留的那堆"当前位置"与配对表），rebuild 前用
 	void resetProjectionState();
+
 	// 投影 m_events[fromEvent, end)：新行进 m_pendingRows，被回填的旧行记进 m_touchedRows
 	void projectRange(int fromEvent);
+
 	// 增量投影：把还没投影的事件补上（恢复暂停 / 流式追加都走这里）
 	void projectPending();
+
 	// 把 m_pendingRows 里的新行以 beginInsertRows 的形式并进 m_rows，并通知被回填的行
 	void flushPendingRows();
+
 	// 行指针（新行还在 pending 区时也能拿到）；越界返回 nullptr
 	Row* rowAt(int rowIndex);
+
 	// 旧行被回填时登记一下，投影结束后只对这些行发 dataChanged
 	void markTouched(int rowIndex);
 

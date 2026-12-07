@@ -23,6 +23,7 @@ Item {
     property var expandedKeys: ({})   // 展开过的成员 key（刷新后按它恢复展开态，与原版 m_expanded 同思路）
     property bool formOpen: false   // 新增表单展开态：表单在滚动区末尾，由底部按钮切换
     property bool candidatesVisible: false   // 「获取模型」拉回的候选列表是否可见，选中一条即收起
+
     // 表单行高 30；标签列宽 96（详情行沿用同一宽度）。
     readonly property int fieldHeight: 30
     readonly property int labelWidth: 96
@@ -138,6 +139,7 @@ Item {
             return qsTrId("model_think_not_offered")   // 适配器明确声明该模型不支持思考档位
         if (row.hasReasoning)
             return row.levels.join(" / ")   // 已声明：按声明顺序展示，顺序即强弱
+
         // 未声明时展示 pi-ai 默认档位，并标明「未声明」，避免被读成已生效配置。
         const fallback = ["off", "low", "high", "max"]
         return qsTrId("model_think_undeclared_fmt").arg(fallback.join("/"))
@@ -265,6 +267,7 @@ Item {
                             implicitHeight: entryColumn.implicitHeight   // 高度跟随内容：详情/凭据面板收起时卡片自动变矮
                             radius: Theme.radius.card
                             color: Theme.color.pageBg || Theme.color.panelBg
+
                             // 原描边是 border(4% 黑)，和白底几乎同色 —— 卡片边界只能靠 4px 间距"猜"。
                             // 提到 menuBorder(6%)，展开时 inputBorder(10%)：一屏四张才分得清。
                             border.width: 1
@@ -433,14 +436,17 @@ Item {
                                                 [qsTrId("model_id_label"), row.id],
                                                 [qsTrId("model_display_name"), row.name]
                                             ]
+
                                             // 可选字段：描述为空、未声明上下文窗口/最大输出时不占一行。
                                             if (row.description && row.description.length > 0)
                                                 rows.push([qsTrId("model_description_label"), row.description])
+
                                             // hasXxx 由适配层给出，区分「未声明」与「声明为 0」。
                                             if (row.hasContextWindow)
                                                 rows.push([qsTrId("model_context_window"), String(row.contextWindow)])
                                             if (row.hasMaxTokens)
                                                 rows.push([qsTrId("model_max_output"), String(row.maxTokens)])
+
                                             // 思考档位与配置来源始终显示，是排查「为什么没生效」的主要线索。
                                             rows.push([qsTrId("model_think_level"), page.reasoningText(row)])
                                             rows.push([qsTrId("model_config_source"), page.configSourceText(row)])
@@ -850,6 +856,7 @@ Item {
                                 tooltip: qsTrId("model_fetch_hint")
                                 onClicked: {
                                     page.candidatesVisible = true
+
                                     // 未选路由时传空串占位，避免按下标取 provider 越界。
                                     page.api.discover(providerCombo.currentIndex >= 0 ? page.api.providers[providerCombo.currentIndex].provider : "", apiKeyField.text)
                                 }
@@ -1150,6 +1157,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 116
                 height: 30
+
                 // 新增入口与表单都在底部，不进标题栏。
                 text: page.formOpen ? qsTrId("common_cancel") : qsTrId("model_add")
                 variant: page.formOpen ? "ghost" : "elevated"   // 表单打开时按钮退为次要样式

@@ -36,6 +36,7 @@ Item {
         repeat: false
         onTriggered: {
             root.decorationsRefreshPending = false
+
             // 定时器只补表格线：行内代码由 renderNow/contentHeight 同步刷新，
             // 不再让 100ms 定时器重复扫一遍 inline-code。
             root.refreshDecorations(false)
@@ -78,6 +79,7 @@ Item {
     function refreshDecorations(includeInline) {
         if (body.textDocument === null)
             return
+
         // 纯正文流式占多数：没有 | 就不要为表格扫整篇 block；
         // 行内代码只在 includeInline 时扫，定时器路径传 false。
         // 并且空数组不重复赋值，避免 Repeater/绑定在无装饰时也被标脏。

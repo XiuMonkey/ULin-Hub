@@ -165,6 +165,7 @@ void PluginMarketClient::fetchStatus()
 {
 	const QString path = statusPath();
 	QNetworkRequest request(endpointUrl(path));
+
 	// 状态是几百字节的本地 JSON：短超时即可；轮询期间偶发失败不该刷警告（市场包没装时必然 404）。
 	request.setTransferTimeout(1800);
 	QNetworkReply* reply = m_nam->get(request);

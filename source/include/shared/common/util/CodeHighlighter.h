@@ -13,8 +13,7 @@ class CodeHighlighter
 public:
 	static CodeHighlighter& instance();
 
-	// 从 JSON 文件加载高亮规则；重复调用会先清空旧规则
-	bool loadFromFile(const QString& filePath);
+	bool loadFromFile(const QString& filePath);  // 从 JSON 文件加载高亮规则；重复调用会先清空旧规则
 
 	// 对代码进行高亮，返回可直接交给 RichText（Text/TextEdit）的 HTML；
 	// 返回值自带 <pre> 包裹，否则调用方的 RichText 会把换行与缩进折叠掉
@@ -35,6 +34,7 @@ private:
 	struct Rule
 	{
 		QRegularExpression regex;
+
 		// role = 语义角色（keyword/string/comment/constant/function/variable/punct），
 		// 由主题包映射成具体色值；color 非空时作为单条规则的硬覆盖（一般不用）。
 		QString role;
@@ -44,13 +44,16 @@ private:
 	};
 
 	QHash<QString, QVector<Rule>> m_rules;
+
 	// 别名表（"py" -> "python"、"js" -> "typescript"、"c++" -> "cpp" ...）：
 	// fence 标签是模型随手写的，官方 DSH 也是先用 LANG_ALIASES 归一再用语法。
 	QHash<QString, QString> m_aliases;
+
 	// 当前主题的"角色 -> 色值"（syntaxKeyword 等 7 个键）；由 setThemeColors 填。
 	QHash<QString, QString> m_themeColors;
 	bool m_dark = false;
 	mutable QHash<QString, QString> m_cache;
+
 	// 高亮会被渲染 worker 线程并发调用，规则/缓存读写统一加锁；用递归锁是因为
 	// loadFromFile 持锁期间会调用同样加锁的 clearCache。
 	mutable QRecursiveMutex m_mutex;

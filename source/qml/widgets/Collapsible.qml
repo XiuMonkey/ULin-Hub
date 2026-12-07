@@ -194,6 +194,7 @@ Column {
             color: root.labelColor
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.body
+
             // 折叠行只有 24px：命令/工具名里的显式 \n 照样断行，会把这一行撑高、顶到后面的成员行上
             // （同 EntryChip 里踩过的坑）。
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -246,6 +247,7 @@ Column {
             color: root.labelColor   // 官方 .summary 不设 color ⇒ 继承行的 label-tertiary（悬停变 secondary），与标题同步
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.body
+
             // 与 titleText 同理：显式 wrapMode + maximumLineCount 才能让 elide 真正收成一行
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             maximumLineCount: 1

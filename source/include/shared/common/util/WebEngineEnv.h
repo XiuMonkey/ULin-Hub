@@ -1,15 +1,7 @@
 #pragma once
 
-// WebEngine 的**目录**环境变量（resources / locales）—— 两个平台入口共用。
-//
-// Qt 只认 <exe>/resources/，而本工程把 WebEngine 的运行时数据放在 <exe>/resources/webengine/
-// （icudtl.dat、qtwebengine_resources*.pak、v8_context_snapshot.bin、locales/），
-// 所以必须用 QTWEBENGINE_RESOURCES_PATH / QTWEBENGINE_LOCALES_PATH 指过去。
-//
-// 时机有讲究：WebEngine 首次建上下文时把这两个值读走并缓存，之后设无效，因此调用方要在
-// QApplication 之前（按 argv[0] 推）和之后（按真实 exe 目录兜底）各调一次。
-//
-// 路径写入统一走 EnvPath.h —— 那里收口了 Windows 上 qputenv 的本地 8 位编码问题。
+// WebEngine 的 resources / locales 目录环境变量：运行时数据在 <exe>/resources/webengine，Qt 默认只认 <exe>/resources。
+// 这两个值在首次建上下文时被缓存，故 QApplication 前后各设一次；路径写入走 EnvPath.h 收口本地编码问题。
 
 #include "common/util/EnvPath.h"
 
@@ -26,8 +18,7 @@ inline QString bundledWebEngineResourcesDir(const QString& appDir)
 	return QFileInfo::exists(dir + QStringLiteral("/qtwebengine_resources.pak")) ? dir : QString();
 }
 
-// 按 appDir 设置 resources / locales 两个环境变量；目录不存在就保持不动。
-inline void applyBundledWebEngineEnv(const QString& appDir)
+inline void applyBundledWebEngineEnv(const QString& appDir)  // 按 appDir 设置 resources / locales 两个环境变量；目录不存在就保持不动。
 {
 	const QString resources = bundledWebEngineResourcesDir(appDir);
 	if (resources.isEmpty())

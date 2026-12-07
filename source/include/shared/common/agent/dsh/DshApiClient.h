@@ -42,6 +42,7 @@ class MasterCoreHub;
 class DshApiClient : public QObject, public VirtualDshHost
 {
 	Q_OBJECT
+
 		// 不能漏：qobject_cast<VirtualDshHost*> 只认这里列出的 IID，漏了就永远 cast 出 nullptr 且不报错
 		Q_INTERFACES(VirtualDshHost)
 
@@ -62,38 +63,50 @@ public:
 
 	// 设置基础 URL 并启动认证握手
 	void setBaseUrl(const QUrl& url);
+
 	// 当前基础 URL
 	QUrl baseUrl() const;
+
 	// 启动令牌；认证握手靠它换 /api 的 cookie
 	QString launchToken() const { return m_launchToken; }
+
 	// 认证是否就绪（launch token 握手拿到 session cookie 之后）；市场接口在未就绪时发出去必 401。
 	bool authenticated() const { return m_authenticated; }
 
 	// 打开 mux 上的逻辑流
 	void openStreams();
+
 	// 关闭流通道（WebSocket + 全部逻辑流）
 	void closeStreams();
+
 	// 终端附着流（terminal/attach）：一条终端 = 一条逻辑流，帧是 snapshot / output / state / ack。
 	// args 由 SessionCommands::terminalAttach(agentId, id) 给（别在这里拼 wire 名）。
 	// 同时只保留一条：重复调用先 cancel 旧的再开新的；mux 还没连上时只记下 args 并返回。
 	void openTerminalStream(const QJsonObject& attachArgs);
+
 	// 终端 attach 流的 uplink：write/resize 以 item 帧发送。
 	void sendTerminalUplink(const QJsonObject& item);
+
 	// 关掉终端附着流（不影响终端进程本身，那要一发 terminal/close）
 	void closeTerminalStream();
+
 	// mux 已打开且 $events 收到 ready 帧
 	bool isConnected() const;
 
 	// ---- VirtualDshHost（登记名 kDshHost）----
 	// 宿主已鉴权的连接（扩展拿它发带 cookie 的 HTTP）。
 	QNetworkAccessManager* AuthenticatedHttp() override;
+
 	// 服务器地址（接管态下为空：那条 DSH 已经不在了）。
 	QUrl ServerBaseUrl() override;
+
 	// 带启动令牌的启动地址：扩展跑插件 JS 时 fetch 要鉴权。
 	QUrl ServerLaunchUrl() override;
+
 	// ---- 接管期间内置 dsh 侧的收尾；由 MasterCoreHub 在切换 core 时调用 ----
 	// 作废在途认证 / 断开 mux / 把等认证的请求改投扩展。
 	void enterBackendTakenover();
+
 	// 交还后复位关闭标记：要不要重新拉内置 dsh 由用户决定。
 	void leaveBackendTakenover();
 
@@ -103,6 +116,7 @@ public:
 
 	// 同 callMethod，但成功回调拿裸 JSON 值
 	void callMethodValue(const QString& method, const QJsonObject& payload, std::function<void(const QJsonValue& value)> onSuccess, std::function<void(const RpcError& error)> onError = {});
+
 	// 位置参数版（args 可为数组），用于 settings/update 这类方法
 	void callMethodArgs(const QString& method, const QJsonValue& args, std::function<void(const QJsonValue& value)> onSuccess, std::function<void(const RpcError& error)> onError = {});
 
@@ -122,14 +136,18 @@ signals:
 	void genericStreamEnded(const QString& streamId);
 	void genericStreamError(const QString& streamId, const QString& code, const QString& message);
 	void terminalFrame(const QString& streamId, const QJsonObject& frame);
+
 	// 流已开出（open 帧发出）；收到它就意味着"下一帧必须是 snapshot"
 	void terminalStreamOpened(const QString& streamId);
+
 	// 流结束：attachment 没了（mux 断开也算一次，之后 connected 会到）
 	void terminalStreamEnded(const QString& streamId);
+
 	// 流级错误：code 来自服务端（terminal/unavailable / terminal/control-unavailable / gateway/* …）
 	void terminalStreamError(const QString& streamId, const QString& code, const QString& message);
 
 	void jobRosterReady(const QJsonArray& jobs);
+
 	// 基础 URL 已就位（引擎每次启动只给一次）。首帧启动时设置页可能先于它就绪：
 	// 那时发出去的 RPC 只会以 transport「Protocol "" is unknown」失败，订阅方应等这条再发。
 	void baseUrlChanged(const QUrl& url);
@@ -173,6 +191,7 @@ private:
 
 	QUrl makeUrl(const QString& path) const;
 	void post(const QString& path, const QJsonObject& body, std::function<void(const QJsonValue& value)> onSuccess, std::function<void(const RpcError& error)> onError);
+
 	// 用启动令牌换认证 cookie：GET /?token=<令牌> → 303 + Set-Cookie，之后所有 /api 请求与
 	// WebSocket 握手都必须带上，否则一律 401；成功后自动 openStreams
 	void startAuthHandshake();
@@ -190,15 +209,18 @@ private:
 	void handleEventsItem(const QJsonValue& value);
 	void handleWorkspaceItem(const QJsonValue& value);
 	void handleControlItem(const QJsonValue& value);
+
 	// 第五条：terminal/follow（一帧一个终端帧，原样上抛给 TerminalBridge）
 	void handleTerminalItem(const QJsonValue& value);
 
 	void scheduleReconnect();
+
 	// 每次 open 都必须唯一；服务端遇重复 id 会 close(1008) 关掉整条 mux
 	QString nextStreamId(const QString& prefix);
 
 	void flushAuthQueue();
 	void failAuthQueue(const QString& code, const QString& message);
+
 	// 服务端换址/重启：已在飞的 HTTP 请求不可能再被新进程回包，就地按传输错误收尾，
 	// 否则调用方（设置页、目录、预设）会永远等不到回调。
 	void failInFlightCalls(const QString& code, const QString& message);

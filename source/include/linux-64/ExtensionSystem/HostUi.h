@@ -39,6 +39,7 @@ class HostUi : public QObject, public VirtualUiHost, public VirtualBlockBackendH
 	Q_OBJECT
 		Q_INTERFACES(VirtualUiHost VirtualBlockBackendHost)
 		Q_PROPERTY(QStringList names READ names NOTIFY namesChanged)
+
 		// 扩展接管左下角账户入口：非空 = 由该 owner 自己开账户窗口，宿主不再开内置账户页。
 		Q_PROPERTY(QString accountEntryOwner READ accountEntryOwner NOTIFY accountEntryOwnerChanged)
 
@@ -58,6 +59,7 @@ public:
 	bool SetBlockBackend(const QString& owner, const QString& kind, QObject* backend) override;
 	void ClearBlockBackend(const QString& owner, const QString& kind) override;
 	bool HasBlockBackend(const QString& kind) override;
+
 	// 虚接口层（末尾追加）：**只做转发** —— 底下 PanelBarDockModel 的 openUrl / closeBlock 是模型本来就有的方法。
 	// 扩展 include 宿主头、拿到本单例后 cast 调它们。
 	QString OpenBlockUrl(const QString& url, const QString& title) override;
@@ -71,18 +73,22 @@ public:
 	QString accountEntryOwner() const { return m_accountEntryOwner; }
 	bool claimAccountEntry(const QString& owner);
 	void releaseAccountEntry(const QString& owner);
+
 	// 宿主 QML 根自己登记（重复登记同一个对象是幂等的）
 	bool registerItem(const QString& name, QObject* item);
 	QObject* item(const QString& name) const;
+
 	// url 必须是绝对路径或 file:/qrc: URL（扩展自己知道自己在哪；宿主不猜）
 	QString mountInto(const QString& owner, const QString& hostItem, const QString& url, QObject* context = nullptr);
 	int unmountOwner(const QString& owner);
 	int unmountAll();
+
 	// 诊断：当前挂了哪些（id / owner / 宿主 / 对象名）
 	QVariantList mounted() const;
 
 	// 顶替的后端（见 VirtualBlockBackendHost）：TerminalPanel 在建 QWebChannel 时取一次；空 = 用内置桥。
 	QObject* blockBackend(const QString& kind) const;
+
 	// 卸载扩展时整批撤（ClientExtension::remove 那条路上调，与 ReleaseTakeoversFor 并列）
 	int releaseBlockBackends(const QString& owner);
 
@@ -91,6 +97,7 @@ signals:
 	void composerFilesRequested(const QStringList& paths);
 	void namesChanged();
 	void accountEntryOwnerChanged();
+
 	// 某个 kind 的顶替后端登记/撤销（面板据此在扩展后端与内置后端之间切换）
 	void blockBackendChanged(const QString& kind);
 
@@ -112,6 +119,7 @@ private:
 	};
 
 	QString mountIntoImpl(const QString& owner, const QString& hostItem, const QString& url, QObject* context);
+
 	// 开窗口的共用实现：initialProps 用来满足 QML 根上的 required property
 	QString openWindowImpl(const QString& owner, const QUrl& source, const QVariantMap& initialProps, const QString& title);
 

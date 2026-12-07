@@ -62,6 +62,7 @@ DshApiClient::DshApiClient(QObject* parent)   // 只有 /api/remote.mux 一条 m
 		m_streamConnected = true;
 		m_reconnectDelayMs = 1000; // 连上即复位退避
 		qInfo().noquote() << "[DshApi] mux connected -> opening $events + workspace/follow + session/control";
+
 		// 三条常驻流（事件 / 工作区 / 会话投影）各有独立 streamId，每代连接重新生成，旧 id 才能被服务端安全回收。
 		m_eventsStreamId = nextStreamId(QStringLiteral("events"));
 		m_workspaceStreamId = nextStreamId(QStringLiteral("workspace"));
@@ -658,6 +659,7 @@ void DshApiClient::handleParsedResponse(const QString& rpcId, const QJsonDocumen
 	qInfo().noquote() << "[DshApi] HTTP response path=" << pending.path << " rpcId=" << rpcId;
 
 	const QJsonObject result = root.value(QStringLiteral("result")).toObject();
+
 	// 成功信封 { result: { ok:true, value } }，失败 { result: { ok:false, error:{ code, message } } }。
 	// 回调不在位 = 回包没人接，请求会静默永久挂起（调用方的 busy/超时全靠它兜底）。这是 bug 的指纹，
 	// 不是正常分支，所以只在真的发生时打一行 warn，别给每个回包都加日志。

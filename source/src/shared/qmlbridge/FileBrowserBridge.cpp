@@ -61,6 +61,7 @@ FileBrowserBridge::FileBrowserBridge(QObject* parent)
 	: QObject(parent)
 {
 	ensureOfficeViewerFiles();
+
 	// 接线：领域服务的通知原样转成 QML 属性通知。
 	connect(&m_service, &FileBrowserService::rootPathChanged, this, &FileBrowserBridge::rootPathChanged);
 	connect(&m_service, &FileBrowserService::currentPathChanged, this, &FileBrowserBridge::currentPathChanged);

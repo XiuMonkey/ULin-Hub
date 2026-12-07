@@ -174,6 +174,7 @@ bool UlinCoreMasterAgent::RegisterExecutor(const char* id, UlinCoreNativeExecuto
 	if (!id || !*id || !executor)
 		return false;
 	const QString executorId = QString::fromUtf8(id);
+
 	// 内置 ID 不允许被扩展覆盖。
 	if (executorId.startsWith(QStringLiteral("builtin.")))
 		return false;
@@ -330,6 +331,7 @@ void UlinCoreMasterAgent::ActivateMasterAgent()
 
 	if (m_host)
 		m_host->Takenover(true);
+
 	// 接管态不会由 DSH 的 $events ready 触发 connected，后端要自己喊一声"我准备好了"。
 	// HandleConnected 内部有一次性闸门，不会滚雪球。
 	if (m_main)
@@ -518,6 +520,7 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 			if (switchedSession && m_kernel) {
 				if (m_kernel->running())
 					m_kernel->cancel();
+
 				// Kernel 只有一个模型会话；UI 切会话时必须清掉上一会话的模型历史。
 				m_kernel->session()->clear();
 			}
@@ -818,6 +821,7 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 			.value(QStringLiteral("workspaceId")).toString();
 		m_workspaces.remove(workspaceId);
 		saveState();
+
 		// 前端工作区分组只认 workspace/follow 推来的帧，refreshSessions() 刻意不刷新分组。
 		// 这里必须补一条 remove 增量帧，否则后端虽然删了，UI 上分组还挂着
 		// （表现为"只归档了组内会话、工作区没删掉"）。
@@ -992,6 +996,7 @@ void UlinCoreMasterAgent::loadSessionLog(SessionRecord& record) const
 		return;
 
 	const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+
 	// 事件日志只存 events 数组，nextSeq 由最大 seq 推回。
 	record.events = root.value(QStringLiteral("events")).toArray();
 	int maxSeq = 0;
@@ -1175,6 +1180,7 @@ void UlinCoreMasterAgent::appendSessionEvent(const QString& type, const QJsonObj
 	QJsonObject event = data;
 	event.insert(QStringLiteral("type"), type);
 	event.insert(QStringLiteral("seq"), it->nextSeq++);
+
 	// 供历史回放计算 turn 耗时；旧事件没有该字段时按未知处理。
 	event.insert(QStringLiteral("time"), QDateTime::currentMSecsSinceEpoch());
 	it->events.append(event);
@@ -1334,6 +1340,7 @@ QString UlinCoreMasterAgent::createSessionRecord(const QString& workspaceId, con
 	record.createdAt = record.updatedAt = QDateTime::currentMSecsSinceEpoch();
 	ensureWorkspaceForSession(record);
 	m_sessions.insert(record.id, record);
+
 	// 新会话同时写索引与一条空事件日志。
 	saveSessionLog(record);
 	saveState();

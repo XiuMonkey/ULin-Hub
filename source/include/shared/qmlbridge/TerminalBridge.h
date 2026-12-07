@@ -53,21 +53,26 @@ public:
 
 	// 绑定到某个会话的终端：同会话重复调是"重新附着"，换会话则改挂到那个会话的终端上（旧终端不关）
 	void start(const QString& sessionId);
+
 	// 关块：断开附着 + terminal/close（之后 terminal/list 里就没有它了）
 	void shutdown();
 
 	Q_INVOKABLE TerminalVtModel* viewModel();
 	Q_INVOKABLE TerminalVtModel* vtModel() const { return m_vt; }
+
 	// 视图销毁（切块/收面板栏）：只断附着，**不关终端**
 	void viewGone();
+
 	// 视图键盘编好的字节 → 写队列（Terminal.flushInput 转进来）
 	void flushViewModelInput();
 
 	void attachBackend(QObject* backend);
 	QObject* backend() const { return m_backend.data(); }
+
 	// 本会话接的后端选中的是哪一面（true = 字节面）。关块/解绑那些"带 blockId 的收尾调用"
 	// 要靠它找对槽：字节面是 hostClose，页面面是 closeBlock / pageGone。
 	bool byteFace() const { return m_byteFace; }
+
 	// 把"这个块属于哪个会话"告诉本会话。自绘路径下面板**不调 start**（那会去引擎建终端），
 	// 而字节面的 hostStart(blockId, sessionId) 仍需要这个 id。
 	void noteSession(const QString& sessionId);
@@ -112,13 +117,16 @@ private:
 	// 扩展后端的两条入流（旧页面面的信号；用**字符串信号**接，扩展对象不必共享头文件）
 	void onBackendFrame(const QString& blockId, const QString& kind, int sequence, const QString& text);
 	void onBackendStatus(const QString& blockId, const QString& state, const QString& statusText, bool readOnly, const QString& title);
+
 	// 字节面的两条入流（v2，默认）：hostData 直接喂 VT；hostReady / hostExit 只改状态行
 	bool hookByteFace(QObject* backend);          // 接 3 个信号（缺 hostData 就返回 false ⇒ 回退页面面）
 	void onBackendHostData(const QByteArray& bytes);
 	void onBackendHostReady();
 	void onBackendHostExit(int code);
+
 	// 把"当前网格"告诉字节面后端（设备起终端用）。视图还没量出尺寸时用 VT 模型当前的网格。
 	void pushByteFaceGrid();
+
 	// 给后端发一个带 blockId 的调用（缺这个方法就只记一次日志，不刷屏）
 	bool invokeBackend(const char* method, const QVariantList& extraArgs);
 
@@ -126,8 +134,10 @@ private:
 	void onFrame(const QString& streamId, const QJsonObject& frame);
 	void onStreamEnded(const QString& streamId);
 	void onStreamError(const QString& streamId, const QString& code, const QString& message);
+
 	// 自绘路径：直接喂 VT 模型（不再排队等 ack —— 没有页面就没有"跟不上"这回事）
 	void feedViewModel(const QString& kind, const QString& text);
+
 	// 扩展后端路径：仍旧按"发一帧、等 ack、再发下一帧"排队
 	void enqueueFrame(const QString& kind, int sequence, const QString& text);
 	void pumpFrames();
@@ -157,8 +167,10 @@ private:
 	// 扩展后端（空 = 走内置引擎）。非空时本会话**完全不碰 terminal/***：帧来自后端的信号，
 	// 输入/尺寸/关块都转给它的槽（见 attachBackend 的契约注释）。
 	QPointer<QObject> m_backend;
+
 	// 选中了字节面（apiVersion>=2 且 3 个信号接得上）。false 且 m_backend 非空 = 页面面（兼容层）。
 	bool m_byteFace = false;
+
 	// 字节面的两条"只报一次"日志：证明"输入走 hostWrite / 输出直接 feed"（每块一次，别刷屏）
 	bool m_byteWriteLogged = false;
 	bool m_byteDataLogged = false;
@@ -177,6 +189,7 @@ private:
 
 	// 帧序（snapshot 起算；gap 判定的基准）
 	int m_sequence = -1;
+
 	// 上行 item 序（attach 流内从 1 递增：write/resize 共用）
 	int m_uplinkSequence = 0;
 	bool m_awaitSnapshot = false;
@@ -187,6 +200,7 @@ private:
 	qint64 m_pendingBytes = 0;
 	bool m_frameInFlight = false;
 	QTimer* m_frameWatchdog = nullptr;
+
 	// 附着后等 snapshot 的时限（kSnapshotWatchdogMs）：open 帧没有回执，引擎没认下这条流时
 	// 只能靠超时发现 —— 超时即 resetForNewAttachment，别让面板静默空白/只读。
 	QTimer* m_snapshotWatchdog = nullptr;
@@ -195,9 +209,11 @@ private:
 	bool m_writeInFlight = false;
 
 private Q_SLOTS:
+
 	// 这四个要能被**字符串连接**找到，所以必须是真正的槽（扩展对象是别人的 DLL，没有共享头文件）
 	void onBackendFrameSlot(const QString& blockId, const QString& kind, int sequence, const QString& text);
 	void onBackendStatusSlot(const QString& blockId, const QString& state, const QString& statusText, bool readOnly, const QString& title);
+
 	// 字节面（v2）：hostData 是裸字节，hostReady/hostExit 是状态行
 	void onBackendHostDataSlot(const QString& blockId, const QByteArray& bytes);
 	void onBackendHostReadySlot(const QString& blockId);
@@ -216,22 +232,28 @@ public:
 	void init(DshApiClient* api, MasterCoreHub* hub);
 
 	Q_INVOKABLE bool registerOn(QObject* channel, QObject* transport);
+
 	// 取某个块的会话对象（按稳定 id 复用，不存在则建）；关块才调 closeBlock
 	Q_INVOKABLE QObject* session(const QString& blockId);
 	Q_INVOKABLE void closeBlock(const QString& blockId);
 
 	Q_INVOKABLE TerminalVtModel* bindView(const QString& blockId);
+
 	// 视图收起来了（切块/收面板栏）：只解绑附着，终端进程继续跑
 	Q_INVOKABLE void viewGone(const QString& blockId);
+
 	// 视图的键盘：模型攒好的字节取出来写 PTY（terminal/write 的串行化/记账仍在会话里）
 	Q_INVOKABLE void flushInput(const QString& blockId);
+
 	// 视图量出来的网格尺寸（列/行）→ 引擎 terminal/resize
 	Q_INVOKABLE void applyGridSize(const QString& blockId, int cols, int rows);
+
 	// 面板把"这个块属于哪个会话"告诉桥。**不碰引擎**：只记下 id，扩展后端在场时顺带转成
 	// hostStart(blockId, sessionId)（字节面契约要这个参数；页面面没有对应槽，是空操作）。
 	Q_INVOKABLE void bindSession(const QString& blockId, const QString& sessionId);
 
 	Q_INVOKABLE bool bindBackend(QObject* transport);
+
 	// 当前接上的扩展后端（空 = 内置桥）。面板用它决定"装自绘视图还是给说明"。
 	Q_INVOKABLE QObject* panelTransport() const { return m_transport.data(); }
 
@@ -249,8 +271,10 @@ public:
 signals:
 	// Qt → 页面
 	void frameReady(const QString& blockId, const QString& kind, int sequence, const QString& text);
+
 	// 状态行/只读态/标题的变化（页面据此画顶部那行提示）；pageReady 后也会补发一次
 	void statusChanged(const QString& blockId, const QString& state, const QString& statusText, bool readOnly, const QString& title);
+
 	// 页面刚接上 QWebChannel：叫宿主把"这个页面属于哪个块"推过去（所有面板都会收到，幂等）
 	void pageHelloReceived();
 
@@ -264,9 +288,11 @@ private:
 	TerminalSession* findSession(const QString& blockId) const;
 	TerminalSession* ensureSession(const QString& blockId);   // 没有就建（页面绑定时也会走到）
 	void emitStatus(TerminalSession* session);
+
 	// 「把扩展后端接上/换掉」的唯一实现：registerOn 的 transport 分支与 bindBackend 共用这一份，
 	// 谁都不许再复制一遍（两份接线必然走偏）。幂等：同一个后端重复接是空操作。
 	bool attachTransport(QObject* transport);
+
 	// 「这个块的后端是哪一面」的唯一实现：有会话就听会话（它已经校验过槽/信号是否齐全），
 	// 没有会话就看后端声明的 apiVersion。关块/解绑那类收尾调用要靠它挑对槽。
 	bool transportByteFace(const QString& blockId) const;
@@ -275,10 +301,12 @@ private:
 	MasterCoreHub* m_hub = nullptr;
 	QHash<QString, TerminalSession*> m_sessions;
 	QSet<QWebChannel*> m_channels;   // 已注册过的 WebChannel（每个面板一个；同一个桥可注册到多个）
+
 	// 被扩展顶替时的替代后端（HostUi::blockBackend("terminal")）：
 	// 自绘路径下它**直接当字节来源**（默认字节面：它的 hostData 喂进各块的 VT；页面面：frameReady），
 	// 不再有页面直连它。
 	QPointer<QObject> m_transport;
+
 	// 后端声明的接口面版本（见 TerminalSession::attachBackend 的选面规则；0 = 没声明 ⇒ 页面面）
 	int m_transportApiVersion = 0;
 };

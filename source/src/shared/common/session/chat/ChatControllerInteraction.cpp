@@ -168,6 +168,7 @@ void ChatController::resetAnswerSelections()
 		const QVariantMap question = value.toMap();
 		QVariantList selected;
 		const QVariantList options = question.value(QStringLiteral("options")).toList();
+
 		// 与旧 QML 行为一致：单选且只有一个选项时默认选中。
 		if (options.size() == 1 && !question.value(QStringLiteral("multiSelect")).toBool())
 			selected.append(options.first().toMap().value(QStringLiteral("label")).toString());
@@ -201,6 +202,7 @@ void ChatController::toggleAnswerOption(int questionIndex, const QString& label)
 			selected.append(label);
 	} else {
 		selected.clear();
+
 		// 再点一次已选中的唯一选项 = 取消选择，保持旧面板行为。
 		if (at < 0)
 			selected.append(label);

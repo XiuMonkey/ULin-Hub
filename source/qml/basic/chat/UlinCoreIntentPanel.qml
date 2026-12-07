@@ -183,6 +183,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     enabled: !root.busy
                     text: ""
+
                     // 只响应真实点击：程序化回填 checked 也会触发 toggled，
                     // 用 toggled 会把界面刷新变成互相触发的写回循环。
                     checked: !row.modelData.hidden

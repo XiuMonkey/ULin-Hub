@@ -13,6 +13,7 @@
 namespace chatctl
 {
 	inline constexpr int kStreamFlushMs = 33;
+
 	// 会话行数：运行期只在**用户发消息**时判断一次；超过 60 行就收到 60。
 	// 被收掉的历史仍在 m_historyRecords 里，点「加载更多」会重新拼回来。
 	inline constexpr int kRowTrigger = 60;
@@ -73,6 +74,7 @@ namespace chatctl
 	{
 		const QJsonObject source = userMessageSource(event);
 		const QString kind = source.value(QStringLiteral("kind")).toString();
+
 		// 运行上下文 / 时间戳 / 压缩检查点都是引擎注入给模型的 user 角色消息，
 		// 不是用户输入；历史回放时必须隐藏，否则整段摘要会显示成用户气泡。
 		if (kind == QStringLiteral("runtime-context")

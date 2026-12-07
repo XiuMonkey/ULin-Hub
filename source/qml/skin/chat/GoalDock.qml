@@ -10,6 +10,7 @@ Item {
     id: root
 
     readonly property var goal: Hub.goal || ({})
+
     // DSH 的 GoalBar 不渲染 complete：完成后目标条直接消失。
     readonly property bool hasGoal: goal.id !== undefined && goal.phase !== "complete"
     readonly property string phaseText: {

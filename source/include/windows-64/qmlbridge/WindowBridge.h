@@ -18,14 +18,18 @@ class QQuickWindow;
 class WindowBridge : public QObject
 {
 	Q_OBJECT
+
 		// 最大化/全屏：标题栏要换图标、外壳要切圆角与描边
 		Q_PROPERTY(bool maximized READ isMaximized NOTIFY frameStateChanged)
 		Q_PROPERTY(bool fullScreen READ isFullScreen NOTIFY frameStateChanged)
+
 		// 最大化时系统多给的那一圈（逻辑像素）：根内容按它内缩，可见内容才落进工作区
 		Q_PROPERTY(int contentInset READ contentInset NOTIFY frameStateChanged)
+
 		// 三个窗口按钮是否交给系统处理（true = 系统负责点击/悬停/贴边吸附与 Snap Layouts，QML 只画）。
 		// 置 false 时由 QML 自己点、自己画悬停，代价是失去 Snap Layouts —— 仅作调试兜底
 		Q_PROPERTY(bool nativeWindowButtons READ nativeWindowButtons WRITE setNativeWindowButtons NOTIFY nativeWindowButtonsChanged)
+
 		// 当前是否深色主题（标题栏图标要用反色版）
 		Q_PROPERTY(bool isDark READ isDark NOTIFY themeChanged)
 
@@ -37,11 +41,14 @@ public:
 	Q_INVOKABLE void attachWindow(QObject* window);
 
 	Q_INVOKABLE void attachAuxWindow(QObject* window);
+
 	// 只把窗口补成“任务栏里可见的独立顶层窗口”，不改 m_auxWindow（单块脱出窗口用）。
 	Q_INVOKABLE void markAppWindow(QObject* window);
+
 	// 无边框副窗口的拖动/缩放交给系统 sizing loop：不逐帧写 win.x/width，避免 QML 跟手抖动。
 	Q_INVOKABLE void startWindowMove(QObject* window);
 	Q_INVOKABLE void startWindowResize(QObject* window, int edges);
+
 	// 副窗口（面板栏脱出窗口）的窗口行为：几何、最大化/还原、四边缩放。
 	// QML 只画热区和按钮，状态与几何都在 C++ 侧维护。
 	Q_INVOKABLE void auxApplyGeometry(qreal x, qreal y, qreal w, qreal h);

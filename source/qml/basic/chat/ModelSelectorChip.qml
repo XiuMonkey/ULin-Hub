@@ -49,6 +49,7 @@ Item {
                 text: Hub.currentModelName.length > 0
                     ? Hub.currentModelName
                     : qsTrId("model_none_published")
+
                 // 展开时文字加深到 textPrimary：淡灰底上保持 textSecondary 会和未展开时没区别，加深而不上色。
                 color: menu.visible ? Theme.color.textPrimary : Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
@@ -208,6 +209,7 @@ Item {
                             font.weight: Theme.font.weightBold
                             font.letterSpacing: 0.5      // 全大写英文靠字距看起来才"是一组"，而不是一个词
                             leftPadding: root.textInset
+
                             // 组间留白：不留会让组标题紧贴上一组末行（被读成副标题）或上方区块标题。
                             topPadding: groupHost.index === 0 ? 4 : 8
                             bottomPadding: 0

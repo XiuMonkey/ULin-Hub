@@ -160,6 +160,7 @@ PluginMarketController::PluginMarketController(DshApiClient* api, QObject* paren
 			setBusy(false);
 			finishTaskForPath(path, false, error);
 			qWarning().noquote() << "[Plugins] 操作失败:" << path << error;
+
 			// 构建脚本被拦截时保留 buildsBlocked 的提示，不要被通用错误盖掉。
 			if (m_blockedBuilds.isEmpty())
 				setStatus(qtTrId("plugin_action_failed_fmt").arg(error));
@@ -377,6 +378,7 @@ void PluginMarketController::applyMarketStatus(const QJsonObject& status)
 	if (!view.active) {
 		m_lastLoggedPhase.clear();
 		m_lastLoggedPercent10 = -1;
+
 		// 没有活动状态：任务都已结束 ⇒ 收起进度；任务还在（终态轮询滞后一拍）⇒ 保持现状，别闪回。
 		if (m_activeTaskCount == 0)
 			setProgress(false, -1.0, QString(), 0, false);

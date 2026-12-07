@@ -68,6 +68,10 @@ COMMENT_DIRECTIVE = re.compile(
     r"^(NOLINT|clang-format|IWYU|noqa|fallthrough|LINT|lint)\b"
 )
 
+# JS/QML 正则字面量的起始位置：这些符号后面出现 '/' 时它是正则，不是注释。
+REGEX_PREFIX = frozenset("=([{,:;!?&|+-*%^~<>")
+REGEX_KEYWORDS = re.compile(r"\b(?:return|throw|case|typeof|instanceof|in|of|new|delete|void|yield|await)\s*$")
+
 DEFAULT_MIN_DENSITY = 0.10
 DEFAULT_MAX_DENSITY = 0.30
 DEFAULT_MAX_LINE = 140
@@ -133,6 +137,33 @@ class LineScanner:
                 continue
 
             ch = line[i]
+
+            # JS/QML 正则里的 '//' 是模式的一部分（如 /^https?:\/\//i），不是注释。
+            if ch == "/" and self.ext in (".qml", ".js", ".mjs"):
+                prefix = "".join(code_chars[:i])
+                prev = next((c for c in reversed(prefix) if not c.isspace()), "")
+                if prev in REGEX_PREFIX or REGEX_KEYWORDS.search(prefix):
+                    j = i + 1
+                    in_class = False
+                    while j < length:
+                        c = line[j]
+                        if c == "\\":
+                            j += 2
+                            continue
+                        if c == "[":
+                            in_class = True
+                        elif c == "]":
+                            in_class = False
+                        elif c == "/" and not in_class:
+                            j += 1
+                            while j < length and line[j].isalpha():
+                                j += 1
+                            break
+                        j += 1
+                    code_seen = True
+                    code_chars.append(" " * (min(j, length) - i))
+                    i = min(j, length)
+                    continue
 
             if ch == "/" and i + 1 < length and line[i + 1] == "/":
                 comments.append((i, line[i + 2:]))

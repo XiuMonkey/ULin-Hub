@@ -69,8 +69,10 @@ public:
 	TerminalVt& operator=(const TerminalVt&) = delete;
 
 	void feed(const char* bytes, int len);
+
 	// 硬复位（重连取新快照前调）：清屏、清回滚、清脏行。调色板会被重放一次（硬复位会把它冲掉）。
 	void reset();
+
 	// 改网格尺寸：libvterm 按 reflow 重排折行内容（回滚历史不重排）。
 	void setSize(int rows, int cols);
 
@@ -105,22 +107,27 @@ public:
 	void keyUnichar(uint32_t codepoint, int modifiers);
 	void keySpecial(SpecialKey key, int modifiers);
 	void keyFunction(int index, int modifiers);
+
 	// 取走并清空积累的待写字节（回车/退格/方向键等生成的序列）
 	std::vector<std::string> takeKeyOutput();
 
 	int rows() const { return m_rows; }
 	int cols() const { return m_cols; }
+
 	// 可回滚的历史行数（不含屏幕本身）
 	int scrollbackLines() const { return static_cast<int>(m_scrollback.size()); }
+
 	// 0 = 贴着实时画面；n>0 = 往回收 n 行。滚在历史里时，屏幕最下面 n 行不在视口内。
 	int viewOffset() const { return m_viewOffset; }
 	void setViewOffset(int offset);
 
 	const TermCell* viewRow(int viewRow) const;
 	bool cursorVisible() const { return m_cursorVisible; }
+
 	// 光标在视口里的行；<0 或 >=rows 表示不在视口内（滚在历史里时会发生）
 	int cursorViewRow() const { return m_cursorRow + m_viewOffset; }
 	int cursorCol() const { return m_cursorCol; }
+
 	// OSC 0/2 设的窗口标题（空 = 没设过）
 	const std::string& title() const { return m_title; }
 
@@ -140,6 +147,7 @@ private:
 
 	// 视口行号 → 绝对行号（0 = 回滚历史最旧一行）；越界返回 -1
 	int absoluteLine(int viewRow) const;
+
 	// 把绝对行号对应的内容填进 m_rowBuffer（m_rowBuffer 是 mutable，所以这里能是 const）
 	void readAbsoluteLine(int line) const;
 	void applyAnsiPalette();

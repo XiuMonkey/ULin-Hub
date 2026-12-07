@@ -138,6 +138,7 @@ Item {
     }
 
     Connections {   // 窗口尺寸变化：contentItem 跟着窗口变，夹边界与上下翻转都要重算。
+
         // 不能写 target: Window.window —— attached property 只能在 Item 上求值，
         // Connections 不是 Item，Qt 会逐次报 "Window.window only supports types derived from Item"。
         target: root.topLayer

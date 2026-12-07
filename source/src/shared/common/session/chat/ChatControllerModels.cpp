@@ -79,6 +79,7 @@ void ChatController::rebuildCatalog()
 			QVariantMap row;
 			row.insert(QStringLiteral("id"), option.id);
 			row.insert(QStringLiteral("name"), option.name);
+
 			// 副标题：说明为空时退回 id
 			row.insert(QStringLiteral("description"), option.description.isEmpty() ? option.id : option.description);
 			row.insert(QStringLiteral("selected"), m_directory.current.provider == group.id && m_directory.current.model == option.id);

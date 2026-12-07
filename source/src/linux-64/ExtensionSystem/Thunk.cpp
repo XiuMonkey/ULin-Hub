@@ -102,6 +102,7 @@ void Thunk::call(const Arg* args, void* result) const
 			break;
 		case ArgType::Bool:
 		case ArgType::Int:
+
 			// ffi_type_uint8/sint32 只读低字节/低 4 字节；Arg 固定 8 字节，小端下取低地址即可。
 			values.push_back(const_cast<std::int64_t*>(&args[i].as.i));
 			break;

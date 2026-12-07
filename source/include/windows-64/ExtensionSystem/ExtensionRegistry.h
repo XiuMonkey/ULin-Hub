@@ -13,10 +13,13 @@ public:
 	explicit ExtensionRegistry(const QString& serverProfilePath = QString());
 
 	QString serverProfilePath() const;
+
 	// <profile>/node_modules
 	QString nodeModulesPath() const;
+
 	// <profile>/extensions.json
 	QString registryPath() const;
+
 	// <profile>/extensions
 	QString extensionsDir() const;
 
@@ -27,10 +30,10 @@ public:
 
 	QStringList installedExtensions() const;
 	bool saveInstalledExtensions(const QStringList& names) const;
-	// 登记一个扩展（已存在则不重复写入）；返回是否发生了写入
-	bool registerInstalled(const QString& name) const;
-	// 从清单中移除一个扩展；返回是否发生了变化
-	bool unregisterInstalled(const QString& name) const;
+
+	bool registerInstalled(const QString& name) const;  // 登记一个扩展（已存在则不重复写入）；返回是否发生了写入
+
+	bool unregisterInstalled(const QString& name) const;  // 从清单中移除一个扩展；返回是否发生了变化
 
 	// 删除扩展目录；失败时把原因写入 error
 	bool removeExtensionDirectory(const QString& name, QString* error = nullptr) const;
@@ -61,6 +64,7 @@ public:
 
 private:
 	QString m_serverProfilePath;
+
 	// cordis.patch.yml 中由 ExtensionLoader 写入的两行
 	static QString patchIdLine(const QString& name);
 	static QString patchNameLine(const QString& name);

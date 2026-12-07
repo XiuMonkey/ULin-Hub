@@ -37,15 +37,18 @@ class PluginMarketController : public QObject, public VirtualPluginMarketHost
 	Q_PROPERTY(QString pageLabel READ pageLabel NOTIFY viewChanged)
 	Q_PROPERTY(bool canPrev READ canPrev NOTIFY viewChanged)
 	Q_PROPERTY(bool canNext READ canNext NOTIFY viewChanged)
+
 	// 市场包（dshmarket）缺失时的自动安装：进度与输出
 	Q_PROPERTY(bool installing READ installing NOTIFY installChanged)
 	Q_PROPERTY(QString installStatus READ installStatus NOTIFY installChanged)
 	Q_PROPERTY(QStringList installLog READ installLog NOTIFY installChanged)
 	Q_PROPERTY(QStringList blockedBuilds READ blockedBuilds NOTIFY blockedBuildsChanged)
+
 	// 安装/更新/卸载任务：每条都有动作、目标、状态、消息、开始时间和日志。
 	// 服务端没有百分比进度，界面用 startedAt 显示已耗时，避免只剩一句“已提交”。
 	Q_PROPERTY(QVariantList installTasks READ installTasks NOTIFY installChanged)
 	Q_PROPERTY(int activeTaskCount READ activeTaskCount NOTIFY installChanged)
+
 	// 当前操作的结构化进度（轮询 /dsh-market/status；市场包自动安装时来自 pnpm 输出行）。
 	// progressPercent < 0 = 服务端没给百分比 ⇒ 界面走不定态进度条。
 	Q_PROPERTY(bool progressActive READ progressActive NOTIFY progressChanged)
@@ -53,6 +56,7 @@ class PluginMarketController : public QObject, public VirtualPluginMarketHost
 	Q_PROPERTY(QString progressText READ progressText NOTIFY progressChanged)
 	Q_PROPERTY(int progressSeconds READ progressSeconds NOTIFY progressChanged)
 	Q_PROPERTY(bool progressCancelling READ progressCancelling NOTIFY progressChanged)
+
 	// 真实阶段：0=未知 1=解析依赖 2=下载 3=链接 4=构建（界面据此画 4 段阶段条，不用假百分比）
 	Q_PROPERTY(int progressStage READ progressStage NOTIFY progressChanged)
 
@@ -114,6 +118,7 @@ signals:
 	void installChanged();
 	void progressChanged();
 	void blockedBuildsChanged();
+
 	// 市场包装好了，请宿主重启内置服务端（新插件才会被加载）。
 	// ⚠️ 本类在 common（领域层），**不许**直接 include/调用 core/ServerManager；这条信号由
 	// qmlbridge/QmlBridge 接住落地。
@@ -125,10 +130,12 @@ private:
 	void setBusy(bool busy);
 	void setStatus(const QString& text);
 	void rebuild();
+
 	// 进度面：/dsh-market/status 轮询 + pnpm 输出行解析，统一收口到 setProgress。
 	void applyMarketStatus(const QJsonObject& status);
 	void setProgress(bool active, double percent, const QString& text, int seconds, bool cancelling, int stage = 0);
 	void updateProgressPolling();
+
 	// 市场包自己的操作日志（<profile>/.dsh-market/log.ndjson）最后一条：pnpm 启动前的阶段
 	// （例如先从 GitHub 直接拉 commit 包）它不写 /status 的 progress，只能从这里拿真实阶段。
 	QString marketLogStageText() const;
@@ -139,6 +146,7 @@ private:
 	// 找不到文件就返回 false，调用方保持原行为（等引擎）。
 	bool loadLocalSnapshot();
 	void updateBaseUrl();
+
 	// /dsh-market/* 回 404 = 市场包没装：走 pnpm 自动安装（已在装 / 已存在时什么都不做）
 	void startMarketInstall();
 
@@ -185,9 +193,11 @@ private:
 	int m_pageCount = 1;
 	bool m_busy = false;
 	bool m_open = false;
+
 	// 是否已经拿到过一次 registry（打开市场时据此决定要不要重取：启动 1.8s 已预热过，
 	// 打开时再取一次只会在数据回来时触发模型 reset + 委托批量重建 ⇒ 打开后 1.5s 卡一下）。
 	bool m_haveRegistry = false;
+
 	// 404 自动安装市场包**只试一次**：引擎没有 /dsh-market/* 时，装失败会回到 registryFailed
 	// ⇒ 又触发安装 ⇒ 无限重试；而每轮 refresh 都把状态打回 plugin_loading（"正在等待最新数据"）
 	// ⇒ 界面看起来永远在等数据。加这个标记后只试一次，之后停在离线快照上。

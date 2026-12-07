@@ -339,6 +339,7 @@ Item {
         anchors.bottomMargin: bubble.visible ? 6 : 0
         spacing: 6
         visible: root.images.length > 0
+
         // 不再用 Math.max(120, …) 强行抬高行高：宽图会在 240px 宽的 tile 里
         // 上下留出大片 letterbox，看起来就像图片和下面那条消息之间隔了一大段。
         height: visible ? implicitHeight : 0

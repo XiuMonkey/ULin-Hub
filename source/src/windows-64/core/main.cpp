@@ -82,6 +82,7 @@ int main(int argc, char* argv[])
 
 	QLocalServer instanceServer;
 	instanceServer.setSocketOptions(QLocalServer::UserAccessOption);
+
 	// 监听失败不致命：锁已经保证了唯一性，只是「再点一次叫窗口」退化成静默退出。
 	instanceServer.listen(QStringLiteral("ulinhub-instance"));
 

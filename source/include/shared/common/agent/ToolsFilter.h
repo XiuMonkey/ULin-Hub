@@ -63,14 +63,19 @@ public:
 
 	// 打开面板时调：拉该会话的工具目录（没有配置文件时由插件建一份初始版）
 	void refresh(const QString& sessionId);
+
 	// 勾选变化后立即整份写回
 	void save();
+
 	// 界面上的展开/收起（纯显示，不落盘、不写 IsExpanded）
 	void toggleDirectory(const QString& directoryName);
+
 	// 单个工具勾选
 	void setToolVisible(const QString& toolName, bool visible);
+
 	// 目录头右侧那颗胶囊开关：**写配置**（折叠 = 整组对模型隐藏）
 	void setDirectoryHidden(const QString& directoryName, bool hidden);
+
 	// 全部显示 / 全部隐藏
 	void setAllVisible(bool visible);
 
@@ -106,6 +111,7 @@ private:
 	void rebuildRows();
 	void setStatus(const QString& text);
 	void setBusy(bool busy);
+
 	// 状态行文案：摘要 + （degraded 时）"服务端只答出了全局层"后缀；没有可过滤工具时换成空态文案
 	void statusSummaryOrEmpty();
 	Directory* findDirectory(const QString& name);

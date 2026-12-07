@@ -20,6 +20,7 @@ Item {
         property string iconName: ""     // 左侧 LineIcon 名；空串时整颗图标不显示
         property string label: ""        // chip 文本，超长按 maxLabelWidth 省略
         property bool accent: false      // accent 淡底 + accent 字，标记当前生效项
+
         // 中性高亮：浅灰底 + 灰字，用于“助手”这类需要强调但不抢 accent 的上下文 chip。
         property bool neutral: false
         property bool clickable: false
@@ -29,6 +30,7 @@ Item {
         implicitWidth: ctxRow.implicitWidth + 12   // 文字宽度 + 左右各 6px
         implicitHeight: 22
         radius: 5
+
         // 状态级联：neutral（中性强调）> accent（当前生效）> hover > 透明。
         color: ctx.neutral
             ? root.neutralChipBg
@@ -263,8 +265,10 @@ Item {
             anchors.top: parent.top
             implicitHeight: content.implicitHeight + root.cardPadTop + root.cardPadBottom   // 高度由内容决定，上下内边距另加
             radius: Theme.radius.composer
+
             // 皮肤可用 composerBg 单独覆盖输入卡底色，未定义时回退 panelBg。
             color: Theme.color.composerBg || Theme.color.panelBg
+
             // 浅色下输入卡边框只做很轻的分隔，别比卡片阴影还抢眼；聚焦也只加深描边。
             readonly property color restingBorder: Theme.color.composerBorder || Theme.color.border || (Theme.isDark ? "#2E3034" : "#ECEEF1")
             readonly property color activeBorder: Theme.color.composerBorderActive
@@ -336,6 +340,7 @@ Item {
 
                     Rectangle {
                         id: attachmentTile
+
                         // 待发附件模型字段：kind / name / suffix / sizeLabel / icon / preview /
                         // title / url / selector / prompt / text，由 Hub.pendingAttachments 提供。
                         required property var modelData
@@ -591,6 +596,7 @@ Item {
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.margins: 3
+
                             // 默认完全透明：只画一颗深灰叉；悬浮时铺一层浅灰半透明底，无边框。
                             color: removeHover.hovered
                                 ? (Theme.isDark ? Qt.rgba(0.80, 0.82, 0.85, 0.20)
@@ -670,10 +676,12 @@ Item {
                 TextEdit {
                     id: editor
                     objectName: "composerEditor"   // 供 UI 测试/自动化定位
+
                     // 固定顶对齐：Flickable 的 view 比单行 editor 高时，别让文字在
                     // 附件缩略图和输入行之间被居中/下沉，造成一块空档。
                     anchors.top: parent.top
                     anchors.left: parent.left
+
                     // 超高时为滚动条让出宽度
                     width: editorView.width - (editorView.needsScroll
                                                ? Theme.size.scrollbarThickness : 0)
@@ -690,6 +698,7 @@ Item {
                     selectedTextColor: Theme.color.textPrimary
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.body   // 与 SearchField 输入文字同档
+
                     // 高度等于全文高度，夹取与滚动交给外层 editorView。
                     height: contentHeight + topPadding + bottomPadding
                     onCursorRectangleChanged: editorView.ensureCursorVisible()   // 键盘/鼠标移动光标都跟随
@@ -812,6 +821,7 @@ Item {
                         anchors.centerIn: parent
                         name: "camera"
                         size: 17
+
                         // 相机的线条密度比 + 高，hover 跟着 textPrimary 会整块发黑；
                         // 只做一档轻微加深，保持和同级工具按钮同一观感。
                         color: screenshotMouse.containsMouse ? Theme.color.textSecondary : Theme.color.textTertiary
@@ -843,6 +853,7 @@ Item {
                     width: permissionRow.implicitWidth + 14   // 左右各 7px
                     height: 26
                     radius: 6
+
                     // 完全权限常驻中性高亮；其余预设只做 hover 反馈。
                     color: root.permissionIsFull
                         ? root.neutralChipBg
@@ -889,6 +900,7 @@ Item {
                     anchors.rightMargin: root.cardPadH   // 与编辑器文字右缘同列
                     anchors.verticalCenter: parent.verticalCenter
                     boxSize: Theme.size.sendButton
+
                     // 成对的明暗资源，四条路径写字面量，便于改名与检查。
                     readonly property string sendIcon: Theme.isDark
                         ? "qrc:/ULinHub/buttons/enter-btn-dark.png"
@@ -900,8 +912,10 @@ Item {
                     iconSize: Theme.size.sendButton
                     opacity: root.canSend && !root.cancelling ? 1.0 : 0.45   // 不可发送/收尾中只降低存在感，仍可点
                     circleHoverOverlay: root.canSend && !root.cancelling   // 收尾中不再给 hover 反馈
+
                     // 暗色主题圆底是白色，悬停蒙版必须用压暗色。
                     circleHoverTint: Theme.isDark ? "#000000" : "#FFFFFF"
+
                     // 文案随流式/收尾状态切换。
                     tooltip: root.cancelling
                         ? qsTrId("chat_stopping")
@@ -942,6 +956,7 @@ Item {
             const spaceAbove = chipTopScene - 8
             const below = chipPos.y + workspaceChip.height + 6
             x = Math.max(8, Math.min(root.width - width - 8, chipPos.x))
+
             // 上下都按窗口（不是 Composer 自身）计算；Composer 本身只有输入卡那么高。
             y = (spaceBelow >= menuH || spaceAbove < menuH) ? below : chipPos.y - menuH - 6
         }
@@ -987,6 +1002,7 @@ Item {
                     width: parent.width
                     height: 30
                     radius: 5
+
                     // 当前工作区（含“未分组”映射）以 activeBg 标记；hover 优先于选中态。
                     color: itemMouse.containsMouse
                         ? Theme.color.hoverBg
@@ -1126,6 +1142,7 @@ Item {
             const spaceAbove = chipTopScene - 8
             const below = chipPos.y + agentChip.height + 6
             x = Math.max(8, Math.min(root.width - width - 8, chipPos.x))
+
             // 以窗口可用高度判断上拉/下拉。
             y = (spaceBelow >= menuH || spaceAbove < menuH) ? below : chipPos.y - menuH - 6
         }
@@ -1293,10 +1310,12 @@ Item {
 
         function beginShot() {
             resetSelection()
+
             // 窗口上次关闭时可能缓存了旧内容；先透明显示，等第一帧新 QML
             // 绘制完成后再显形，避免复用上一次选区纹理造成“闪旧框”。
             opacity = 0
             const w = root.Window.window
+
             // 尚未挂到 Window 时无法确定目标屏幕，直接放弃。
             if (!w)
                 return
@@ -1513,6 +1532,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
                 anchors.topMargin: 18
+
                 // 顶部提示随阶段切换：框选中 → 选区编辑中。
                 text: screenshotWindow.selectionReady
                     ? "拖动选区移动 · 拖四角调整 · 点完成截图"
@@ -1534,6 +1554,7 @@ Item {
                 color: Theme.color.menuBg
                 border.width: 0.5
                 border.color: Theme.color.menuBorder
+
                 // 默认贴选区右下角，水平留 8px；底部放不下时改到选区上方。
                 x: Math.max(8, Math.min(shotUi.width - width - 8, shotSelection.x + shotSelection.width - width))
                 y: shotSelection.y + shotSelection.height + 10 + height > shotUi.height - 8
@@ -1642,6 +1663,7 @@ Item {
         modal: false
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
         // 相对截图按钮定位：右缘对齐、向上展开，避免被窗口底部裁掉。
         x: -width + screenshotButton.width
         y: -height - 8
@@ -1752,6 +1774,7 @@ Item {
     // 权限菜单：会话级权限预设，完全权限需二次确认
     Popup {
         id: permissionMenu
+
         // 直接以入口按钮为 parent：Popup 的 x/y 就相对按钮，不再做跨层 mapToItem。
         // 这样菜单始终贴着按钮上沿，并且水平居中在按钮正上方。
         parent: permissionButton
@@ -1806,6 +1829,7 @@ Item {
 
                         Text {
                             text: modelData.label
+
                             // 完全权限用 danger 色提示风险，其余预设用次级文字色。
                             color: Hub.permissionOptionIsFull(modelData.id)
                                 ? Theme.color.danger : Theme.color.textSecondary
@@ -2019,6 +2043,7 @@ Item {
             if (item === null)
                 return
             suppressReopen = true
+
             // 有参数提示的命令补一个空格，否则直接补上名字
             editor.text = "/" + item.name + (item.hint ? " " : "")
             editor.cursorPosition = editor.text.length

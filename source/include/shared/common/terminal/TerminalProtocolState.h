@@ -20,6 +20,7 @@ public:
 	// 附着/分离：附着时清空序号与待发字节，等下一帧快照重建基线；分离后不再接受数据帧。
 	void beginAttachment();
 	void markDetached();
+
 	// 帧序判定：快照只在等待期接受，数据帧要求序号严格递增。
 	FrameStatus acceptFrame(int sequence, bool snapshot);
 
@@ -32,6 +33,7 @@ public:
 	void requestGrid(int cols, int rows);
 	int wantedCols() const { return m_wantCols; }
 	int wantedRows() const { return m_wantRows; }
+
 	// 第一次或尺寸确实变化时返回 true，并写入 cols/rows。
 	bool takeGridChange(int* cols, int* rows);
 	void resetKnownGrid();

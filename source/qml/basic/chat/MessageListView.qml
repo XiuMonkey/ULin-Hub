@@ -13,17 +13,20 @@ ListView {
     id: list
 
     property bool followBottom: true   // 是否跟随最新消息贴底
+
     // 滚动条把手拖动中：暂停 contentY 夹取/贴底/锚点恢复，松手后统一收口。
     property bool scrollBarDragging: false
 
     // 宽度正被外层动画驱动时，不逐帧贴底，并暂停气泡阴影；由 Shell 的 messageLoader 注入。
     property bool widthAnimating: false
+
     // Shell 在拖面板栏边框时注入 true；拖动期间不锁底、不夹取，避免
     // contentY ↔ maxContentY/builtBottom 的递归绑定把主线程卡死。
     property bool widthResizing: false
 
     // 首屏/换会话先隐藏，首次贴底完成后显示；用 opacity 而非 visible，避免 ListView 停止布局。
     property bool awaitingFirstPin: false
+
     // 首次贴底前多等一个真实渲染帧：最后一条 Agent delegate 的 Markdown 高度
     // 往往在 pinStep 之后才落定，直接贴会把更早的一屏先画出来。
     property bool firstPinSettled: false
@@ -66,6 +69,7 @@ ListView {
     spacing: Theme.spacing.sectionGap
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+
     // 行数不超过 80 就全建，超过才虚拟化（加载更多后的历史浏览区间）。
     readonly property int fullBuildRowLimit: 80
     cacheBuffer: count <= fullBuildRowLimit ? 100000 : Math.round(Math.max(1600, height) * 4)   // 只设它不会真正全建，还要 pinStep() 配合
@@ -123,6 +127,7 @@ ListView {
         if (!scrollBarDragging)
             return
         scrollBarDragging = false
+
         // 只回夹上界以下：contentHeight 是估值，拿它当上界回夹会把用户拖到的位置拽回去，
         // 表现就是"松手后跳到错误位置"。落点越界交给 ListView 自己随物化收敛。
         var lo = minContentY
@@ -144,6 +149,7 @@ ListView {
 
         // 连滚以上一次的目标为起点
         var base = wheelTargetY >= 0 ? wheelTargetY : contentY
+
         // ⚠️ 本 ListView 不自动夹取 contentY，必须自己收口
         var next = Math.max(minContentY, Math.min(scrollMaxContentY, base - dy))
 
@@ -168,6 +174,7 @@ ListView {
     }
 
     topMargin: Theme.spacing.cardPadding
+
     // 连同 Shell 的两条边距，列表底到输入框顶约 12px；maxContentY 会用到这个值。
     bottomMargin: Theme.spacing.labelGap
     leftMargin: Theme.spacing.cardPadding
@@ -225,6 +232,7 @@ ListView {
         var b = builtBottom
         if (b < 0)
             return Math.max(minContentY, flickMax)
+
         // 优先用已建区域底，绝不滚进未建区域
         return Math.max(minContentY, Math.min(flickMax, b + bottomMargin - height))
     }
@@ -482,6 +490,7 @@ ListView {
     property int viewportAnchorIndex: -1
     property real viewportAnchorOffset: 0
     property bool readingSettling: false
+
     // 行内展开/收起期间冻结的 contentY：点击前后视口位置必须完全一致。
     property real rowLayoutContentY: -1
     // 用户展开/收起消息内的过程组：先退出贴底并锚定视口。
@@ -575,6 +584,7 @@ ListView {
             bottomAnchorScheduled = false
             if (!followBottom)
                 return
+
             // 优先用最后一条委托的实际底边，maxContentY 在宽度动画里可能少算一行
             var last = itemAtIndex(count - 1)
             var target = last
@@ -645,6 +655,7 @@ ListView {
         if (wasEmpty) {
             awaitingFirstPin = true
             bulkBuildPending = true
+
             // 整表重建会同步连发多次 countChanged，等这一轮结束再贴，避免逐行定位。
             Qt.callLater(list.pinToBottom)
         } else {
@@ -679,6 +690,7 @@ ListView {
         height: (Hub.olderAvailable || Hub.loadingOlder) ? 44 : 0   // header 高也会计入 contentHeight
         Rectangle {
             anchors.centerIn: parent
+
             // ⚠️ header 高度归零不会裁剪子项，胶囊中心会落在 content y=0 并压住第一条消息。
             visible: olderHeader.height > 0
             width: 132
@@ -722,6 +734,7 @@ ListView {
 
         // 挂在委托根上供气泡按 parent 读取；旧风格包没有该属性时视为 false，不会报 TypeError。
         property bool widthAnimating: list.widthAnimating
+
         // 宽度动画期间只冻结视口外的行，动画结束后统一恢复，展开/收回共用。
         property real frozenWidth: 0
         readonly property bool offscreen: rowRoot.y + rowRoot.height <= list.contentY
@@ -782,6 +795,7 @@ ListView {
             selectionHub: list
             liveElapsedText: (rowRoot.streaming || (Hub.streaming && rowRoot.index === list.count - 1))
                 ? Hub.turnElapsedText : ""
+
             // 行级标志优先；控制器仍在跑且这是最后一条 agent 时也视为流式。
             streaming: rowRoot.streaming
                 || (Hub.streaming && rowRoot.kind === "agent" && rowRoot.index === list.count - 1)

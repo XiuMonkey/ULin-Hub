@@ -191,6 +191,7 @@ void ServerManager::start(const QUrl& initialBaseUrl, QProcess* initialServerPro
 {
 	const QString appDir = QCoreApplication::applicationDirPath();
 #ifdef Q_OS_LINUX
+
 	// HGFS（VMware 共享文件夹）不支持 Unix 权限，文件恒为 0777；DSH 的 credentials 插件硬性要求
 	// .credentials.yaml 为 0600（assertOwnerOnly，无放行开关），spill 也拒绝 group/other 可写的目录。
 	// 所以服务端状态目录只能落在本地 ext4：源码/二进制/node_modules 仍在宿主，只有 credentials、
@@ -311,6 +312,7 @@ void ServerManager::stopBundledServer(const QString& reason)
 	const qint64 pid = m_serverProcess->processId();
 	if (m_serverProcess->state() == QProcess::NotRunning) {
 #ifdef Q_OS_LINUX
+
 		// node 已经退出，但它起的 shell / MCP 子进程可能还挂在原进程组里。
 		if (m_processGroup > 0)
 			::kill(-static_cast<pid_t>(m_processGroup), SIGKILL);
@@ -334,6 +336,7 @@ void ServerManager::stopBundledServer(const QString& reason)
 #endif
 	if (kTerminateGraceMs > 0 && m_serverProcess->waitForFinished(kTerminateGraceMs)) {
 #ifdef Q_OS_LINUX
+
 		// node 已经退出，但同进程组的 shell / MCP 子进程可能还在。
 		if (m_processGroup > 0)
 			::kill(-static_cast<pid_t>(m_processGroup), SIGKILL);
@@ -477,7 +480,6 @@ void ServerManager::setTakenover(bool takenover)
 		<< (takenover ? QStringLiteral("已接管（不再启动/重启内置 DSH 服务端）")
 			: QStringLiteral("已复位（内置 DSH 服务端可再次启动/重启）"));
 }
-
 
 QProcess* ServerManager::takeProcess()
 {
@@ -882,6 +884,7 @@ void ServerManager::ensureAgentPresets(const QString& profileDir)
 {
 	if (profileDir.isEmpty())
 		return;
+
 	// profiles 可以被删除/重建；preset 不能只靠一次性的手工 patch。
 	// 内置 preset 定义来自服务端自带的 dsh-web-app/presets/*.patch.yml，
 	// 每次启动像内置插件一样幂等补进 profile。

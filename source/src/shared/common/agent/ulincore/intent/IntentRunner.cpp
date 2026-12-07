@@ -198,6 +198,7 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 
 	if (m_intent.hasNative()) {
 		const QString original = m_intent.executor;
+
 		// 只有 executor 原文等于 Intent 名时才视为自执行；
 		// builtin.xxx 是独立执行器命名空间。
 		if (original == m_intent.name)

@@ -32,8 +32,7 @@ public:
 		return "内置 Agent 后端（HTTP/mux 由 DshApiClient 直接处理）";
 	}
 
-	// 内置传输不需要启动/停止扩展会话；切换只改变 MasterCoreHub 的 active 身份。
-	void ActivateMasterAgent() override;
+	void ActivateMasterAgent() override;  // 内置传输不需要启动/停止扩展会话；切换只改变 MasterCoreHub 的 active 身份。
 	void DeactivateMasterAgent() override;
 
 	// 正常情况下不会被调用；dsh 不是 takeover 后端。

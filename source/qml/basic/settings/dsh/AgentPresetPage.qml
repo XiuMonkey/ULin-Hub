@@ -106,6 +106,7 @@ Item {
         id: scroll
         anchors.fill: parent
         clip: true   // 内容比卡片高时必须裁在视口里，否则会画到卡片外面去
+
         // 给右侧滚动条留出沟槽，避免控件右边框被压在滚动条下面（同「运行时」页）。
         contentWidth: width - 12
         contentHeight: form.height + 12
@@ -132,7 +133,7 @@ Item {
                 bottomPadding: 2
             }
 
-            // Master 段：按钮显示当前 Agent 后端，下拉列表切换。
+            // Master 段：按钮显示当前主内核，下拉列表切换。
             Text {
                 text: "Master"
                 color: Theme.color.textSecondary
@@ -141,7 +142,7 @@ Item {
             }
 
             Text {
-                text: "当前 Agent 后端"
+                text: "当前主内核"
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -253,7 +254,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "切换后会改用对应的 Agent 后端；目前仅内置 DSH。"
+                text: "切换后会改用对应的主内核。列表里内置 DSH 与 ULin Core，扩展内核在扩展装载后注册进来。"
                 wrapMode: Text.WordWrap
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
@@ -513,6 +514,7 @@ Item {
             Item {
                 id: presetHost
                 width: Math.max(280, parent.width)
+
                 // 弹层完全落在父 Item 的几何范围内，避免“视觉上展开、命中测试只到 34px”，
                 // 下面几项看着能点但鼠标事件进不来。
                 implicitHeight: page.popupOpen ? 34 + popup.implicitHeight + 4 : 34
@@ -524,6 +526,7 @@ Item {
                     height: 34
                     radius: Theme.radius.control
                     color: presetMouse.containsMouse ? Theme.color.hoverBg : Theme.color.pageBg || Theme.color.panelBg
+
                     // 下拉触发按钮属于交互控件：描边走 inputBorder（官方 --dsw-alias-border-l2，10% 黑），
                     // 与语言下拉同档；卡片/面板那类被动面才用 4% 的 border。
                     border.width: 1

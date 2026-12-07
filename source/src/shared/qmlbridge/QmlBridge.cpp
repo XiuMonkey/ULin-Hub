@@ -157,14 +157,17 @@ void QmlBridge::init()
 	m_plugins = new PluginMarketController(api, this);
 	m_pluginsBridge = new PluginMarketBridge(m_plugins, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kPluginMarket, m_plugins);
+
 	// 扩展管理：工具扩展 / 客户端扩展两种来源在 ExtensionManagerPage 里合成
 	m_extensions = new ExtensionManagerPage(m_runtime->server(), m_runtime->toolHost(), this);
 	m_extensionsBridge = new ExtensionsBridge(m_extensions, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kExtensionManager, m_extensions);
+
 	// 斜杠命令（发现/过滤/执行）：命令不进模型历史，单独一层；发送分支在 sendPrompt()
 	m_commands = new CommandController(api, this);
 	m_commandsBridge = new CommandBridge(m_commands, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kCommandController, m_commands);
+
 	// /permission 切完权限后重读一次投影；命令本身是异步的，等一个小延迟让服务端先落事件。
 	ConnectionManager::instance().RegisterConnection(QStringLiteral("host.commands.executionFinished"),
 		m_commands, &CommandController::executionFinished, this, [this](bool ok, const QString&) {
@@ -257,6 +260,7 @@ void QmlBridge::init()
 	});
 	// ---- 主题切换编排 ----
 	m_theme = new ThemeController(this);
+
 	// ---- 工具过滤器：数据层与形状（含摊平的行模型）都在它自己身上，桥只负责开关面板 ----
 	m_toolsFilter = new ToolsFilter(this);
 	m_toolsFilterBridge = new ToolsFilterBridge(m_toolsFilter, this);
@@ -293,8 +297,10 @@ void QmlBridge::wireRuntime()
 		emit archivedSessionsChanged();
 		if (m_sessions)
 			m_sessions->rebuild();
+
 		// 工作区标题/归属可能随目录刷新变化：让顶栏与输入框的 currentWorkspaceTitle 重新求值。
 		emit currentSessionChanged();
+
 		// 子代理会话的标题/运行态也来自 session.list：列表重建后顶栏页签跟着重画
 		refreshPeerRoot();
 		emit peerTabsChanged();
@@ -418,6 +424,7 @@ void QmlBridge::wireChat()
 	connect(m_chat, &ChatController::cancellingChanged, this, &QmlBridge::cancellingChanged);
 	connect(m_chat, &ChatController::turnFinished, this, &QmlBridge::lastTurnEmptyChanged);
 	connect(m_chat, &ChatController::statsLineChanged, this, &QmlBridge::statsLineChanged);
+
 	// 轨迹顶部概览（轮次/步骤/工具/token/时长）：模型算好一份 map，桥只转发
 	connect(m_chat->trace(), &TraceModel::summaryChanged, this, &QmlBridge::traceSummaryChanged);
 	connect(m_chat, &ChatController::interactionChanged, this, &QmlBridge::interactionChanged);
@@ -438,6 +445,7 @@ void QmlBridge::wireChat()
 			m_peerStateTimer->start();
 	});
 	connect(m_chat, &ChatController::catalogChanged, this, &QmlBridge::modelCatalogChanged);
+
 	// 后台任务名册（引擎 job/list 流 → ChatController → QML）
 	connect(m_chat, &ChatController::jobsChanged, this, &QmlBridge::jobsChanged);
 	connect(m_chat, &ChatController::todosChanged, this, &QmlBridge::todosChanged);
@@ -686,6 +694,7 @@ void QmlBridge::beginMasterSwitch(const QString& backendId)
 	}
 	if (!known)
 		return;
+
 	// 先让遮罩和清空在下一帧画出来，再执行可能卡住 UI 的后端激活。
 	beginMasterSwitchVisual(id);
 	QTimer::singleShot(0, this, [this, id]() {
@@ -706,6 +715,7 @@ void QmlBridge::finishMasterSwitch(bool success)
 	if (success) {
 		const QString name = m_settings ? m_settings->masterBackendName() : target;
 		emit masterSwitchFinished(name.isEmpty() ? target : name);
+
 		// 等新后端扩展开关/接管稳定后，再打开它的设置面板；扩展自己的
 		// “Agent”页切换内核后，设置无需手动关开即可跟到新后端。
 		QTimer::singleShot(150, this, [this]() { emit agentSettingsRequested(); });
@@ -723,6 +733,7 @@ void QmlBridge::selectSession(const QString& sessionId)
 	m_currentSessionId = sessionId;
 	if (m_sessions)
 		m_sessions->setSelectedSession(sessionId);
+
 	// 组根按**当前会话**重算：目标是子代理就跟着父会话，否则就是自己。
 	// 父子关系来自引擎：subagentCatalog 投影优先，session.list 的 parentSessionId 兜底。
 	refreshPeerRoot();
@@ -732,6 +743,7 @@ void QmlBridge::selectSession(const QString& sessionId)
 	// 消息区换会话（清空 + 记住当前会话），再把跟随流切过去：首帧快照会由 ChatController 接收。
 	// 子代理的地址形状（parent + mode）由 ClientRuntime 从 catalog 解析，follow/page 都走 subagent address。
 	m_chat->setSession(sessionId);
+
 	// 会话级模型选择来自 session/list 行投影 modelSelection：先应用到 chip 的 override 再重拉目录，
 	// 没有记录就清掉上一会话的残留 override，chip 回到目录默认。
 	QString selProvider, selModel, selEffort;
@@ -742,9 +754,11 @@ void QmlBridge::selectSession(const QString& sessionId)
 		m_chat->applySessionModelSelection(QString(), QString(), QString());
 	m_chat->refreshModelCatalog();  // 输入区的模型/思考 chip 按会话重拉
 	m_runtime->followSession(sessionId);   // 同时会换掉 job/list 名册流
+
 	// 顺手把运行态刷一次：换到子代理/切回父会话都是"看谁在跑"的时刻，
 	// 而 session.list 的 running 是快照，启动后不再自动更新。
 	m_runtime->refreshSessionStates();
+
 	// 命令是**按 agent（会话）注册**的：换会话必须重拉，否则会拿上一个会话的命令表。
 	// 子代理会话没有 commands/list（引擎回 session/agent-busy）⇒ 清空。
 	// 组根 == 当前会话 ⇔ 目标是普通会话，只有这种才重拉。
@@ -935,6 +949,7 @@ QString QmlBridge::currentWorkspacePath() const
 	const QString cwd = catalog->cwdForSession(m_currentSessionId);
 	if (isDir(cwd))
 		return cwd;
+
 	// 默认工作区是内置服务进程的 cwd；旧注册表可能记录的是已删除的发布目录。
 	const QString fallback = QCoreApplication::applicationDirPath()
 		+ QStringLiteral("/resources/server/launch-root");
@@ -1697,6 +1712,7 @@ void QmlBridge::markdownUpdate(QObject* quickDocument, const QString& markdown)
 		const QTextDocumentFragment fragment = MarkdownSegmenter::renderFragment(chunk, state.colors);
 		QTextCursor insertCursor(document);
 		insertCursor.setPosition(qBound(0, state.stablePos, qMax(0, document->characterCount() - 1)));
+
 		// insertFragment 会把 fragment 的首块并入当前块；stable 段从空行后开始，
 		// 必须先起新块，否则标题会和上一段/下一段粘成同一块。
 		if (insertCursor.position() > 0)

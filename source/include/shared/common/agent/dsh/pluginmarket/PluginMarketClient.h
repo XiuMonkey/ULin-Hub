@@ -41,6 +41,7 @@ public:
 
 	void fetchRegistry();
 	void fetchInstalled();
+
 	// 当前操作的结构化进度（/dsh-market/status：active/phase/done/total/size/downloaded/lastLine…）。
 	// 市场包缺失时这个端点 404 —— 失败按"空回包"处理，不刷错误日志（调用方自己决定退回不定态）。
 	void fetchStatus();
@@ -64,14 +65,17 @@ signals:
 	// POST 操作成功/失败；path 用于区分具体操作
 	void operationCompleted(const QString& path);
 	void operationFailed(const QString& path, const QString& error, int status);
+
 	// pnpm 拦下的构建脚本；非空时界面应提供“允许构建脚本并重试”。
 	void buildsBlocked(const QStringList& packages);
 	void buildsApproved(const QStringList& approved);
 
 private:
 	void post(const QString& path, const QJsonObject& body);
+
 	// 诊断：拉取服务端 dshmarket 内存日志（5xx / 传输错误时自动触发）
 	void fetchDiagnosticLogs(const QString& reason);
+
 	// 由 baseUrl 只借 scheme/host/port 拼出接口地址（见实现里的说明）
 	QUrl endpointUrl(const QString& path) const;
 

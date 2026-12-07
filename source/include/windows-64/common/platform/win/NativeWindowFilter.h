@@ -27,6 +27,7 @@ public:
 
 	// 根窗口创建后调一次：补回 WS_THICKFRAME/WS_CAPTION 等样式位、关掉 Win11 系统圆角（幂等）。
 	void applyNativeStyle(QWindow* window);
+
 	// 让 DWM 画的 1px 非客户区边框跟随应用主题：补回 WS_THICKFRAME 后系统仍会画这圈边框，
 	// 默认按浅色画，暗色模式下就是窗口四周的白边。换肤时由 WindowBridge 再调一次。
 	void applyDarkMode(QWindow* window, bool dark);
@@ -34,9 +35,11 @@ public:
 	// 自绘标题栏的拖动区（QML 的 TitleBar item），为空 = 没有拖动区。
 	// 按 item 所属窗口生效：本类服务多扇窗（主窗口 + 面板栏副窗口），登记项只影响自己那扇窗。
 	void setCaptionItem(QQuickItem* item);
+
 	// 窗口按钮：落在这些 item 上不交给系统当标题栏。kind 见 WindowControlKind
 	void addWindowControl(QQuickItem* item, int kind);
 	void removeWindowControl(QQuickItem* item);
+
 	// 三个窗口按钮是否交给系统处理（true = 系统负责点击/悬停/Snap Layouts，QML 只画）。默认 false：
 	// 系统路径下关闭要按很多次才生效（Qt 会插手非客户区按钮的鼠标捕获），QML 自己点才是确定的单击；
 	// 代价是失去悬停最大化按钮的 Snap Layouts（拖标题栏到屏幕顶边仍能拿到）。
@@ -50,6 +53,7 @@ public:
 	int maximizedContentInset(const QWindow* window) const;
 
 	static QPoint cursorScreenPos();
+
 	// 左键是否**物理**按着（GetAsyncKeyState：与"谁收到 WM_LBUTTONUP"无关）
 	static bool leftButtonDown();
 
@@ -86,8 +90,10 @@ private:
 	// 只从缓存查原生句柄：本类会被 QML 绑定反复调用，绝不能在这里调 winId() 重建平台窗口。
 	quintptr cachedHandle(const QWindow* window) const;
 	QWindow* findByHwnd(void* hwnd);
+
 	// 命中该点的窗口按钮（没有则 nullptr）。只算**属于 window 这扇窗**的登记项
 	const ControlEntry* windowControlAt(QWindow* window, const QPoint& logicalPos) const;
+
 	// 返回 WM_NCHITTEST 的命中码；controlKind 回填命中的窗口按钮角色
 	qintptr hitTest(QWindow* window, const QPoint& logicalPos, int* controlKind) const;
 	void updateHoveredKind(int kind);

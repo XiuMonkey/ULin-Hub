@@ -145,7 +145,7 @@ void SessionService::clearAllSessionData(const QString& dshHome)
 	}
 
 	// 本次运行内的分组不受影响 —— 注册表活在服务端进程内存里，每次变更都会重新写盘
-	//（dsh-storage-json 的 putRecord → publish），所以"连当前运行的工作区一起清"要走 workspace/delete。
+	// （dsh-storage-json 的 putRecord → publish），所以"连当前运行的工作区一起清"要走 workspace/delete。
 	// 默认工作区不在这里补，由 ClientRuntime::resolveSessionWorkspace() 在缺分组时补建。
 	QFile::remove(dshHome + QStringLiteral("/storages/workspace.json"));
 }

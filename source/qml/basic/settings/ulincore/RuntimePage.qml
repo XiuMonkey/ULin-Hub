@@ -18,6 +18,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: footer.top
         clip: true
+
         // 给右侧滚动条留出沟槽，避免输入框右边框被压在滚动条下面。
         contentWidth: width - 12
         contentHeight: form.height + 12
@@ -65,6 +66,7 @@ Item {
                     selectionColor: Theme.color.selectionBg
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.body
+
                     // 只在自己有焦点时回写：否则 Binding 回填与用户输入会互相覆盖
                     onTextChanged: if (activeFocus) page.cfg.systemPrompt = text
                 }

@@ -41,31 +41,41 @@ class SettingsController : public QObject, public VirtualSettingsHost
 		Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 		Q_PROPERTY(QVariantList providers READ providers NOTIFY viewChanged)
 		Q_PROPERTY(QVariantList models READ models NOTIFY viewChanged)
+
 		// 目录读取失败的提供方（原版 modelListStatus 会把它们逐个列出来）
 		Q_PROPERTY(QVariantList failures READ failures NOTIFY viewChanged)
 		Q_PROPERTY(int groupCount READ groupCount NOTIFY viewChanged)
+
 		// 列表级瞬时提示（原版 modelListNotice，4 秒后自隐）
 		Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
+
 		// 表单反馈行
 		Q_PROPERTY(QString formFeedback READ formFeedback NOTIFY formFeedbackChanged)
 		Q_PROPERTY(QVariantList candidates READ candidates NOTIFY candidatesChanged)
+
 		// 导航页下标：通用 0=模型 1=Agent 预设 2=服务端 3=外观；
 		// ulincore 0=提供商 1=模型 2=运行时 3=数据 4=Agent 5=外观 6=服务
 		Q_PROPERTY(int page READ page NOTIFY pageChanged)
+
 		// Agent 预设
 		Q_PROPERTY(QVariantList agentPresets READ agentPresets NOTIFY presetsChanged)
 		Q_PROPERTY(QString defaultPresetName READ defaultPresetName NOTIFY presetsChanged)
 		Q_PROPERTY(QString presetFeedback READ presetFeedback NOTIFY presetsChanged)
-		// Agent Master：当前 Agent 后端（内置 DSH；后续后端加入这里）
+
+		// Agent Master：当前主内核（内置 DSH 与 ULin Core，其余由扩展注册后追加）
 		Q_PROPERTY(QString masterBackend READ masterBackend NOTIFY masterBackendChanged)
+
 	// true 仅覆盖 selectMasterBackend() 里 closePage() 的瞬间；QML 设置页据此跳过收回动画。
 	Q_PROPERTY(bool switchingBackend READ switchingBackend NOTIFY switchingBackendChanged)
 		Q_PROPERTY(QString masterBackendName READ masterBackendName NOTIFY masterBackendChanged)
 		Q_PROPERTY(QVariantList masterBackends READ masterBackends NOTIFY masterBackendChanged)
+
 		// 自研内核设置页（data/ulincore/settings.json）：模型、Key、系统提示词、工具线程等
 		Q_PROPERTY(QObject* ulincore READ ulincore CONSTANT)
+
 		// 服务端地址
 		Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY serverUrlChanged)
+
 		// 外观
 		// 该属性**不能**是 CONSTANT。openPage 是先 emit openChanged（QML 的 Loader 是
 		// 同步装载，ComboBox 当场绑定 languages）再 refresh → loadAppearance 填数据；
@@ -73,6 +83,7 @@ class SettingsController : public QObject, public VirtualSettingsHost
 		Q_PROPERTY(QVariantList languages READ languages NOTIFY languageChanged)
 		Q_PROPERTY(QString languageCode READ languageCode NOTIFY languageChanged)
 		Q_PROPERTY(QString appearanceFeedback READ appearanceFeedback NOTIFY languageChanged)
+
 		// DeepSeek 官方账号：getState/getProfile/getBalance，登录跳系统浏览器
 		Q_PROPERTY(QVariantMap account READ account NOTIFY accountChanged)
 		Q_PROPERTY(bool accountOpen READ accountOpen NOTIFY accountOpenChanged)
@@ -112,24 +123,33 @@ public:
 	void openPage();
 	void closePage();
 	void setPage(int page);
+
 	// 重新拉 provider 清单与凭据状态
 	void refresh();
+
 	// 保存 API key（credentials/set）；provider 为路由 id
 	void saveApiKey(const QString& provider, const QString& apiKey);
+
 	// 用当前 key（可空 = 用服务端已存/环境里的）拉候选模型
 	void discover(const QString& provider, const QString& apiKey);
+
 	// 把候选模型加进该 provider 的 models 列表
 	void addModel(const QString& provider, const QString& modelId, const QString& displayName);
+
 	// DSH 自定义提供商：写 llm-pi-ai 的 providers.<route>，并可选保存 API key。
 	void createCustomProvider(const QString& route, const QString& displayName,
 		const QString& baseUrl, const QString& api, const QString& modelId,
 		const QString& modelName, const QString& apiKey);
+
 	// 原版"新增模型"表单的一次提交（校验 → 可选写凭据 → 整份写回模型），文案用原版 qtTrId
 	void submitModelForm(const QString& provider, const QString& modelId, const QString& displayName, const QString& contextWindow, const QString& maxTokens, const QString& efforts, const QString& apiKey);
+
 	// 原版 routeHint：写回地址 + 覆盖范围提醒 + 只读提醒（ModelListPanel::routeHint）
 	QString routeHint(const QString& provider) const;
+
 	// 该路由是否 pi-ai
 	bool routeIsPiAi(const QString& provider) const;
+
 	// VirtualSettingsHost：只转调真实函数，不把实现面直接交给扩展。
 	QString SettingsMasterBackend() const override { return masterBackend(); }
 	QString SettingsServerUrl() const override { return serverUrl(); }
@@ -140,17 +160,22 @@ public:
 	void SettingsOpenPage() override { openPage(); }
 	void SettingsClosePage() override { closePage(); }
 	void SettingsSetPage(int page) override { setPage(page); }
+
 	// 删除一个模型条目（settings/mutate 里整份写回）
 	void removeModel(const QString& provider, const QString& modelId);
+
 	// Agent 预设：设为默认（settings/update）
 	void selectDefaultPreset(const QString& presetId);
 	void selectMasterBackend(const QString& backendId);
 	void refreshMasterBackends();
+
 	// 服务端地址：写入本地 SettingsStore 后请宿主重启内置服务端
 	void saveServerUrl(const QString& url);
+
 	// 外观：切语言（立即生效，无需重启）与重置风格包
 	void setLanguage(const QString& code);
 	void resetStyles();
+
 	// ---- DeepSeek 官方账号 ----
 	void openAccountPage();
 	void dismissAccountLoginHint();
@@ -172,6 +197,7 @@ signals:
 	void pageChanged();
 	void presetsChanged();
 	void masterBackendChanged();
+
 	// 后端切换请求：当前只有 DSH，占位给后续后端实现（服务/扩展在这里接管）。
 	// 在 closePage() 之前发：让外层先把“本次是切换 Agent”标出来，
 	// 这样设置页关闭时可以跳过收回动画。
@@ -183,12 +209,16 @@ signals:
 	void languageChanged();
 	void formFeedbackChanged();
 	void noticeChanged();
+
 	// 宿主据此重启内置服务端
 	void serverRestartRequested();
+
 	// 新增模型后宿主可以刷新输入区的模型选择器
 	void modelAdded(const QString& provider, const QString& modelId);
+
 	// 凭据变化后目录可见性可能变化，宿主应重拉会话模型目录
 	void modelCatalogChanged();
+
 	// 风格包已重置（`Style` 单例的磁盘包被清掉并重放），请宿主热重载 QML 侧 token。
 	// ⚠️ 本类在 common（领域层），**不许**直接调 qmlbridge 的 ThemeBridge / WindowBridge；
 	// 这条信号由 qmlbridge/QmlBridge 接住落地。

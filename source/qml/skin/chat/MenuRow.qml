@@ -16,6 +16,7 @@ Rectangle {
     // 次要行（思考档位）降一档色：档位是"当前用多深"，不是"用哪个模型"，
     // 原来两者都是 13px 近黑，一屏 7 行全是同重的黑字，视线没有落点。
     property bool muted: false
+
     // 紧凑模式：模型选择弹层用更轻的字号/行高，避免盖过输入区。
     property bool compact: false
     readonly property bool showSubtitle: subtitle.length > 0 && subtitle !== title
@@ -58,6 +59,7 @@ Rectangle {
                 text: root.title
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
+
                 // 选中时文字仍取 textPrimary：颜色留给底和对钩，文字再上色会有三处强调，
                 // 反而看不出重点。次要行正常态淡一档，选中态回到主色。
                 color: (root.muted && !root.checked) ? Theme.color.textSecondary

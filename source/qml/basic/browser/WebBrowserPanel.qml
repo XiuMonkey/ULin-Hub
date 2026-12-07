@@ -17,6 +17,7 @@ Item {
     // 应用视图 = 扩展的 harness 页面（打开时 URL 带 chrome=0，见 SupporterPlugin::openHarnessView）。
     // 只判这个标记、不判回环端口/路径：宿主不该知道扩展的服务与文件布局，扩展换服务这里也不用改。
     property bool appView: false
+
     // 由 PanelBarDock 注入的稳定块 id：网页块离开/回附后据此把当前地址写回模型。
     property string blockId: ""
 

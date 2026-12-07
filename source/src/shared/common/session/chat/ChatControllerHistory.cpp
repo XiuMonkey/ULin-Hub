@@ -72,6 +72,7 @@ void ChatController::onFollowSnapshot(const QString& sessionId, int cursor, cons
 	}
 
 	flushPending();
+
 	// 首次装载只保留最近 60 行；更早的仍在 m_historyRecords 里，靠「加载更多」翻。
 	// 同会话后续快照不再收，避免把已经翻出来的旧页裁掉。
 	const bool firstSnapshot = m_historyRecords.isEmpty();
@@ -199,6 +200,7 @@ int ChatController::trimRowsToKeep()
 void ChatController::enforceRowCap()
 {
 	const int removed = trimRowsToKeep();
+
 	// 批重建里 trimRowsToKeep 已经裁过（此时第二次调用拿不到可裁的行），
 	// 但"被裁掉的行要靠翻页取回"同样成立 —— 不补 hasMore 的话长会话的历史
 	// 就永久断在 60 行之前：顶部没有「加载更多」，后端也再没被问过。
@@ -219,12 +221,14 @@ void ChatController::enforceRowCap()
 void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceCap)
 {
 	m_messages->beginBatchRebuild();
+
 	// 从头重建会把记录里所有行重新画出来，先清"有隐藏行"的标记；若本次仍触发收束，trimRowsToKeep 会重新置 true。
 	m_rowsTrimmed = false;
 	m_turnRow = -1;   // 整表重建：行号全失效，本轮归属也要重来
 
 	QStringList types;  // 诊断用：首帧快照里有哪些事件类型（"空白"是没消息还是解析漏了，一眼可辨）
 	QSet<int> seenSeqs;
+
 	// 账本里最后一个回合边界是否还开着（只有 turn/start、还没到 turn/end）：
 	// 切走又切回时快照重放的是"仍在进行"的那一轮，必须据此恢复流式态。
 	bool turnOpen = false;
@@ -339,6 +343,7 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 				m_goalRunRow = -1;
 			}
 			m_turnIsGoalRound = true;
+
 			// 第一轮 goal 之前那一行是"创建 goal"的正常回复：把它并进同一个 goal 气泡。
 			if (m_goalRunRow < 0)
 				m_goalRunRow = m_messages->lastAgentRow();
@@ -362,6 +367,7 @@ void ChatController::applyHistoryEvent(const QJsonObject& event)
 			if (!m_messages->lastRowIsUser(text, images))
 				m_messages->appendUserWithImages(text, images);
 			m_turnRow = -1;   // 用户开口 ⇒ 上一轮到此为止（turn/start 缺失时的兜底）
+
 			// 真正的用户输入打断 goal 组
 			m_goalRoundId.clear();
 			m_goalRunRow = -1;

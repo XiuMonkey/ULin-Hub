@@ -53,6 +53,7 @@ Item {
         if (root.variant === "elevated")
             return Theme.color.textPrimary
         if (root.variant === "danger")
+
             // 红块的字色不能借用 textOnAccent：那个 token 现在跟着"官方主按钮"走
             // （light 白字 / dark 近黑字），暗色下会把红块上的字压成近黑。
             return Theme.color.dangerButtonText || Theme.color.textOnAccent

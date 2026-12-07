@@ -144,6 +144,7 @@ Item {
                     function updateGhost(pos) {
                         if (!dragGhostWindow.visible)
                             return
+
                         // 用屏幕坐标而不是面板栏内坐标：窗口是独立顶层，不受面板栏 body 的 layer/mask 裁剪。
                         const g = block.mapToGlobal(pos.x, pos.y)
                         dragGhostWindow.x = Math.round(g.x - dragGhostWindow.width / 2)

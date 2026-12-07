@@ -33,13 +33,17 @@ public:
 	explicit TerminalVtModel(QObject* parent = nullptr);
 
 	void feed(const QByteArray& bytes);
+
 	// 快照帧：xterm 序列化重放串语义上就是"整屏重画"，先硬复位再喂（调色板会被重放）
 	void feedSnapshot(const QByteArray& bytes);
+
 	// 键盘等要回写给 PTY 的字节（模型只攒着，由会话取走）
 	QByteArray takePendingInput();
 	bool hasPendingInput() const { return !m_pendingInput.isEmpty(); }
+
 	// 会话状态的镜像（QML 据此画状态行 / 只读提示）
 	void setSessionState(const QString& state, const QString& statusText, const QString& title, bool readOnly);
+
 	// 网格尺寸跟着面板走：会话把引擎侧尺寸推给引擎，这里只同步本地 VT
 	void setGridSize(int rows, int cols);
 
@@ -48,19 +52,24 @@ public:
 	Q_INVOKABLE QString rowsJson(int first, int last) const;
 
 	Q_INVOKABLE void typeText(const QString& text);
+
 	// 特殊键：name 见 TerminalVt::SpecialKey 的 kebab 名（enter/tab/backspace/escape/up/down/left/right/
 	// insert/delete/home/end/pageup/pagedown），modifiers = Shift 1 / Alt 2 / Ctrl 4 的或值
 	Q_INVOKABLE void sendKey(const QString& name, int modifiers);
+
 	// F1..F24（index 从 1 起）
 	Q_INVOKABLE void sendFunction(int index, int modifiers);
+
 	// Qt::Key_* 里映射不到名字键的那批（Backspace/Tab/Return/Enter/Escape + 方向/编辑/翻页/功能键）
 	Q_INVOKABLE void sendQtKey(int qtKey, int modifiers);
 
 	Q_INVOKABLE void scrollBy(int lines);        // 滚轮：正数 = 往历史里滚
 	Q_INVOKABLE void scrollToBottom();
 	Q_INVOKABLE void reset();
+
 	// 面板量出来的网格尺寸。**真变了才动 VT**（改尺寸会整屏重排 + 整屏重画，别每帧调）。
 	Q_INVOKABLE void resizeGrid(int rows, int cols);
+
 	// 16 个 0xRRGGBB（QML 传 "RRGGBB" 或 "#RRGGBB"；空串 = 该索引用库内置默认）
 	Q_INVOKABLE void setAnsiPalette(const QStringList& colors);
 
@@ -87,6 +96,7 @@ signals:
 	void stateChanged();
 	void statusTextChanged();
 	void readOnlyChanged();
+
 	// 攒下了要回写 PTY 的字节（会话据此取走并写 terminal/write）
 	void inputReady();
 
@@ -94,6 +104,7 @@ private:
 	// VT 状态变过之后的统一收尾：光标/脏行/回滚/标题的通知都从这里出，保证"喂完必通知"
 	void afterFeed();
 	void emitDirty();
+
 	// 库键盘表攒下的序列 → m_pendingInput（发 inputReady）
 	void collectKeyOutput();
 

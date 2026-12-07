@@ -32,6 +32,7 @@ Item {
     }
     // 仅最终 reply 的流式尾文本；thinking/tool 不走这里。
     property string replyTail: ""
+
     // 流式结尾的 Markdown part 切分；有它时代码块也按 part 实时渲染。
     property var replyTailParts: []
     property bool streaming: false
@@ -45,8 +46,10 @@ Item {
     }
     property var deliverables: []
     property var usage: ({})
+
     // 整轮耗时（turn 结束后由 C++ 写入 model 的 durationText）；空串时操作条只显示复制/用量。
     property string durationText: ""
+
     // 流式期间的实时耗时（来自 Hub.turnElapsedText），仅当前最后一条流式消息显示。
     property string liveElapsedText: ""
     readonly property int actionBarHeight: 26
@@ -202,6 +205,7 @@ Item {
     // 过程组 key 用 **blocks 下标**：流式只在尾部追加块，已有块下标稳定；若用 segment.start，
     // 前面插入/合并段时 start 变化，展开态会被重置回圆点。
     property var expandedKeys: ({})
+
     // 展开/收起前通知列表：先锚定当前视口，避免列表的贴底逻辑把刚展开的内容滚走。
     signal layoutToggled()
 
@@ -436,6 +440,7 @@ Item {
                         id: group
                         objectName: "processGroup" + block.blockData.start
                         width: parent.width
+
                         // 流式期间过程组始终可见，不受整轮行控制。
                         visible: block.blockData.kind === "process" && (root.turnExpanded || root.streaming)
 
@@ -456,6 +461,7 @@ Item {
                                 : qsTrId("chat_process_think_done"))
                         summary: ""          // 分组行没有摘要
                         running: isTail
+
                         // 过程组只做排版；内滚下沉到成员正文，否则后面的成员行会被卷进滚动区。
                         maxBodyHeight: 0
 
@@ -482,6 +488,7 @@ Item {
 
                                     iconKind: isThinking ? "think" : "tool"
                                     running: isTail
+
                                     // 没有工具到动作名的映射表，直接用工具名占同一格。
                                     // ACP 的 tool title 有时是一整条命令（账本里确实存在
                                     // name="`pwd && ls ...`" 这种），折叠行只有一行高，
@@ -503,6 +510,7 @@ Item {
                                         objectName: "bubbleText"
                                         width: parent.width
                                         height: Math.ceil(contentHeight)
+
                                         // TextEdit 不自动裁切：流式追加时 contentHeight 可能晚一帧，
                                         // 不裁会把命令正文画到下一段"思考"/工具行上。
                                         clip: true
@@ -583,6 +591,7 @@ Item {
             DeliverablesView {
                 width: inner.width
                 items: root.deliverables
+
                 // 产物只在整轮输出结束后出现：present 是在回合中间调用的，事件会先到；
                 // 流式期间先压住，避免卡片抢在正文/流式尾巴前面。
                 visible: !root.streaming && root.deliverables.length > 0

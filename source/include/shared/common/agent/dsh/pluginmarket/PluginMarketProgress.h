@@ -99,6 +99,7 @@ namespace MarketProgress
 		// 字节进度是当前这个包的，拿它当整体百分比会乱跳（真机反馈"不是真实进度"就是它），所以不算 percent。
 		if (view.total > 0 && view.done > 0)
 			view.percent = qBound(4.0, static_cast<double>(view.done) / view.total * 100.0, 96.0);
+
 		// 退回 pnpm 的人读进度行（resolved/reused/downloaded/added）
 		else
 			view.percent = percentFromPnpmLine(lastLine);

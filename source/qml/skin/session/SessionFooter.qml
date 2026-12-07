@@ -157,10 +157,13 @@ Item {
     }
 
     component FooterIconButton: IconButton {   // 底排图标按钮：尺寸与常态色一致，只有图标/提示/动作不同 —— 用内联组件收口，避免 5 份重复
+
         // 官方入口记号：扩展溢出逻辑靠它识别，官方按钮永远不搬进「更多」。
         property bool officialAction: true
+
         // 固定溢出记号：像扩展入口一样注册，但永远只出现在「更多」里，不占首屏名额。
         property bool alwaysOverflow: false
+
         // 进「更多」时展示的副标题（扩展入口的 description 同款）。
         property string description: ""
         boxSize: 27

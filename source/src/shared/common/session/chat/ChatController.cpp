@@ -217,9 +217,11 @@ void ChatController::sendRawPrompt(const QString& sessionId, const QString& text
 	beginTurn();
 	if (m_messages)
 		m_messages->appendUserWithImages(promptText, imageRefs);
+
 	// 运行期唯一一次收束判断：用户发消息时检查，行数 >60 就收到 60。
 	// 不再跟随流式事件/新增行频繁触发，避免收束和高频事件互相打架。
 	enforceRowCap();
+
 	// 快照/压缩重建可能比 prompt 先到；先记住这条本地消息，重建时按需补回。
 	m_pendingUserText = promptText;
 	m_pendingUserImages = imageRefs;
@@ -335,6 +337,7 @@ void ChatController::cancel()
 		},
 		[this](const DshApiClient::RpcError& error) {
 			qWarning().noquote() << "[Chat] session/cancel failed:" << error.code << error.message;
+
 			// 请求没送达 ⇒ 服务端不会因此收尾，别让按钮一直挂着"停止中"
 			clearCancelPending();
 			m_messages->appendSystem(qtTrId("chat_cancel_failed_fmt").arg(error.code, error.message));
@@ -368,6 +371,7 @@ void ChatController::setSession(const QString& sessionId)
 	m_goalRunRow = -1;
 	m_turnIsGoalRound = false;
 	clearCancelPending();   // 中止状态也是会话级的：旧会话的"停止中"不能跟着进新会话
+
 	// 本轮输出标志与统计行（用量小灰字）也是会话级的：前者不清会污染下一轮"空回复"判定；
 	// 后者必须从头算 —— 新会话的投影 seq 从低位重新开始，不重置的话 applyProjections 的
 	// higher-seq-wins 会把新会话的帧全丢掉，用量行从此空白。
@@ -385,6 +389,7 @@ void ChatController::setSession(const QString& sessionId)
 	m_pendingUserImages.clear();
 	m_messages->clear();
 	m_trace->clear();
+
 	// 翻页账本也是会话级的：不清的话，新会话的首帧空快照会被"空帧守卫"当噪声丢掉，
 	// 而且 m_cursor/hasMore 还是上一个会话的。
 	m_historyRecords = QJsonArray();
@@ -424,8 +429,10 @@ void ChatController::connectApi()
 	// follow 首帧快照（session/follow）与 mux 帧：本类的事件入口
 	connect(m_agentSession, &AgentSessionClient::sessionSnapshotReady, this, &ChatController::onFollowSnapshot);
 	connect(m_agentSession, &AgentSessionClient::muxFrameReceived, this, &ChatController::onMuxFrame);
+
 	// 后台任务名册（job/list 流，随 follow 会话开关；见 AgentSessionClient）
 	connect(m_agentSession, &AgentSessionClient::jobRosterReady, this, &ChatController::onJobRoster);
+
 	// session/control 的实时投影：goal/todos 变化不必等下一次 follow 快照
 	connect(m_hub, &MasterCoreHub::sessionProjectionChanged, this, &ChatController::onProjectionChanged);
 

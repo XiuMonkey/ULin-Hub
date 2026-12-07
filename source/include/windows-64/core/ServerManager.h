@@ -50,25 +50,32 @@ signals:
 
 private:
 	void startBundledServer();
+
 	// m_restarting 须先于 emit 落地，否则重启后界面一直转圈
 	void publishBaseUrl(const QUrl& url);
+
 	// 台账记 revision：只首次装，源码变了才重装
 	void ensureBuiltinPlugins(const QString& profileDir);
 	void ensureAgentPresets(const QString& profileDir);
 	bool installBuiltinPlugin(const QString& profileDir, const QString& pluginName, QString* error);
 	void launchBundledServer(const QString& nodePath, const QString& entryPath, const QString& dshEntry, const QString& cwd, const QString& dshHome);
 	void handleServerOutput();
+
 	// 服务端致命错误大多打 stderr；不接这条，启动失败时客户端毫无感知，初始化遮罩会一直挂着
 	void handleServerErrorOutput();
 	void handleServerFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 	void stopBundledServer(const QString& reason);
+
 	// 建 KillOnJobClose 的 Job Object（只建一次；失败不致命，退出时只剩 aboutToQuit 兜底）
 	bool ensureExitJob();
+
 	// 把刚起的 node 拉进 job：它之后自己起的子进程（终端 shell / MCP 服务…）会自动继承同一条规则
 	void adoptIntoExitJob(qint64 pid);
+
 	// TerminateJobObject：job 里所有进程一起结束；没有 job 时返回 false 交给 taskkill /T
 	bool terminateExitJob();
+
 	// 关句柄 ⇒ KILL_ON_JOB_CLOSE 触发，把还活着的（比如 TerminateJobObject 之后又冒出来的）一并带走
 	void closeExitJob();
 
@@ -76,8 +83,10 @@ private:
 	QString m_dshHome;
 	bool m_restarting = false;
 	QUrl m_baseUrl;
+
 	// Job Object 句柄。void* 而非 HANDLE：头文件里不拖进 windows.h（其它平台这里是空的）
 	void* m_exitJob = nullptr;
+
 	// takeProcess 把进程移交出去后就不能关 job 了（关句柄会连带杀掉别人接手的那棵进程树）
 	bool m_processHandedOff = false;
 };

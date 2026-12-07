@@ -8,9 +8,7 @@
 
 namespace ArchiveExtractor
 {
-// 后缀判断（zip/ext 之外默认不支持）
-bool isSupported(const QString& archivePath);
+bool isSupported(const QString& archivePath);  // 后缀判断（zip/ext 之外默认不支持）
 
-// 解到 destDir（不存在会自动建）。失败时 error 带原因，已解出的文件不回滚。
-bool extractTo(const QString& archivePath, const QString& destDir, QString* error);
+bool extractTo(const QString& archivePath, const QString& destDir, QString* error);  // 解到 destDir（不存在会自动建）。失败时 error 带原因，已解出的文件不回滚。
 }

@@ -60,6 +60,7 @@ namespace
 	void releaseBuiltinPack(const QString& fileBase, const QString& dir)   // 把内置语言包释放到外部目录，让用户能直接改它；旧于 exe 的外部包会被刷新，用户改过且更新的包保留
 	{
 		const QString target = QDir(dir).filePath(fileBase + QStringLiteral(".qm"));
+
 		// 外部语言包可覆盖内置包；但它是旧版释放出来的、比 exe 还旧时必须刷新，
 		// 否则改了 .ts / 重新编了 .qm，用户端仍永远读旧文案。
 		const QFileInfo targetInfo(target);

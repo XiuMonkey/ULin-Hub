@@ -1,12 +1,7 @@
 #pragma once
 
-// 客户端扩展（QPlugin DLL）的生命周期接口。
-// 命名规则：虚接口统一以 Virtual 开头；实现类保持 *Plugin（如 CodexBackendPlugin）。
-//
-// 必须全内联、无配套 .cpp，且不能派生 QObject。
-// 插件 → 宿主的导出函数见 ExtensionSystem/HostExports.h。
-// 可选退场钩子由实现类的槽 detachHost 提供（不是虚方法，避免改 vtable）：实现它 = 允许宿主安全
-// unload DLL，必须同步摘掉自己挂在宿主里的一切。
+// QPlugin 生命周期接口：虚接口以 Virtual 开头，实现类以 Plugin 结尾；必须全内联、不派生 QObject。
+// 导出函数见 HostExports.h；可选槽 detachHost 允许安全卸载 DLL，实现时需摘掉所有宿主挂载。
 
 #include <QObject>
 
@@ -15,8 +10,6 @@ class VirtualPlugin
 public:
 	virtual ~VirtualPlugin() = default;
 
-	// 挂载：ABI 握手 → 取宿主对象 → 建控件/注册服务。
-	// 会被多次调用（同名扩展二次装载会再 attach 一次），实现必须可重复挂载。
-	virtual void attachHost() = 0;
+	virtual void attachHost() = 0;  // 挂载：ABI 握手 → 取宿主对象 → 建控件/注册服务。 会被多次调用（同名扩展二次装载会再 attach 一次），实现必须可重复挂载。
 };
 Q_DECLARE_INTERFACE(VirtualPlugin, "com.ulinhub.VirtualPlugin/1.0")

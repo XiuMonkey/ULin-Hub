@@ -58,6 +58,7 @@ private:
 	QString m_followedSessionId;
 	QString m_followedParentSessionId;
 	QString m_followedMode;
+
 	// follow 愿望账：mux 重连后按它重开。
 	QString m_resumeFollowId;
 	QString m_resumeFollowParent;

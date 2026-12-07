@@ -50,6 +50,7 @@ public:
 	void closeFile();
 	void nextPage();
 	void prevPage();
+
 	// 连续滚动用：按页取文本，不改变当前页状态（QML 自己维护已加载块）。
 	QString readPage(int index) const;
 	int pageStartLineAt(int index) const;

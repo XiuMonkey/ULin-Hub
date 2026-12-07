@@ -55,6 +55,7 @@ void ChatController::onMuxFrame(const QJsonObject& frame)
 		return;   // 只渲染当前会话，避免 A 会话的输出串到 B 会话
 
 	const QJsonObject event = payload.value(QStringLiteral("event")).toObject();
+
 	// 只有"回合在干活"的事件才给看门狗续期：生命周期/状态/投影类事件会不时推来，
 	// 拿它们当存活信号会让看门狗永远不响。
 	if (m_turnActive && isTurnProgressEvent(event.value(QStringLiteral("type")).toString()))
@@ -103,6 +104,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 		// 新的一轮：下一条内容开新气泡，上一轮那行不再被续写。
 		m_turnRow = -1;
 		m_turnIsGoalRound = false;
+
 		// 回合可能已被看门狗/中止在本地提前收尾，而服务端又开了一轮（取消没生效、或工具调用后接续）：
 		// 必须重新激活，否则这一轮的输出点不亮按钮（setStreaming 的守卫会挡掉）也永远不会收尾。
 		if (!m_turnActive)
@@ -129,6 +131,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 				m_messages->addUsage(row, usage);
 		}
 		flushPending();
+
 		// 无条件关流式态：哪怕这一轮早已被本地判死（残留态），turn/end 也是官方给的"可以收手了"信号。
 		setStreaming(false);
 		if (m_turnActive)
@@ -152,24 +155,27 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 			<< "pending=" << m_pending.size();
 		const QJsonObject usage = event.value(QStringLiteral("data")).toObject()
 			.value(QStringLiteral("usage")).toObject();
+
 		// 先把流式残余结算掉：否则整段快照会被 bufferChunk 并进同一条 Pending，
 		// appendChunk 收到的是 "残余+全文"，与已画出的正文不满足相等/前缀/累积关系，
 		// MessageListModel 的去重失效，正文会被当成增量再追加一遍。
 		flushPending();
 		if (!thinking.isEmpty() || !reply.isEmpty() || !usage.isEmpty()) {
 			// 用 agentRowForTurn()（本轮那一行）：一轮里会来多条 assistant/message
-			//（每次工具调用前后各一条），它们属于同一个气泡。
+			// （每次工具调用前后各一条），它们属于同一个气泡。
 			const int row = agentRowForTurn();
 			if (!usage.isEmpty())
 				m_messages->addUsage(row, usage);
 			if (!thinking.isEmpty())
 				m_messages->replaceThinkingSnapshot(row, thinking);
 			bufferChunk(row, QStringLiteral("reply"), reply);
+
 			// 只有实际有 thinking/reply 才算可见输出；纯 usage 快照不能让等待提示提前消失。
 			if (!thinking.isEmpty() || !reply.isEmpty())
 				m_turnHadOutput = true;
 		}
 		flushPending();
+
 		// 这里刻意不 setStreaming(false) + finishTurn()：一条 assistant/message 只代表"这一段说完了"，
 		// 一轮里还有下一次工具调用与后续回复；回合结束统一由 turn/end（或看门狗）负责。
 		return;
@@ -288,6 +294,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 				m_goalRunRow = -1;
 			}
 			m_turnIsGoalRound = true;
+
 			// 第一轮 goal 之前那一行是"创建 goal"的正常回复：把它并进同一个 goal 气泡。
 			if (m_goalRunRow < 0)
 				m_goalRunRow = m_messages->lastAgentRow();
@@ -297,6 +304,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 		}
 		if (isHiddenContextUserMessage(event))
 			return;
+
 		// 服务端回显了本地消息 ⇒ 不再需要重建补回。
 		m_pendingUserText.clear();
 		m_pendingUserImages.clear();
@@ -337,6 +345,7 @@ void ChatController::applyStreamEvent(const QJsonObject& event)
 void ChatController::finishTurn()
 {
 	m_turnActive = false;
+
 	// 先结算耗时并写回本轮 Agent 行；流式态结束后 QML 会从 actionBar 读 durationText。
 	m_turnElapsedTimer->stop();
 	if (m_turnStartedAtMs > 0)

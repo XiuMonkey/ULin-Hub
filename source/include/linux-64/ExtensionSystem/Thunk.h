@@ -85,6 +85,7 @@ namespace Thunk
 
 		void* m_code = nullptr; // Windows 版生成的机器码；Linux 版恒为空
 		std::size_t m_codeSize = 0;
+
 		// Linux 版的 libffi 状态（FfiState*）；Windows 版不用它，保留字段只为两平台头文件形状一致。
 		void* m_state = nullptr;
 		QString m_errorString;

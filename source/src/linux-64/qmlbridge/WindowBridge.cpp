@@ -23,6 +23,7 @@ WindowBridge::WindowBridge(QObject* parent)
 	: QObject(parent)
 {
 	m_pointerAge.start();
+
 	// 全局只装一个过滤器：QML 里所有可拖区域共用这同一份"最近按键"状态
 	qApp->installEventFilter(this);
 
@@ -50,6 +51,7 @@ void WindowBridge::attachWindow(QObject* window)
 	if (!quickWindow || m_window == quickWindow)
 		return;
 	m_window = quickWindow;
+
 	// 换了 attach 目标后必须重接：maximized / fullScreen 属性要跟着新窗口的状态变
 	connect(m_window, &QWindow::windowStateChanged, this, &WindowBridge::frameStateChanged);
 	emit frameStateChanged();

@@ -19,6 +19,7 @@ AgentSessionClient::AgentSessionClient(MasterCoreHub* hub, DshApiClient* api, QO
 	if (!m_hub)
 		return;
 	connect(m_hub, &MasterCoreHub::connected, this, &AgentSessionClient::onConnected);
+
 	// 接管态：扩展直接调 VirtualMain::HandleSessionSnapshot / ForwardMuxFrame，通用层只做信号转发；
 	// 这里接到本类，保证接管与真实 DSH 走同一套 UI 消费入口。
 	connect(m_hub, &MasterCoreHub::sessionSnapshotReady, this, &AgentSessionClient::sessionSnapshotReady);
@@ -30,6 +31,7 @@ void AgentSessionClient::followSession(const QString& sessionId, const QString& 
 {
 	if (!m_api || sessionId.isEmpty())
 		return;
+
 	// 同一 id + 同一 address 形状不重开；但流已经断了/被关掉时不能跳过，
 	// 否则切后端后点回原会话会拿不到新的首帧快照。
 	if (sessionId == m_followedSessionId && parentSessionId == m_followedParentSessionId

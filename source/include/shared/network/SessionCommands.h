@@ -281,6 +281,7 @@ namespace SessionCommands
 		const QJsonArray& images = QJsonArray())
 	{
 		QJsonArray content;
+
 		// 与 DSH 客户端一致：图片附件在前，正文在后。
 		for (const QJsonValue& image : images)
 			content.append(image);

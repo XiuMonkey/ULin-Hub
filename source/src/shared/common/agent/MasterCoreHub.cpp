@@ -161,6 +161,7 @@ bool MasterCoreHub::activate(const QString& backendId)
 	deactivate();
 	m_activeId = id;
 	master->ActivateMasterAgent();
+
 	// 切回内置 dsh：无论扩展有没有在 Deactivate 里交还接管态，这里都清一次账。
 	if (id == QLatin1String("dsh") && m_takenover)
 		Takenover(false);
@@ -398,6 +399,7 @@ void MasterCoreHub::dispatchTakeoverCall(const QString& rpcId, const QString& me
 	pending.path = QStringLiteral("takeover:") + method;  // path 只用于日志，标明它没走过 HTTP
 	pending.onSuccess = std::move(onSuccess);
 	pending.onError = std::move(onError);
+
 	// 超时分级：session/prompt 是整回合生成的长任务，给更宽的时限，其余用普通 RPC 的时限。
 	const qint64 timeoutMs = method == QLatin1String("session/prompt")
 		? kTakeoverPromptTimeoutMs : kTakeoverCallTimeoutMs;

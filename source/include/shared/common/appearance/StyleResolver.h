@@ -1,21 +1,8 @@
 ﻿#pragma once
 
-// 分层：本文件在 common/appearance/ —— **领域层**（风格包解析、uiAbi 门控、磁盘包遮蔽/回退判定、
-// URL 缓存都在这里，与下游的 ThemeManager 同层）。它不 include 任何 QML 概念（只吐字符串 URL），
-// 可脱离 QML 引擎单测；QML 面（单例名 `Style`、类型注册、启动期 init）在 src/core/main.cpp，那边只接线。
-//
-// QML 风格包的三层覆盖（见 docs/ui-qml-migration-plan.md §2.4）：
-//  A 层 token …… ThemeBridge（颜色来自 theme-*.json，尺寸/字号来自 metrics.json）
-//  B 层部件文件 … 本类：Style.url("chat/AgentBubble.qml")，磁盘包同名文件**遮蔽**内置，没覆盖的回退内置
-//  C 层私有件 … 包内文件自己的相对 import 相对**包目录**解析（QML 引擎负责，本类不管）
-//
-// 首启把内置界面树（内置 QML 整棵树 + pack.json + metrics.json）从 qrc 增量同步到 <exe>/ui/：
-// 包内没有 → 释放；用户改过的 → 不动；用户没改而内置更新过的 → 覆盖；基线记在 release-manifest.json。
-// 升级陈旧化：磁盘包里的陈旧 QML（模型 role/属性改名）会运行期报错，所以 pack.json 带 uiAbi，与本版本
-// 的 ClientInfo::kUiAbi 不一致就**整包拒载、全部回退内置**（原因只留 m_rejectReason 与警告日志）。
-
-// QML 壳与风格包之间的契约版本定义在 common/ClientInfo.h —— 它同时被下层的
-// ThemeManager / ExtensionLoader 使用，留在桥层会让下层反向依赖 QML 桥层。
+// 风格包解析与 uiAbi 门控（领域层，不依赖 QML）：磁盘包同名文件遮蔽内置，缺的回退 qrc；首启增量同步内置树。
+// uiAbi 与 ClientInfo::kUiAbi 不符则整包拒载；包内相对 import 由 QML 引擎按包目录解析。
+// 契约版本定义在 ClientInfo.h，下层也要用，不放在桥层。
 #include "common/ClientInfo.h"
 
 #include <QHash>
@@ -29,18 +16,15 @@ class StyleResolver : public QObject
 	Q_PROPERTY(QString stylesDir READ stylesDir CONSTANT)
 
 public:
-	// 程序级唯一实例；刻意不析构 —— QML 单例注册要求它活过引擎
-	static StyleResolver& instance();
+	static StyleResolver& instance();  // 程序级唯一实例；刻意不析构 —— QML 单例注册要求它活过引擎
 
-	// 启动期（任何 QML 装载之前）调用：释放内置包 + 做 uiAbi 门控
-	void init(const QString& stylesDir);
+	void init(const QString& stylesDir);  // 启动期（任何 QML 装载之前）调用：释放内置包 + 做 uiAbi 门控
 
-	// QML 侧唯一入口：逻辑路径 -> 可加载 URL（磁盘包优先 / qrc 兜底），结果缓存
-	QString url(const QString& logicalPath) const;
-	// 重置：删掉磁盘上的包文件（含 pack.json），再重新释放内置包（theme-*.json / *.qss 不动）
-	bool reset();
-	// 重新做门控与缓存失效（用户/扩展改过磁盘包后调用）
-	void reload();
+	QString url(const QString& logicalPath) const;  // QML 侧唯一入口：逻辑路径 -> 可加载 URL（磁盘包优先 / qrc 兜底），结果缓存
+
+	bool reset();  // 重置：删掉磁盘上的包文件（含 pack.json），再重新释放内置包（theme-*.json / *.qss 不动）
+
+	void reload();  // 重新做门控与缓存失效（用户/扩展改过磁盘包后调用）
 
 	QString packVersion() const { return m_packVersion; }
 	QString stylesDir() const { return m_stylesDir; }
@@ -53,14 +37,14 @@ private:
 	StyleResolver(const StyleResolver&) = delete;
 	StyleResolver& operator=(const StyleResolver&) = delete;
 
-	// 把内置包（qrc:/qml 整棵树）释放到 stylesDir：已存在的文件不覆盖
-	void ensureDefaults() const;
-	// 读 pack.json 做 uiAbi 门控；缺文件 = 没有磁盘包（不是被拒）
-	void inspectPack();
+	void ensureDefaults() const;  // 把内置包（qrc:/qml 整棵树）释放到 stylesDir：已存在的文件不覆盖
+
+	void inspectPack();  // 读 pack.json 做 uiAbi 门控；缺文件 = 没有磁盘包（不是被拒）
 	static QString builtinUrl(const QString& logicalPath);
 
 	QString m_stylesDir;
 	mutable QHash<QString, QString> m_urlCache;
+
 	// ⚠️ 以下为解析期的内部状态（inspectPack 写、url/日志读），不是死代码 —— 对应的 QML 面已删。
 	bool m_packPresent = false;
 	bool m_packAccepted = true;

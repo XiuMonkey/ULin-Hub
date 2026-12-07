@@ -129,6 +129,7 @@ QString extractReply(const QJsonObject& event)
 IntentCallInfo extractIntentCall(const QJsonObject& event)
 {
 	IntentCallInfo info;
+
 	// 实时 mux 事件把字段放在 data；ULinCore 落盘事件放在顶层。
 	const QJsonObject data = event.value(QStringLiteral("data")).toObject();
 	const QJsonObject source = data.isEmpty() ? event : data;
@@ -149,6 +150,7 @@ IntentCallInfo extractIntentCall(const QJsonObject& event)
 IntentResultInfo extractIntentResult(const QJsonObject& event)
 {
 	IntentResultInfo info;
+
 	// 同上：实时事件在 data，ULinCore 历史事件在顶层。
 	const QJsonObject data = event.value(QStringLiteral("data")).toObject();
 	const QJsonObject source = data.isEmpty() ? event : data;

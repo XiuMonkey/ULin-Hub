@@ -98,6 +98,7 @@ Item {
     }
 
     Shortcut {   // 聚焦搜索（"键盘优先"）：窗口级快捷键，输入法打开时也生效
+
         // Cmd+K 没有 StandardKey，按平台在运行期取；QML 仍只有一份
         sequence: Qt.platform.os === "osx" ? "Meta+K" : "Ctrl+K"
         onActivated: {

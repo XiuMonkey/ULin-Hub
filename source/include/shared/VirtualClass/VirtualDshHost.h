@@ -15,8 +15,7 @@ class VirtualDshHost
 public:
 	virtual ~VirtualDshHost() = default;
 
-	// 宿主已鉴权的 HTTP 连接（带引擎会话 cookie）。
-	virtual QNetworkAccessManager* AuthenticatedHttp() = 0;
+	virtual QNetworkAccessManager* AuthenticatedHttp() = 0;  // 宿主已鉴权的 HTTP 连接（带引擎会话 cookie）。
 
 	// 服务器地址。
 	virtual QUrl ServerBaseUrl() = 0;

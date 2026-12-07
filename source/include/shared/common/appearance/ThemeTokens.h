@@ -14,6 +14,7 @@ QVariantMap spacing();
 QVariantMap size();
 QVariantMap shadow();
 QVariantMap motion();
+
 // 把 metrics.json 里 group 分组的键覆盖进 target，未出现的键保留原值
 void applyMetrics(QVariantMap& target, const QJsonObject& root, const QString& group);
 }

@@ -16,6 +16,7 @@ struct MarketPlugin
 
 	// 展示用描述：中文优先，缺省回落英文
 	QString displayDescription() const;
+
 	// 名称/分类/中英文描述任一命中关键词即算匹配（空关键词视为全部匹配）
 	bool matches(const QString& keyword) const;
 };
@@ -24,6 +25,7 @@ namespace PluginMarketModel
 {
 	// 解析 registry.plugins 数组；缺少 name 的条目会被丢弃
 	QVector<MarketPlugin> parsePlugins(const QJsonArray& registryPlugins);
+
 	// 关键词过滤：关键词先 trim，空关键词原样返回全部
 	QVector<MarketPlugin> filter(const QVector<MarketPlugin>& plugins, const QString& keyword);
 

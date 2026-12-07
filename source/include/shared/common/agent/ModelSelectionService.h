@@ -818,16 +818,22 @@ namespace ModelSelectionService
 	}
 
 	void fetch(DshApiClient* api, const QString& sessionId, const std::function<void(const SessionModelDirectory& directory)>& onLoaded, const std::function<void(const DshApiClient::RpcError& error)>& onError);
+
 	// 省略 reasoningEffort = 用提供方默认档位
 	void select(DshApiClient* api, const QString& sessionId, const ModelSelection& selection, const std::function<void(const ModelSelection& selected)>& onSelected, const std::function<void(const DshApiClient::RpcError& error)>& onError);
+
 	// 只有 modelCatalog 失败才算整体失败，其余降级为“暂时读不到”
 	void fetchView(DshApiClient* api, const std::function<void(const ServerModelView& view)>& onLoaded, const std::function<void(const DshApiClient::RpcError& error)>& onError);
+
 	// 回包只是候选清单，服务端不写配置；未注册发现时以 llm/model-discovery-rejected 失败
 	void discoverModels(DshApiClient* api, const QString& settingsNs, const QJsonObject& request, const std::function<void(const QVector<DiscoveredModel>& models)>& onLoaded, const std::function<void(const DshApiClient::RpcError& error)>& onError);
+
 	// 读-改-写整份 models 数组；apiKeyRef 非空且 recordApiKeyEnv 为真时同一次 mutate 里写入 apiKeyEnv
 	void addModel(DshApiClient* api, const ConfigurableProvider& provider, const SettingsNamespace& namespaceView, const AddModelRequest& request, const std::function<void(const SettingsNamespace& updated)>& onAdded, const std::function<void(const DshApiClient::RpcError& error)>& onError);
+
 	// 读-改-写整份数组；id 不在列表里时不写服务端，直接回报
 	void removeModel(DshApiClient* api, const ConfigurableProvider& provider, const SettingsNamespace& namespaceView, const QString& modelId, const std::function<void(const SettingsNamespace& updated)>& onRemoved, const std::function<void(const DshApiClient::RpcError& error)>& onError);
+
 	// 自定义提供商：在 llm-pi-ai 的 providers.<route> 写出一条完整 profile。
 	// 只负责写 profile；API key 由调用方按 apiKeyRef 走 credentials/set。
 	struct CustomProviderRequest

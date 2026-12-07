@@ -15,11 +15,14 @@ Item {
     property bool shown: false   // 由壳层绑到 Hub.xxx.open：true = 展开；false = 原路收回，收完（t 回 0）才卸载页面
     property url source   // 页面文件（Style.url("basic/...")）
     property real cardRadius: Theme.radius.popup
+
     // 功能性页面（设置/扩展）不需要从点击处长出来的展开/收回动画。
     property bool animate: true
+
     // 仅本次打开不播展开动画（切换 Agent 后自动打开新设置用）；关闭仍走正常收回动画。
     property bool openInstant: false
     property bool pendingOpenInstant: false
+
     // 切换 Agent 时旧设置直接收掉，不播收回动画；普通关闭仍动画。
     property bool closeInstant: false
 
@@ -178,6 +181,7 @@ Item {
                 Loader {
                     id: content
                     anchors.fill: parent
+
                     // 打开设置/扩展等重页面时不要在 GUI 线程同步构建整棵 QML 树：
                     // 否则遮罩动画第一帧就被几十毫秒的控件创建卡住。
                     asynchronous: true

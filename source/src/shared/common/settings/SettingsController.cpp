@@ -54,6 +54,7 @@ SettingsController::SettingsController(MasterCoreHub* hub, DshApiClient* api, QO
 	for (const char* key : {"name", "contact", "avatarUrl", "balanceText", "bonusText",
 		"attemptPhase", "attemptId", "usageUrl", "topUpUrl", "authorizeUrl"})
 		m_account.insert(QString::fromLatin1(key), QString());
+
 	// 语言列表必须在任何 QML 绑定之前就位：openPage() 先 emit openChanged()（QML Loader 同步装载
 	// 设置页、语言下拉当场绑定），后 refresh() → loadAppearance() 才填数据；配合 CONSTANT 属性
 	// 就会"永远空白且不报错"。
@@ -66,6 +67,7 @@ namespace
 QJsonObject accountClientMetadata()
 {
 	QJsonObject client;
+
 	// 随所有 account/* 请求上报的客户端标识（version / locale / timezoneOffsetSeconds），服务端据此做兼容与展示。
 	const QString version = QCoreApplication::applicationVersion().isEmpty()
 		? QStringLiteral("0.2.0") : QCoreApplication::applicationVersion();
@@ -164,6 +166,7 @@ void SettingsController::refreshAccount()
 			const bool signedIn = value.value(QStringLiteral("status")).toString()
 				== QLatin1String("credential-stored");
 			m_account.insert(QStringLiteral("signedIn"), signedIn);
+
 			// 登录已成功：旧提示必须自己消失，不能等用户再点开一次。
 			if (signedIn && m_accountLoginHint)
 			{
@@ -180,6 +183,7 @@ void SettingsController::refreshAccount()
 				attempt.value(QStringLiteral("phase")).toString());
 			const QString authorizeUrl = attempt.value(QStringLiteral("authorizeUrl")).toString();
 			m_account.insert(QStringLiteral("authorizeUrl"), authorizeUrl);
+
 			// 与上次不同 = 服务端起了新的登录 attempt：请宿主开浏览器；同一个 URL 不重复弹。
 			if (!authorizeUrl.isEmpty() && authorizeUrl != m_lastAuthorizeUrl)
 			{
@@ -216,6 +220,7 @@ void SettingsController::refreshAccount()
 				[this, finishOne](const QJsonObject& profileResult) {
 					const QString status = profileResult.value(QStringLiteral("status")).toString();
 					const QJsonObject profile = profileResult.value(QStringLiteral("value")).toObject();
+
 					// 只有 status=="ready" 才带 value；未就绪时保留旧值，别把姓名清成空串。
 					if (status == QLatin1String("ready"))
 					{
@@ -240,6 +245,7 @@ void SettingsController::refreshAccount()
 					{
 						const QJsonArray wallets = balanceResult.value(QStringLiteral("value")).toArray();
 						const QJsonArray bonus = balanceResult.value(QStringLiteral("bonusWallets")).toArray();
+
 						// 余额分两桶：value 是充值钱包、bonusWallets 是赠送钱包；展示合并，"bonus" 标记供界面区分。
 						QVariantList rows;
 						for (const QJsonValue& value : wallets)
@@ -278,6 +284,7 @@ void SettingsController::startAccountSignIn()
 	m_account.insert(QStringLiteral("busy"), true);
 	m_account.insert(QStringLiteral("error"), QString());
 	emit accountChanged();
+
 	// startSignIn 只负责建 attempt 并返回 authorizeUrl；真正的登录结果靠之后的 getState 轮询。
 	QJsonObject args = accountClientArgs();
 	args.insert(QStringLiteral("callbackOrigin"), m_api->baseUrl().toString());   // 浏览器登录完回跳到本机 DSH 地址
@@ -286,6 +293,7 @@ void SettingsController::startAccountSignIn()
 		[this](const QJsonObject& value) {
 			m_accountBusy = false;
 			m_account.insert(QStringLiteral("busy"), false);
+
 			// 返回的 attempt 三字段各有用途：phase 决定按钮态、authorizeUrl 用来开浏览器、id 用于取消。
 			const QJsonObject attempt = value.value(QStringLiteral("attempt")).toObject();
 			m_account.insert(QStringLiteral("attemptPhase"),
@@ -294,6 +302,7 @@ void SettingsController::startAccountSignIn()
 			m_account.insert(QStringLiteral("authorizeUrl"), authorizeUrl);
 			m_account.insert(QStringLiteral("attemptId"),
 				attempt.value(QStringLiteral("id")).toString());
+
 			// 同一 attempt 的 authorizeUrl 只开一次浏览器：与 refreshAccount() 共用 m_lastAuthorizeUrl 去重。
 			if (!authorizeUrl.isEmpty() && authorizeUrl != m_lastAuthorizeUrl)
 			{
@@ -303,6 +312,7 @@ void SettingsController::startAccountSignIn()
 				emit accountLoginHintChanged();
 			}
 			emit accountChanged();
+
 			// 没拿到 authorizeUrl 说明 attempt 还没就绪：600ms 后再问一次，别让界面空等。
 			if (authorizeUrl.isEmpty())
 				QTimer::singleShot(600, this, [this]() { refreshAccount(); });
@@ -319,6 +329,7 @@ void SettingsController::cancelAccountSignIn()
 {
 	if (!m_api)
 		return;
+
 	// attemptId 来自上一次 getState/startSignIn：为空说明本来就没有进行中的登录，省掉一次必然失败的 RPC。
 	const QString attemptId = m_account.value(QStringLiteral("attemptId")).toString();
 	if (attemptId.isEmpty())
@@ -346,6 +357,7 @@ void SettingsController::signOutAccount()
 	m_account.insert(QStringLiteral("busy"), true);
 	m_account.insert(QStringLiteral("error"), QString());
 	emit accountChanged();
+
 	// 登出后本地资料与余额一起清空：服务端只回状态，不保证再下发这些字段。
 	m_api->callMethod(QStringLiteral("account/signOut"), accountClientArgs(),
 		[this](const QJsonObject& value) {
@@ -430,6 +442,7 @@ void SettingsController::closePage()
 		return;
 
 	m_open = false;
+
 	// 丢弃"发现模型"结果：候选列表只对本次打开有效，重开时重新发现。
 	m_discovered.clear();
 	m_candidates.clear();
@@ -447,6 +460,7 @@ void SettingsController::removeModel(const QString& provider, const QString& mod
 	}
 
 	setBusy(true);
+
 	// modelId 按值捕获进两个回调：refresh() 之后 *entry 不再有效，但文案里仍要用原 id。
 	ModelSelectionService::removeModel(m_api, *entry, *ns, modelId,
 		[this, modelId](const SettingsNamespace&) {
@@ -466,6 +480,7 @@ void SettingsController::loadAgentPresets()
 		return;
 
 	m_presetFeedback.clear();
+
 	// 预设列表与选中项都以服务端为准（每行的 isDefault），本类不落本地副本。
 	AgentPresetService::fetch(m_api,
 		[this](const QVector<AgentPreset>& presets) {
@@ -539,6 +554,7 @@ QObject* SettingsController::ulincore() const
 {
 		auto& settings = UlinCore::UlinCoreSettings::instance();
 	settings.setDataDir(QCoreApplication::applicationDirPath() + QStringLiteral("/data/ulincore"));   // 数据目录跟着 exe 走：便携版与安装版都以可执行文件位置为准
+
 	// 单例由 C++ 持有：QML 不能接管所有权，否则引擎销毁时会 delete 静态对象。
 	QQmlEngine::setObjectOwnership(&settings, QQmlEngine::CppOwnership);
 	return &settings;
@@ -547,6 +563,7 @@ QObject* SettingsController::ulincore() const
 QVariantList SettingsController::masterBackends() const
 {
 	QVariantList rows;
+
 	// dsh 是内置后端，恒占第 0 项；扩展注册的后端按 id 去重后追加在后面。
 	// 列表每次现算、不缓存：扩展随时可能装载或卸载。
 	QVariantMap dsh;
@@ -632,6 +649,7 @@ void SettingsController::selectMasterBackend(const QString& backendId)
 		}
 	}
 	m_masterBackend = id;
+
 	// 切后端时关掉已打开的宿主设置弹窗：codex / workbuddy 在激活时接管设置入口，
 	// 重新点开才会挂上新后端的面板；否则旧弹窗会一直停在那里，看着像"没切换"。
 	m_switchingBackend = true;
@@ -785,6 +803,7 @@ bool SettingsController::routeIsPiAi(const QString& provider) const
 void SettingsController::writeModel(const ConfigurableProvider& provider, const SettingsNamespace& ns, const AddModelRequest& request, bool replacing)
 {
 	setFormFeedback(qtTrId("model_writing"));
+
 	// 成功文案按"覆盖已有条目 / 新增条目"区分：replacing 由 submitModelForm 事先判定。
 	ModelSelectionService::addModel(m_api, provider, ns, request,
 		[this, request, replacing](const SettingsNamespace&) {   // 参数是写入后的快照，用不上：统一 refresh() 重拉全量
@@ -891,6 +910,7 @@ void SettingsController::submitModelForm(const QString& provider, const QString&
 	request.apiKeyRef = ref;
 	request.recordApiKeyEnv = declared.isEmpty() && !ref.isEmpty();
 	setFormFeedback(qtTrId("model_writing_credential"));
+
 	// 按值拷贝 provider/namespace：*entry、*ns 指向 m_view，凭据回调回来前 refresh() 可能已换掉它。
 	const ConfigurableProvider providerCopy = *entry;
 	const SettingsNamespace nsCopy = *ns;
@@ -907,6 +927,7 @@ void SettingsController::submitModelForm(const QString& provider, const QString&
 void SettingsController::createCustomProvider(const QString& route, const QString& displayName, const QString& baseUrl, const QString& api, const QString& modelId, const QString& modelName, const QString& apiKey)
 {
 	const QString trimmedRoute = route.trimmed();
+
 	// 路由 ID 会写进 settings 与凭据引用：限定小写字母开头、短横线分段，避免与内置路由撞名或写出非法键。
 	static const QRegularExpression routePattern(QStringLiteral("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"));
 	if (!routePattern.match(trimmedRoute).hasMatch()) {
@@ -949,6 +970,7 @@ void SettingsController::createCustomProvider(const QString& route, const QStrin
 	setBusy(true);
 	setFormFeedback(QStringLiteral("正在保存提供商…"));
 	const SettingsNamespace nsCopy = *ns;   // 同 submitModelForm：ns 指向 m_view，回调期间可能失效
+
 	// 顺序固定：先建 provider 条目（失败即整体失败），再写凭据（失败只降级为"已保存但 key 未写入"）。
 	ModelSelectionService::createCustomProvider(m_api, nsCopy, request,
 		[this, request, key, nsCopy](const SettingsNamespace&) {
@@ -1032,6 +1054,7 @@ void SettingsController::refresh()
 	loadMasterBackend();
 	loadAppearance();
 	m_serverUrl = SettingsStore::serverUrl();
+
 	// 本地还没存过地址时回落到 api 实际连的地址：首次运行的设置页也要有值可显示。
 	if (m_serverUrl.isEmpty())
 		m_serverUrl = m_api->baseUrl().toString();
@@ -1061,6 +1084,7 @@ void SettingsController::refresh()
 					continue;
 
 				const QString ref = ModelSelectionService::resolveKeyRef(provider.provider, *ns, provider.settingsPath);
+
 				// ref 为空 = 这个 provider 没有可描述的凭据引用，直接跳过，别发一条必然失败的 describe。
 				if (ref.isEmpty())
 					continue;
@@ -1235,6 +1259,7 @@ void SettingsController::saveApiKey(const QString& provider, const QString& apiK
 			setBusy(false);
 			setStatus(qtTrId("model_credential_written_fmt").arg(ref));
 			refresh();  // 重新查状态：界面上的"已配置"要立刻反映出来
+
 			// 凭据写入后，原本因缺 Key 而不出现在会话模型目录里的模型会变得可用；
 			// 通知宿主立即重拉会话模型目录，避免必须切会话才看到新模型。
 			emit modelCatalogChanged();
@@ -1256,6 +1281,7 @@ void SettingsController::discover(const QString& provider, const QString& apiKey
 	}
 
 	setBusy(true);
+
 	// 发现请求同时带上表单里刚输入的 key（可能还没保存），用于临时探测模型目录。
 	const QJsonObject request = ModelSelectionService::buildDiscoveryRequest(*entry, ns, apiKey);
 	ModelSelectionService::discoverModels(m_api, entry->settingsNs, request,

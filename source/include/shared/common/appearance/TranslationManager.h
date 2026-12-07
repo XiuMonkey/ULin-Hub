@@ -53,24 +53,19 @@ namespace Translation
 	// （源码里的兜底是 key 本身，不是中文）。
 	inline QString defaultLanguageCode() { return QStringLiteral("zh_CN"); }
 
-	// 设置里保存的语言代码；空串 = 跟随系统
-	QString savedLanguageCode();
+	QString savedLanguageCode();  // 设置里保存的语言代码；空串 = 跟随系统
 	void setSavedLanguageCode(const QString& code);
 
-	// 语言代码 -> 翻译文件基名（"en" -> "ulinhub_en"）；空代码返回空串
-	QString translationFileBase(const QString& languageCode);
+	QString translationFileBase(const QString& languageCode);  // 语言代码 -> 翻译文件基名（"en" -> "ulinhub_en"）；空代码返回空串
 
-	// 该代码是否属于默认语言（中文的任意变体都算：zh、zh_CN、zh_TW）；只用于语言列表去重，不代表"无需翻译"。
-	bool isDefaultLanguage(const QString& languageCode);
+	bool isDefaultLanguage(const QString& languageCode);  // 该代码是否属于默认语言（中文的任意变体都算：zh、zh_CN、zh_TW）；只用于语言列表去重，不代表"无需翻译"。
 
 	// 从文件名列表里解析出可用语言（纯函数，便于单测）：只认 ulinhub_<code>.qm 这一种命名，同名去重、按名称排序。
 	QVector<LanguageInfo> parseAvailableLanguages(const QStringList& fileNames);
 
-	// 可选语言：源语言（中文）在最前，其余按 .qm 出现情况列出
-	QVector<LanguageInfo> availableLanguages();
+	QVector<LanguageInfo> availableLanguages();  // 可选语言：源语言（中文）在最前，其余按 .qm 出现情况列出
 
-	// 安装初始翻译。main 里在 QApplication 之后、创建窗口之前调用。
-	void init();
+	void init();  // 安装初始翻译。main 里在 QApplication 之后、创建窗口之前调用。
 
 	// 立即切换语言（免重启）；languageCode 为空表示跟随系统。返回是否真的换了（没找到对应 .qm 时会退回源语言并返回 false）。
 	bool apply(const QString& languageCode);

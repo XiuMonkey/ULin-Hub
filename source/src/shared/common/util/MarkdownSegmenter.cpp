@@ -168,6 +168,7 @@ namespace
 		base.setPixelSize(13);
 		document.setDefaultFont(base);
 		document.setDocumentMargin(0);
+
 		// Web markdown list：padding-left:18px。QTextListFormat 的 indent 以这里为 1 个单位。
 		document.setIndentWidth(18);
 

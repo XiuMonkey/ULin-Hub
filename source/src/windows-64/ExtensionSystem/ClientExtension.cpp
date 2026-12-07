@@ -27,9 +27,11 @@ namespace ClientExtension
 
 		// 卸载时删不掉的目录留此标记，下次启动由 sweepPendingRemovals() 清掉
 		const char* const kPendingRemovalMarker = ".pending-removal";
+
 		// 插件可选槽"我要退场了"：元对象层字符串契约（非接口方法），invoke 后宿主不再用插件的任何对象；
 		// 老插件没有它也不踩空 vtable 槽位
 		const char* const kDetachSlot = "detachHost()";
+
 		// 可选槽：attachHost() 之前推一次本扩展的安装目录名；架空舞台要求 owner 等于安装名才能校验所有权、
 		// 卸载时收回它占的台，插件不必硬编码名字
 		const char* const kIdentitySlot = "setHostIdentity(QString)";

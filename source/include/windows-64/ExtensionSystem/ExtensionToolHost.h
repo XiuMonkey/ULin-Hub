@@ -1,18 +1,7 @@
 #pragma once
 
-// 扩展工具宿主：把「DSH 服务端插件 → 命名管道 → 客户端 DllCaller」这条链补全。
-// 服务端插件（node）与 DLL（Qt 客户端进程）之间走 \\.\pipe\ulinhub-bridge 上的行式 JSON：
-//  {"id":1,"tool":"my_tool","args":{...}} → {"id":1,"ok":true,"result":{...}}
-// 本类负责其中的调度：
-//  bridge.requestReceived ──▶ 本类 ──▶ 专用线程池 ──▶ DllCaller::callTool ──▶ 回投 GUI 线程 ──▶ bridge.sendResponse
-// 线程契约（改之前先读）：
-//  · 本对象、bridge 的监听/停止、DllCaller 的装载/卸载，都只在 GUI 线程；
-//  · 工作线程只调 DllCaller::callTool —— 它自带 per-DLL runMutex（同 DLL 串行）与
-//  inFlight 计数（卸载时等在途归零），所以工作线程不需要再串行化；
-//  · 结果一律回投 GUI 线程再写 socket（QLocalSocket 属于 GUI 线程，且 HostExports 也
-//  只允许主线程碰宿主对象）；
-//  · 停止/重载：先停收 → 清队列 → 等在执行的任务结束 → 才卸 DLL（顺序反了会卸掉
-//  正在执行的库）。
+// 补全「DSH 插件 → 命名管道 → DllCaller」的调用链：GUI 线程调度，工作线程只调 callTool，结果回投 GUI 写 socket。
+// 停止/重载顺序：停收 → 清队列 → 等在途 → 卸 DLL；QLocalSocket 与 HostExports 均要求 GUI 线程。
 
 #include "ExtensionSystem/DllCaller.h"
 
@@ -39,12 +28,10 @@ public:
 	// 先装载已安装扩展的描述/DLL，再启动管道监听。失败返回 false，原因见 errorString。
 	// 幂等：已运行则直接返回 true。
 	bool start(const QString& profileDir, const QString& pipeName = QStringLiteral("ulinhub-bridge"));
-	// 停收 + 清队列 + 等在执行的任务（上限 kDrainTimeoutMs）→ 关管道。幂等。
-	void stop();
 
-	// 扩展安装/移除后重扫 profile：暂停收新请求 → 等在途 → 卸全部 → 重新装载 → 恢复。
-	// 会短暂阻塞 GUI 线程（卸载本身还要等在途调用归零，见 DllCaller::unloadLibrary）。
-	void reload();
+	void stop();  // 停收 + 清队列 + 等在执行的任务（上限 kDrainTimeoutMs）→ 关管道。幂等。
+
+	void reload();  // 扩展安装/移除后重扫 profile：暂停收新请求 → 等在途 → 卸全部 → 重新装载 → 恢复。 会短暂阻塞 GUI 线程（卸载本身还要等在途调用归零，见 DllCaller::unloadLibrary）。
 
 	// 移除某个扩展前调用：卸载它的 DLL 并释放文件占用（Windows 不释放就删不掉目录）。
 	// 返回 false = 该扩展本来就没被装载（不算错误，调用方照常删目录即可）。
@@ -52,20 +39,20 @@ public:
 
 	bool isRunning() const { return m_running; }
 	QString errorString() const { return m_error; }
-	// 当前已装载扩展暴露的工具名（诊断/测试用；加锁读）
-	QStringList loadedTools() const;
-	// 已提交、还没回包的请求数（诊断用）
-	int inFlight() const;
+
+	QStringList loadedTools() const;  // 当前已装载扩展暴露的工具名（诊断/测试用；加锁读）
+
+	int inFlight() const;  // 已提交、还没回包的请求数（诊断用）
 
 private:
 	void onRequestReceived(int id, const QString& tool, const QJsonObject& args, QLocalSocket* socket);
 	void respond(int id, bool ok, const QJsonObject& result, const QString& error, const QPointer<QLocalSocket>& socket);
-	// 清掉还没开始的、等在执行的；返回是否在时限内排空
-	bool drainPending();
+
+	bool drainPending();  // 清掉还没开始的、等在执行的；返回是否在时限内排空
 
 	static constexpr int kDrainTimeoutMs = 3000;
-	// 专用池上限：不同 DLL/COM 之间并行；同一个 DLL 仍由 DllCaller 的 runMutex 串行。
-	static constexpr int kMaxThreads = 6;
+
+	static constexpr int kMaxThreads = 6;  // 专用池上限：不同 DLL/COM 之间并行；同一个 DLL 仍由 DllCaller 的 runMutex 串行。
 
 	DshNamedPipeBridge* m_bridge = nullptr;
 	DllCaller m_caller;

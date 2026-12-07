@@ -355,6 +355,7 @@ void UlinCoreKernel::addIntent(const Intent& intent, bool persist)
 {
 	if (intent.name.trimmed().isEmpty())
 		return;
+
 	// 先写内存；需要持久化且配置了路径时再落盘。
 	m_intents.add(intent);
 	if (persist && !m_intentsPath.isEmpty()) {

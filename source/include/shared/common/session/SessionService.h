@@ -4,6 +4,7 @@
 // session.create、标题回填、清空 DSH home 会话数据。回调都在主线程触发（DshApiClient 的回调本来就在主线程）。
 
 #include "common/session/SessionCatalog.h"
+
 // 回调签名用到 DshApiClient::RpcError（嵌套类型），因此需要完整定义
 #include "common/agent/dsh/DshApiClient.h"
 
@@ -19,8 +20,7 @@ public:
 		const std::function<void(const QString& autoSelectSessionId)>& onReady,
 		const std::function<void(const DshApiClient::RpcError& error)>& onError);
 
-	// 新建会话；成功后回调新建出的 sessionId
-	static void createSession(DshApiClient* api, const QString& workspaceId,
+	static void createSession(DshApiClient* api, const QString& workspaceId,  // 新建会话；成功后回调新建出的 sessionId
 		const std::function<void(const QString& sessionId)>& onCreated,
 		const std::function<void(const DshApiClient::RpcError& error)>& onError);
 

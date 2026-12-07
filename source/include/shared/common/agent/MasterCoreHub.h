@@ -46,6 +46,7 @@ public:
 
 	// owner = 扩展安装目录名；同一 id 重复注册以最后一次为准。
 	bool registerAgent(const QString& owner, QObject* agent);
+
 	// 宿主内置 core（dsh / ulincore）：允许任意 id，不参与扩展 owner 卸载。
 	bool registerBuiltinAgent(QObject* agent);
 	void unregisterOwner(const QString& owner);
@@ -103,6 +104,7 @@ public:
 	void notifySessionProjections(const QString& sessionId, int asOfSeq, const QJsonObject& values);
 	void notifySessionControlBaseline(const QJsonObject& projectionsBySession);
 	void notifySessionProjectionChanged(const QString& sessionId, const QString& key, const QJsonValue& value, int seq);
+
 	// pinnedSessionIds 是 DSH workspace/follow 的置顶集合；通用注入入口没有这一项，按空集合走。
 	void notifyWorkspaceSnapshot(const QJsonArray& items, const QJsonArray& archivedSessionIds, const QJsonArray& pinnedSessionIds);
 	void notifyWorkspaceUpserted(const QJsonObject& workspace);
@@ -121,12 +123,15 @@ public:
 signals:
 	void registeredChanged();
 	void activeChanged(const QString& backendId);
+
 	// 宿主内部信号：宿主靠它停掉内置 DSH 进程、关掉三条 DSH 专属旁路；插件 ↔ 宿主不走信号
 	void takeoverChanged(bool takenover);
 	void connected();
 	void muxFrameReceived(const QJsonObject& frame);
+
 	// workspace/follow 的 baseline：items + 归档集合 + **有序**置顶集合（pinnedSessionIds，最近置顶的在前）。
 	void workspaceSnapshotReady(const QJsonArray& items, const QJsonArray& archivedSessionIds, const QJsonArray& pinnedSessionIds);
+
 	// workspace/follow 的增量帧：order / archived / pinned 都是**整体替换**（服务端每次给完整集合）
 	void workspaceUpserted(const QJsonObject& workspace);
 	void workspaceRemoved(const QString& workspaceId);
@@ -163,14 +168,18 @@ private:
 
 	// 取登记为接收端的扩展根对象（kApiSink）；每次现取，插件可能已被卸载或被顶掉
 	VirtualApiSink* apiSink() const;
+
 	// 把请求交给扩展；返回 false = 无接收端，调用方应当场把这条请求失败掉
 	bool sendToSink(const QString& rpcId, const QString& method, const QJsonValue& args);
+
 	// 接管路径的一元 RPC 入口：回调留在 m_pending
 	void dispatchTakeoverCall(const QString& rpcId, const QString& method, const QJsonValue& args,
 		std::function<void(const QJsonValue&)> onSuccess,
 		std::function<void(const QString& code, const QString& message)> onError);
+
 	// 按 rpcId 取出挂着的一条请求并用错误收尾；不在表里返回 false
 	bool failPending(const QString& rpcId, const QString& code, const QString& message);
+
 	// 交还后端时把所有挂着的接管请求失败掉
 	void failTakeoverPending(const QString& code, const QString& message);
 	void sweepTakeoverTimeouts();
@@ -184,6 +193,7 @@ private:
 
 	// 接管态出站请求的回填时限：扩展不回填时不能让调用方永久挂起。
 	static constexpr qint64 kTakeoverCallTimeoutMs = 120000;
+
 	// session/prompt 是唯一允许长时间运行的接管调用。
 	static constexpr qint64 kTakeoverPromptTimeoutMs = 600000;
 
@@ -196,6 +206,7 @@ private:
 	QString m_currentSessionId;
 
 	bool m_takenover = false;
+
 	// 本类作为 kMainWindow（VirtualMain）时，"已连接"是否已经发过 —— 见 HandleConnected
 	bool m_injectConnectedEmitted = false;
 	bool m_destroyed = false;

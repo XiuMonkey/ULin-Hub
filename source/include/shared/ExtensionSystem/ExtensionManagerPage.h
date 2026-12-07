@@ -40,6 +40,7 @@ class ExtensionManagerPage : public QObject, public VirtualExtensionHost
 		Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 		Q_PROPERTY(int selectedIndex READ selectedIndex WRITE setSelectedIndex NOTIFY selectedIndexChanged)
 		Q_PROPERTY(bool canRemove READ canRemove NOTIFY selectedIndexChanged)
+
 		// 非空 = 刚才的改动要重启才完全生效（工具扩展重启服务端；客户端扩展重启应用）
 		Q_PROPERTY(QString restartHint READ restartHint NOTIFY restartHintChanged)
 
@@ -61,14 +62,19 @@ public:
 
 	void openPage();
 	void closePage();
+
 	// 重新扫两种来源，重建列表与状态行（原版 refresh）
 	void refresh();
+
 	// 选一个 .ext 文件并后台安装；正在装时直接忽略（原版 installExtension）
 	void installFromFile();
+
 	// 移除当前选中项 —— QML 负责先弹确认；返回是否真的执行了移除
 	bool removeSelected();
+
 	// 清理 cordis.patch.yml 里指向不存在包的残留（原版 cleanupResiduals）
 	void cleanupResiduals();
+
 	// 工具扩展的增删要重启内置服务端才生效
 	void restartServer();
 
@@ -98,6 +104,7 @@ private:
 	void setStatus(const QString& text);
 	void setBusy(bool busy);
 	void setRestartHint(const QString& hint);
+
 	// profile 路径要等 ServerManager 启动过才有值（m_dshHome 在 startBundledServer 里赋值），故每次现算、不缓存成成员
 	ExtensionRegistry registry() const;
 	QString kindLabel(const QString& kind) const;

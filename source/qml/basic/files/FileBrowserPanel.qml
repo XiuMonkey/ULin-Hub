@@ -52,6 +52,7 @@ Item {
     }
 
     readonly property string language: page.languageOf(FileBrowser.fileName)
+
     // 办公文档：类型与提取文本都有才算办公模式；PDF 字节就绪才走原版预览，否则降级成纯文本。
     readonly property bool officeMode: FileBrowser.officeKind.length > 0
         && FileBrowser.officeText.length > 0

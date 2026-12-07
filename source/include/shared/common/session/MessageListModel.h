@@ -71,25 +71,32 @@ public:
 	};
 	int appendUser(const QString& text);
 	int appendUserWithImages(const QString& text, const QVector<ImageRef>& images);
+
 	// 最后一行是否就是这条用户消息（历史重建时去重用，避免同一 prompt 插两次）
 	bool lastRowIsUser(const QString& text, const QVector<ImageRef>& images) const;
+
 	// 历史重建后确认某条用户消息是否已经能从记录里画出来；没有就由 ChatController
 	// 把本地刚发送的那条补回末尾，避免“开始输出后用户消息被吞”。
 	bool containsUser(const QString& text) const;
 	int appendSystem(const QString& text);
+
 	// 建一条空 Agent 消息（流式往里填）；返回行号
 	int appendAgent();
 
 	// 流式/历史共用的追加入口：type = "thinking" | "reply" | "toolCall" | "toolResult"
 	void appendChunk(int row, const QString& type, const QString& text, const QString& toolName = QString());
+
 	// assistant/message 的 thinking 是权威快照：替换最后一段 thinking，而不是追加。
 	void replaceThinkingSnapshot(int row, const QString& text);
+
 	// 工具结果贴到该行最后一个 toolCall 段上（一次调用的结果就在那张卡片里）；没有就新开 toolResult 段
 	void appendIntentResult(int row, const QString& text);
 	void setStreaming(int row, bool streaming);
 	void appendDeliverables(int row, const QVector<DeliverableRef>& files);
+
 	// 累加一轮里多个模型步骤的 usage。字段缺失时按 0 处理。
 	void addUsage(int row, const QJsonObject& usage);
+
 	// 累加一轮耗时（毫秒）；goal 连续多轮落到同一行时自然相加。
 	void addDurationMs(int row, qint64 ms);
 
@@ -133,6 +140,7 @@ private:
 		QJsonObject usage;          // 仅 Agent 行：本轮累计 token 用量
 		qint64 durationMs = 0;    // 仅 Agent 行：整轮（或 goal 连续轮）累计耗时
 		QString replyTail;           // 仅流式期间：当前最终 reply 的完整尾文本；收尾时落回稳定段
+
 		// 流式尾部 part 缓存：避免 data() 被 QML 反复读取时每次重切全文。
 		mutable QVariantList tailParts;
 		mutable bool tailPartsReady = false;
@@ -145,8 +153,10 @@ private:
 	// 段的 QML 视图（含 reply 的代码围栏切分结果）按需重建，避免每次 data 都重算
 	QVariantList segmentsFor(const Row& row) const;
 	void touchRow(int row);
+
 	// 流式 reply 的增量尾：只有最终 reply 走这里；必要时补一个空 reply 段占位，保持真实段顺序。
 	void appendReplyTail(int row, const QString& text);
+
 	// 把尾文本落回最近的稳定 reply 段（没有就补一段），并清空 replyTail；返回是否真的提交了尾文本。
 	bool commitReplyTail(int row, bool notify = true);
 

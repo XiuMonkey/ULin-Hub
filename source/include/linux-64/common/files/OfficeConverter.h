@@ -9,9 +9,11 @@ class QProcess;
 namespace OfficeConverter
 {
 bool convertToPdf(const QString& sourcePath, const QString& pdfPath, QString* error);
+
 // 异步版：返回刚 start 的进程，调用方接 finished 读结果与 stderr，并负责回收
 QProcess* startConversion(const QString& sourcePath, const QString& pdfPath, QObject* parent);
 QString friendlyError(const QString& raw);
+
 // 按后缀判断，含老式 doc / xls / ppt
 bool isOfficeDocument(const QString& path);
 } // namespace OfficeConverter

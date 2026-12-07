@@ -26,6 +26,7 @@ namespace AgentPresetService
 	inline QJsonObject defaultPatch(const QString& presetId)
 	{
 		QJsonObject patch;
+
 		// 当前引擎 settings 适配器的字段是 selectedDefault；旧写法 { default } 不会生效。
 		patch.insert(QStringLiteral("selectedDefault"), presetId);
 		return patch;

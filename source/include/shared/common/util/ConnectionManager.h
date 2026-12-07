@@ -140,6 +140,7 @@ public:
 			return;
 		}
 		SuspendConnection(index);
+
 		// 留底：把**当前整行**拷一份挂到 Prev 上（链式栈 ⇒ 反复接管可逐层回卷）。Lambda 槽没名字、重连不回来，
 		// 不建底。⚠️ 必须在 SuspendConnection 之后、且用 found.value 拷贝：RegisterConnection 会先删行。
 		// 具名赋值：ConnectionGroup 不是聚合初始化的安全目标（按成员位置对位，插字段就整体错位）。

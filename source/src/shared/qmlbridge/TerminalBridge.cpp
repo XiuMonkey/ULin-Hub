@@ -565,6 +565,7 @@ void TerminalSession::attachBackend(QObject* backend)
 		<< "frameReady=" << frameHooked << "statusChanged=" << statusHooked;
 
 	setAttachState(QStringLiteral("attached"));
+
 	// 画面能不能来取决于后端有没有 frameReady：没有就如实说，别让面板看起来"已经连上"。
 	setStatusText(frameHooked
 		? QStringLiteral("已连接扩展提供的终端（%1）。").arg(className)

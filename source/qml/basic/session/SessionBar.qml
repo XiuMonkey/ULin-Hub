@@ -446,6 +446,7 @@ Item {
         modal: false
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
         // 锚在会话栏右侧、靠近底部“已归档会话”入口的位置。
         x: sessionBar.width + 8
         y: Math.max(8, Math.min(sessionBar.height - height - 8,

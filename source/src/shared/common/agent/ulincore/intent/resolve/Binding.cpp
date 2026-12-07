@@ -587,6 +587,7 @@ QVector<IntentParameter> inferParameters(const QJsonObject& args)
 		IntentParameter parameter;
 		parameter.name = it.key();
 		parameter.type = jsonTypeName(it.value());
+
 		// 生成参数不保留默认值；调用方必须写齐。
 		parameter.defaultValue = QJsonValue(QJsonValue::Undefined);
 		parameters.append(parameter);

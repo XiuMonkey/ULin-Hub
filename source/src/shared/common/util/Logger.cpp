@@ -170,6 +170,7 @@ namespace {
 
 			target->files[i] = file;
 			target->streams[i] = new QTextStream(file);
+
 			// 启动时就把上次遗留的超大文件归档，当前文件从头开始，不用等写到阈值才切。
 			if (needsRotate(target, static_cast<LogType>(i)))
 				rotateLogFile(target, static_cast<LogType>(i));

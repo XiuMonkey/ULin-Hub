@@ -830,6 +830,7 @@ void ServerManager::ensureAgentPresets(const QString& profileDir)
 {
 	if (profileDir.isEmpty())
 		return;
+
 	// profiles 可以被删除/重建；preset 不能只靠一次性的手工 patch。
 	// 内置 preset 定义来自服务端自带的 dsh-web-app/presets/*.patch.yml，
 	// 每次启动像内置插件一样幂等补进 profile。

@@ -4,8 +4,7 @@
 
 namespace UlinCore
 {
-// 注册内置执行器：builtin.read_file / builtin.list_dir /
-// builtin.write_file / builtin.search_text / builtin.output /
-// builtin.js / builtin.terminal / builtin.web_search。
+// 注册内置执行器：read_file / list_dir / write_file / search_text / output /
+// js / terminal / web_search（均带 builtin. 前缀）。
 void registerBuiltinExecutors(UlinCoreNativeRegistry& registry);
 } // namespace UlinCore

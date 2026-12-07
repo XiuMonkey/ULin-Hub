@@ -156,6 +156,7 @@ Item {
             currentKey: Hub.plugins.tab === 0 ? "market" : "installed"
             model: [
                 { key: "market", label: qsTrId("plugin_market_title") },
+
                 // "已安装"带上数量：两页之间切来切去时，这个数字是最有用的一条信息
                 { key: "installed", label: qsTrId("plugin_installed")
                     + (Hub.plugins.installedItems.length > 0 ? " " + Hub.plugins.installedItems.length : "") }
@@ -240,6 +241,7 @@ Item {
 
                             Text {
                                 id: nameText
+
                                 // 名称给分类徽章让位后自己省略（Row 不会"吃掉剩余宽度"，必须显式算）
                                 width: Math.min(implicitWidth, parent.width - (categoryBadge.visible ? categoryBadge.implicitWidth + parent.spacing : 0))
                                 text: card.modelData.name

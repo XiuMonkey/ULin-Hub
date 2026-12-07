@@ -40,6 +40,7 @@ Item {
                 text: qsTrId("settings_title")
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
+
                 // 弹窗标题不取 lead(16)：16px 常规字重在 632 宽的卡片里像"放大的正文"，
                 // 与下面 14px 的页面标题只差 2px，两级标题会挤在一起；收敛到 15 + 半粗，靠字重立层级。
                 font.pixelSize: 15

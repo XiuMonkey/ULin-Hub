@@ -18,6 +18,7 @@ public:
 
 	// owner = 扩展安装目录名；返回句柄，失败为空串。
 	virtual QString MountInto(const char* owner, const char* hostItem, const char* qmlUrl, QObject* context) = 0;
+
 	// 按 owner 摘掉全部注入项，返回摘下的个数。
 	virtual int UnmountOwner(const char* owner) = 0;
 

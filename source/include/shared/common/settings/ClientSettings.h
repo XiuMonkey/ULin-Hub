@@ -13,25 +13,18 @@ class QJsonObject;
 
 namespace ClientSettings
 {
-	// 设置目录：ULINHUB_CLIENT_SETTING_DIR（已设置且非空时优先）否则 <exe>/ClientSetting
-	QString dir();
+	QString dir();  // 设置目录：ULINHUB_CLIENT_SETTING_DIR（已设置且非空时优先）否则 <exe>/ClientSetting
 
-	// 设置文件的完整路径（只拼路径，不创建任何东西）
-	QString filePath(const QString& fileName);
+	QString filePath(const QString& fileName);  // 设置文件的完整路径（只拼路径，不创建任何东西）
 
-	// 读设置文件：不存在 / 读不动 / JSON 语法错 / 根不是对象 —— 一律返回空对象并打告警，由调用方用
-	// 默认值兜底（手改坏一个字符只丢设置，不会让客户端起不来）。
-	QJsonObject read(const QString& fileName);
+	QJsonObject read(const QString& fileName);  // 读设置文件：不存在 / 读不动 / JSON 语法错 / 根不是对象 —— 一律返回空对象并打告警，由调用方用 默认值兜底（手改坏一个字符只丢设置，不会让客户端起不来）。
 
-	// 写设置文件（自动建目录）；成功返回 true
-	bool write(const QString& fileName, const QJsonObject& object);
+	bool write(const QString& fileName, const QJsonObject& object);  // 写设置文件（自动建目录）；成功返回 true
 }
 
-// AppearanceSetting.json：界面语言与主题
-namespace AppearanceSetting
+namespace AppearanceSetting  // AppearanceSetting.json：界面语言与主题
 {
-	// 主题模式。System = 跟随系统（Windows 的浅色/深色应用模式）
-	enum class ThemeMode
+	enum class ThemeMode  // 主题模式。System = 跟随系统（Windows 的浅色/深色应用模式）
 	{
 		System,
 		Light,

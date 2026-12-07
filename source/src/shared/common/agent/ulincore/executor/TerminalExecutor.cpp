@@ -191,6 +191,7 @@ ExecuteResult UlinCoreTerminalExecutor::execute(const QJsonObject& args, const E
 	process.setProcessEnvironment(QProcessEnvironment::systemEnvironment());
 
 #ifdef Q_OS_WIN
+
 	// cmd.exe 对命令行的解析方式不标准；用 native arguments 原样传入，
 	// 避免 Qt 的通用参数引用/转义破坏引号、重定向和 & 等 shell 语法。
 	process.setProgram(QStringLiteral("cmd.exe"));

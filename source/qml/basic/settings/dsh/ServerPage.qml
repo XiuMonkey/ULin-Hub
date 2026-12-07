@@ -47,6 +47,7 @@ Item {
             implicitHeight: 32
             radius: Theme.radius.control
             color: Theme.color.panelBg
+
             // 静息用 inputBorder(10% 黑)，对齐官方 DSH --dsw-alias-border-l2（输入类控件那一档）
             border.width: 1
             border.color: urlInput.activeFocus ? Theme.color.textSecondary : Theme.color.inputBorder

@@ -338,6 +338,7 @@ void MessageListModel::appendChunk(int row, const QString& type, const QString& 
 	// 与上一段同类型就续写（流式 chunk 连着来），否则新开一段：段顺序即"交错出现"的顺序
 	if (!entry.segments.isEmpty()) {
 		Segment& last = entry.segments.last();
+
 		// 工具调用是完整事件：紧邻的完全重复才丢弃，参数相同但语义不同（如定义/调用）不能合并。
 		if (type == QLatin1String("toolCall") && last.type == type
 				&& last.toolName == toolName && last.text == incoming) {

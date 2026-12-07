@@ -29,6 +29,7 @@ public:
 	static ThemeManager& instance();
 
 	~ThemeManager() override;
+
 	// 启动期（QApplication 之后、界面之前）调用：释放风格包 → 读调色板 → 登记进注册表
 	void init(const QString& stylesDir, Mode mode);
 
@@ -43,9 +44,11 @@ public:
 	void reload();
 
 	QString stylePackDir() const { return m_stylesDir; }
+
 	// 把内置 QML 风格包（qrc:/qml 整棵树 + theme-light/dark.json）**按文件补缺**释放到 stylePackDir：
 	// 缺哪个补哪个，已存在的一个字都不动（用户改过的不能被覆盖），并给回读写权限
 	void ensureStylePack();
+
 	// 重置风格包：删掉"内置包里有的"已释放文件（用户自建的不动）→ 从内置重放 → reload
 	void resetStylePack();
 

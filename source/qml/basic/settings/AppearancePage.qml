@@ -125,6 +125,7 @@ Item {
 
             background: Rectangle {
                 color: Theme.color.inputBg
+
                 // 静息对齐官方 DSH --dsw-alias-border-l2，悬停深一档
                 border.width: 1
                 border.color: comboHover.hovered ? Theme.color.scrollbarHover : Theme.color.inputBorder
@@ -195,6 +196,7 @@ Item {
         ActionButton {
             width: parent.width
             text: qsTrId("settings_reset_styles")
+
             // 设置页的重置不是全局主操作：用 elevated 中性面，避免 dark 主题下
             // primary（近白面）在深色设置页里像一块游离的白色按钮。
             variant: "elevated"

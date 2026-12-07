@@ -147,6 +147,7 @@ void NativeWindowFilter::applyNativeStyle(QWindow* window)
 void NativeWindowFilter::applyDarkMode(QWindow* window, bool dark)
 {
 #ifdef Q_OS_WIN
+
 	// 句柄走缓存（同 maximizedContentInset）：换肤会被 QML 反复触发，不能在这里 winId()。
 	const quintptr handle = cachedHandle(window);
 	if (!handle)
@@ -252,6 +253,7 @@ int NativeWindowFilter::maximizedContentInset(const QWindow* window) const
 					qMin(static_cast<int>(windowRect.right) - info.rcWork.right,
 						static_cast<int>(windowRect.bottom) - info.rcWork.bottom));
 				const qreal scale = window->devicePixelRatio() > 0.0 ? window->devicePixelRatio() : 1.0;
+
 				// 必须向下取整：溢出量/DPR 常带 .5（200% 下 13 物理像素 = 6.5 逻辑像素），
 				// qRound 会进位成 7，内容比工作区多缩 0.5 逻辑像素 = 1 物理像素，
 				// 最大化时四周就漏出一圈透出后面窗口的亮边。宁可少缩半像素，也不能露缝。

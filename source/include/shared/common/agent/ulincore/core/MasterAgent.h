@@ -36,6 +36,7 @@ public:
 	// 不注入时默认用 UlinCoreEchoModel（只验证回路，不是生产模型）。
 	void setModel(std::shared_ptr<UlinCoreModel> model);
 	void setWorkspaceRoot(const QString& root);
+
 	// <exe>/data/ulincore：会话/分组落盘在这里（sessions.json）。
 	void setDataDir(const QString& dir);
 
