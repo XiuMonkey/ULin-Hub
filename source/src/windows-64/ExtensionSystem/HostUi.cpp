@@ -493,7 +493,7 @@ QString HostUi::OpenWebWindow(const char* ownerC, const char* urlC, const char* 
 	}
 	QVariantMap initial;   // 通用兜底落点：宿主自带的 WebEngine 窗口去解析这个 URL（宿主不认识任何插件）
 	initial.insert(QStringLiteral("initialUrl"), page);
-	return openWindowImpl(owner, QUrl(QStringLiteral("qrc:/qml/basic/browser/WebWindow.qml")), initial, QString::fromUtf8(titleC ? titleC : ""));
+	return openWindowImpl(owner, QUrl(QStringLiteral("qrc:/qml/panel/browser/WebWindow.qml")), initial, QString::fromUtf8(titleC ? titleC : ""));
 }
 
 // 关窗：只发 close 请求，窗口对象与上下文的回收统一在 visibleChanged(false) 里做。
