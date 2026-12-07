@@ -15,7 +15,17 @@ Item {
     readonly property string monoFont: "JetBrains Mono"
     readonly property int monoSize: 12
 
-    property var chunks: []       // 已加载的连续块，每块含文本、行号起点与高亮 HTML
+    // 横向滚动的真实内容宽：等宽字体按字号折算每字符宽，中文与全角符号按双宽记。
+    // 取已加载块里最宽那块的列数 —— 不按整文件算，滚动补块时只做一次线性扫描。
+    readonly property real charAdvance: Math.max(1, page.monoSize * 0.62)
+    readonly property int codeWidth: {
+        var cols = 0
+        for (var i = 0; i < chunks.length; ++i)
+            cols = Math.max(cols, chunks[i].cols)
+        return Math.ceil(70 + cols * page.charAdvance + 12)
+    }
+
+    property var chunks: []       // 已加载的连续块，每块含文本、行号起点、最宽列数与高亮 HTML
     property int firstChunk: 0    // 窗口首块下标（往上滚时变小）
     property int lastChunk: -1    // 窗口末块下标（往下滚时变大）
     property bool windowBusy: false   // 补载重入锁：contentY 变化很密，防止同一轮反复补块
@@ -80,14 +90,26 @@ Item {
         return html.length > 0 ? html : text
     }
 
-    // 读一块：文本 + 行号起点 + 高亮 HTML；rich 表示高亮结果自带 <pre>（否则按纯文本给 TextEdit）。
+    // 读一块：文本 + 行号起点 + 最宽列数 + 高亮 HTML；rich 表示高亮结果自带 <pre>（否则按纯文本给 TextEdit）。
     function makeChunk(index) {
         var text = FileBrowser.readPage(index)
         var html = page.htmlFor(text)
+        var cols = 0
+        var lines = text.split("\n")
+        for (var i = 0; i < lines.length; ++i) {
+            var width = 0
+            for (var j = 0; j < lines[i].length; ++j) {
+                var code = lines[i].charCodeAt(j)
+                width += (code > 0x2E7F && code < 0xFF61) ? 2 : 1
+            }
+            if (width > cols)
+                cols = width
+        }
         return {
             "index": index,
             "startLine": FileBrowser.pageStartLineAt(index),
             "lineCount": FileBrowser.pageLineCountAt(index),
+            "cols": cols,
             "text": text,
             "html": html,
             "rich": html.indexOf("<pre") >= 0
