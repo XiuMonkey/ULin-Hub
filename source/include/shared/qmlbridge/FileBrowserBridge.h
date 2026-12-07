@@ -20,6 +20,8 @@ class FileBrowserBridge : public QObject, public VirtualFileBrowserHost
 	Q_PROPERTY(QString text READ text NOTIFY fileChanged)
 	Q_PROPERTY(QString fileName READ fileName NOTIFY fileChanged)
 	Q_PROPERTY(bool textMode READ textMode NOTIFY fileChanged)
+	Q_PROPERTY(bool imageMode READ imageMode NOTIFY fileChanged)
+	Q_PROPERTY(QString imageUrl READ imageUrl NOTIFY fileChanged)
 	Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 	Q_PROPERTY(QString officeKind READ officeKind NOTIFY fileChanged)
 	Q_PROPERTY(QString officeText READ officeText NOTIFY fileChanged)
@@ -45,6 +47,8 @@ public:
 	QString text() const { return m_service.text(); }
 	QString fileName() const { return m_service.fileName(); }
 	bool textMode() const { return m_service.textMode(); }
+	bool imageMode() const { return m_service.imageMode(); }
+	QString imageUrl() const { return m_service.imageUrl(); }
 	QString error() const { return m_service.error(); }
 	QString officeKind() const { return m_service.officeKind(); }
 	QString officeText() const { return m_service.officeText(); }

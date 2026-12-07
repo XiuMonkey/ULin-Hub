@@ -67,6 +67,14 @@
         <file>icons/ui/copy.svg</file>
         <file>icons/ui/usage.svg</file>
         <file>icons/ui/server.svg</file>
+        <!-- 图片查看器的变换入口（缩放/旋转/翻转/适应窗口） -->
+        <file>icons/ui/zoom-in.svg</file>
+        <file>icons/ui/zoom-out.svg</file>
+        <file>icons/ui/rotate-left.svg</file>
+        <file>icons/ui/rotate-right.svg</file>
+        <file>icons/ui/flip-horizontal.svg</file>
+        <file>icons/ui/flip-vertical.svg</file>
+        <file>icons/ui/fit-window.svg</file>
         <file>config/highlight-rules.json</file>
         <file alias="styles/theme-light.json">styles/theme-light.json</file>
         <file alias="styles/theme-dark.json">styles/theme-dark.json</file>

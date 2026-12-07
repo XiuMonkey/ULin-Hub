@@ -25,6 +25,10 @@ public:
 	QString text() const { return m_text; }
 	QString fileName() const { return m_fileName; }
 	bool textMode() const { return m_textMode; }
+
+	// 图片预览：不取字节、只把路径交给 QML 的 Image（缩放/旋转/翻转都在 QML 侧做，服务端不管变换）。
+	bool imageMode() const { return m_imageMode; }
+	QString imageUrl() const;
 	QString error() const { return m_error; }
 	QString officeKind() const { return m_officeKind; }
 	QString officeText() const { return m_officeText; }
@@ -72,12 +76,14 @@ private:
 	void loadPage(int index);
 	void setError(const QString& text);
 	void clearFile();
+	void resetFileState();   // clearFile 的一半：只复位字段、不发信号，供 openFile 换文件时避免中间态闪烁
 
 private:
 	Q_SLOT void onOfficeBackendFinished(const QString& source, const QString& pdfPath, const QString& error);
 
 	static constexpr int kPageLines = 300;
 	static constexpr qint64 kMaxFileBytes = 64LL * 1024 * 1024;
+	static constexpr qint64 kMaxImageBytes = 128LL * 1024 * 1024;
 
 	QString m_rootPath;
 	QString m_currentPath;
@@ -94,6 +100,8 @@ private:
 	QPointer<QObject> m_officeBackend;
 	bool m_officeConverting = false;   // 扩展 office 后端正在转换（转换期间 UI 显示进度）
 	bool m_textMode = false;
+	bool m_imageMode = false;   // 当前打开的是图片：QML 走图片查看器，不走分页文本
+	QString m_imagePath;        // 图片绝对路径；imageUrl() 现算成 file:// 交给 Image.source
 
 	QString m_filePath;
 	QByteArray m_buffer;      // 办公文件提取出的 UTF-8 文本；m_fromBuffer 为真时按它分页

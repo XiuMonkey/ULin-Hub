@@ -9,7 +9,7 @@ import "../../widgets"
 Item {
     id: page
 
-    readonly property bool viewing: FileBrowser.textMode   // 有文件在预览：此时隐藏目录树
+    readonly property bool viewing: FileBrowser.textMode || FileBrowser.imageMode   // 有文件在预览：此时隐藏目录树
     readonly property int rowHeight: 28
     readonly property string uiFont: "Microsoft YaHei UI"
     readonly property string monoFont: "JetBrains Mono"
@@ -204,12 +204,14 @@ Item {
         function onCurrentSessionChanged() { page.syncRoot() }
     }
 
-    // 打开新文件时窗口为空就重建；当前路径变化同步地址栏
+    // 打开新文件时窗口为空就重建；换图片时把上一张的旋转/缩放复位
     Connections {
         target: FileBrowser
         function onFileChanged() {
             if (FileBrowser.textMode && page.chunks.length === 0)
                 page.rebuild()
+            if (FileBrowser.imageMode)
+                imagePane.resetView()
         }
         function onCurrentPathChanged() {
             pathInput.text = FileBrowser.currentPath
@@ -514,11 +516,416 @@ Item {
         }
     }
 
+    // 图片预览：服务端只给一条 file:// 地址，缩放 / 旋转 / 翻转 / 平移全在 QML 侧做。
+    // 旋转只走 90° 整档，所以外接框永远是"宽高互换"，不需要为任意角度算包围盒。
+    Item {
+        id: imagePane
+        anchors.fill: parent
+        anchors.margins: 8
+        visible: FileBrowser.imageMode
+        clip: true
+
+        readonly property bool isGif: FileBrowser.imageUrl.toLowerCase().endsWith(".gif")
+        readonly property real naturalWidth: isGif ? animatedImage.implicitWidth : stillImage.implicitWidth
+        readonly property real naturalHeight: isGif ? animatedImage.implicitHeight : stillImage.implicitHeight
+
+        // 旋转 90/270 后宽高互换：居中、限位、适应窗口都按这个框算
+        readonly property size boxSize: (turn % 2 === 0)
+            ? Qt.size(naturalWidth, naturalHeight)
+            : Qt.size(naturalHeight, naturalWidth)
+
+        property int turn: 0          // 0..3，每档 90°
+        property bool flipH: false
+        property bool flipV: false
+        property bool fitMode: true   // 跟随窗口自适应；手动缩放过就是 false
+        property real manualZoom: 1
+        property real panX: 0
+        property real panY: 0
+
+        // 胶囊里按钮的悬停底：胶囊本身半透明，实心悬停块会像贴纸，改用一层薄纱
+        readonly property color capsuleHoverBg: Theme.isDark
+            ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.06)
+
+        readonly property real minZoom: 0.05
+        readonly property real maxZoom: 16
+        readonly property real fitZoom: {
+            if (boxSize.width <= 0 || boxSize.height <= 0 || viewport.width <= 0 || viewport.height <= 0)
+                return 1
+
+            // 小图不放大（1:1 就是它最清楚的状态），大图缩到装得下
+            return Math.min(viewport.width / boxSize.width, viewport.height / boxSize.height, 1)
+        }
+        readonly property real zoom: Math.max(minZoom, Math.min(maxZoom, fitMode ? fitZoom : manualZoom))
+        readonly property bool canPan: boxSize.width * zoom > viewport.width + 0.5
+            || boxSize.height * zoom > viewport.height + 0.5
+
+        // 平移不能把图拖出画布：留白最多到"图边缘贴住画布边"
+        function clampPan() {
+            var maxX = Math.max(0, (boxSize.width * zoom - viewport.width) / 2)
+            var maxY = Math.max(0, (boxSize.height * zoom - viewport.height) / 2)
+            panX = Math.max(-maxX, Math.min(maxX, panX))
+            panY = Math.max(-maxY, Math.min(maxY, panY))
+        }
+
+        // 缩放到 z 且让视口坐标 (cx, cy) 下那一点保持不动（滚轮缩放的手感来源）
+        function zoomTo(target, cx, cy) {
+            var z = Math.max(minZoom, Math.min(maxZoom, target))
+            var vw = viewport.width
+            var vh = viewport.height
+            var px = (cx - vw / 2 - panX) / zoom   // 光标下的图片坐标（相对图心、未缩放）
+            var py = (cy - vh / 2 - panY) / zoom
+            fitMode = false
+            manualZoom = z
+            panX = cx - vw / 2 - px * z
+            panY = cy - vh / 2 - py * z
+            clampPan()
+        }
+
+        function zoomBy(factor, cx, cy) {
+            zoomTo(zoom * factor, cx === undefined ? viewport.width / 2 : cx,
+                cy === undefined ? viewport.height / 2 : cy)
+        }
+
+        function fitToWindow() {
+            fitMode = true
+            panX = 0
+            panY = 0
+        }
+
+        function actualSize() {
+            fitMode = false
+            manualZoom = 1
+            panX = 0
+            panY = 0
+            clampPan()
+        }
+
+        function rotateBy(step) {
+            turn = (turn + step + 4) % 4
+            panX = 0
+            panY = 0
+            clampPan()
+        }
+
+        function resetView() {
+            turn = 0
+            flipH = false
+            flipV = false
+            fitMode = true
+            manualZoom = 1
+            panX = 0
+            panY = 0
+        }
+
+        // 页签条：返回目录 / 文件名 / 原始像素尺寸
+        Rectangle {
+            id: imageTabBar
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 32
+            radius: 5
+            color: Theme.color.dockBg || Theme.color.panelBg
+            border.width: 1
+            border.color: Theme.color.border
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: 6
+                anchors.rightMargin: 8
+                spacing: 6
+
+                ActionButton {
+                    width: 24
+                    height: 24
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "‹"
+                    variant: "ghost"
+                    onClicked: FileBrowser.closeFile()
+                }
+                LineIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "file-image"
+                    size: 14
+                    color: Theme.color.accent
+                }
+                Text {
+                    width: parent.width - 132
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: FileBrowser.fileName
+                    color: Theme.color.textPrimary
+                    font.family: page.uiFont
+                    font.pixelSize: Theme.font.caption
+                    elide: Text.ElideMiddle
+                }
+                Text {
+                    width: 76
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: imagePane.naturalWidth > 0
+                    text: imagePane.naturalWidth + " × " + imagePane.naturalHeight
+                    color: Theme.color.textTertiary
+                    font.family: page.monoFont
+                    font.pixelSize: Theme.font.small
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        // 画布：背景 + 图 + 交互层
+        Rectangle {
+            id: viewport
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: imageTabBar.bottom
+            anchors.bottom: parent.bottom
+            anchors.topMargin: 6
+            radius: 5
+            color: Theme.color.codeBlockBg || Theme.color.inputBg
+            border.width: 1
+            border.color: Theme.color.border
+            clip: true
+
+            // 图本体：位置/尺寸都按"未旋转"框算，旋转与翻转交给 transform 绕中心做
+            Item {
+                id: canvas
+                width: Math.max(0, imagePane.naturalWidth * imagePane.zoom)
+                height: Math.max(0, imagePane.naturalHeight * imagePane.zoom)
+                x: (viewport.width - width) / 2 + imagePane.panX
+                y: (viewport.height - height) / 2 + imagePane.panY
+                visible: imagePane.naturalWidth > 0 && imagePane.naturalHeight > 0
+
+                transform: [
+                    Rotation {
+                        origin.x: canvas.width / 2
+                        origin.y: canvas.height / 2
+                        angle: imagePane.turn * 90
+                    },
+                    Scale {
+                        origin.x: canvas.width / 2
+                        origin.y: canvas.height / 2
+                        xScale: imagePane.flipH ? -1 : 1
+                        yScale: imagePane.flipV ? -1 : 1
+                    }
+                ]
+
+                // 静态格式走 Image；gif 单独用 AnimatedImage 才有逐帧动画
+                Image {
+                    id: stillImage
+                    anchors.fill: parent
+                    visible: !imagePane.isGif
+                    source: imagePane.isGif ? "" : FileBrowser.imageUrl
+                    asynchronous: true
+                    smooth: true
+                    mipmap: true   // 缩小时逐级采样，避免网格状摩尔纹
+                    fillMode: Image.PreserveAspectFit
+                }
+                AnimatedImage {
+                    id: animatedImage
+                    anchors.fill: parent
+                    visible: imagePane.isGif
+                    source: imagePane.isGif ? FileBrowser.imageUrl : ""
+                    playing: visible
+                    smooth: true
+                    fillMode: AnimatedImage.PreserveAspectFit
+                }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: !imagePane.isGif && stillImage.status === Image.Loading
+                text: "正在解码…"
+                color: Theme.color.textTertiary
+                font.family: page.uiFont
+                font.pixelSize: Theme.font.caption
+            }
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 32
+                visible: !imagePane.isGif && stillImage.status === Image.Error
+                text: "无法解码这张图片，可能是格式不受支持或文件已损坏"
+                color: Theme.color.danger
+                font.family: page.uiFont
+                font.pixelSize: Theme.font.small
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+            }
+
+            MouseArea {
+                id: imageMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: imagePane.canPan
+                    ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+                    : Qt.ArrowCursor
+
+                property real pressX: 0
+                property real pressY: 0
+                property real pressPanX: 0
+                property real pressPanY: 0
+
+                onPressed: (mouse) => {
+                    pressX = mouse.x
+                    pressY = mouse.y
+                    pressPanX = imagePane.panX
+                    pressPanY = imagePane.panY
+                }
+                onPositionChanged: (mouse) => {
+                    if (!pressed)
+                        return
+                    imagePane.panX = pressPanX + (mouse.x - pressX)
+                    imagePane.panY = pressPanY + (mouse.y - pressY)
+                    imagePane.clampPan()
+                }
+                onDoubleClicked: imagePane.fitMode ? imagePane.actualSize() : imagePane.fitToWindow()
+                onWheel: (wheel) => {   // 每 120 单位一格 ≈ 20%，以光标为锚点
+                    imagePane.zoomBy(Math.pow(1.2, wheel.angleDelta.y / 120), wheel.x, wheel.y)
+                    wheel.accepted = true
+                }
+            }
+
+            // 半透明胶囊：缩放 / 旋转 / 翻转 / 适应窗口 / 还原都收在这一条里。
+            // 底色取 menuBg 再压到 86%，压在照片上仍能看清图标，也不完全挡住下面的图。
+            Rectangle {
+                id: capsule
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 10
+                width: capsuleRow.width + 10
+                height: 28
+                radius: height / 2
+                color: Qt.rgba(Theme.color.menuBg.r, Theme.color.menuBg.g, Theme.color.menuBg.b, 0.86)
+                border.width: 1
+                border.color: Theme.color.menuBorder
+                visible: imagePane.naturalWidth > 0
+
+                Row {
+                    id: capsuleRow
+                    anchors.centerIn: parent
+                    spacing: 0
+
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/zoom-out.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "缩小"
+                        onClicked: imagePane.zoomBy(1 / 1.25)
+                    }
+                    Item {   // 百分比：点一下回到 100%
+                        width: 38
+                        height: 22
+                        Text {
+                            anchors.centerIn: parent
+                            text: Math.round(imagePane.zoom * 100) + "%"
+                            color: Theme.color.textSecondary
+                            font.family: page.monoFont
+                            font.pixelSize: Theme.font.small
+                        }
+                        MouseArea {
+                            id: percentMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: imagePane.actualSize()
+                        }
+                        AppToolTip {
+                            text: "点击回到 100%"
+                            visible: percentMouse.containsMouse
+                        }
+                    }
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/zoom-in.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "放大"
+                        onClicked: imagePane.zoomBy(1.25)
+                    }
+                    Rectangle {
+                        width: 1
+                        height: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.color.menuBorder
+                    }
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/rotate-left.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "向左旋转 90°"
+                        onClicked: imagePane.rotateBy(-1)
+                    }
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/rotate-right.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "向右旋转 90°"
+                        onClicked: imagePane.rotateBy(1)
+                    }
+                    Rectangle {
+                        width: 1
+                        height: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.color.menuBorder
+                    }
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/flip-horizontal.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "水平翻转"
+                        onClicked: imagePane.flipH = !imagePane.flipH
+                    }
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/flip-vertical.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "垂直翻转"
+                        onClicked: imagePane.flipV = !imagePane.flipV
+                    }
+                    Rectangle {
+                        width: 1
+                        height: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.color.menuBorder
+                    }
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/fit-window.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "适应窗口（双击图片同效）"
+                        onClicked: imagePane.fitToWindow()
+                    }
+                    IconButton {
+                        boxSize: 22
+                        iconSize: 12
+                        iconSource: "qrc:/ULinHub/icons/ui/refresh.svg"
+                        iconColor: Theme.color.iconButtonText
+                        hoverBackground: capsuleHoverBg
+                        tooltip: "还原旋转、翻转与缩放"
+                        onClicked: imagePane.resetView()
+                    }
+                }
+            }
+        }
+    }
+
     // 代码预览
     Item {
         anchors.fill: parent
         anchors.margins: 8
-        visible: page.viewing && (!page.officeMode || !page.officePdfReady)
+        visible: page.viewing && !FileBrowser.imageMode && (!page.officeMode || !page.officePdfReady)
 
         // 页签条：返回 / 文件名 / 复制当前窗口内已加载的块
         Rectangle {

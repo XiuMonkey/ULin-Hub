@@ -5,10 +5,34 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QProcess>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
+#include <QSet>
+#include <QUrl>
 #include <QUuid>
+
+namespace
+{
+// 能直接交给 QML Image 的扩展名，与实际装着的 imageformats 插件对齐：
+// png / bmp / pbm / pgm / ppm / xbm / xpm 是 QtGui 内置，gif / ico / cur 由 qgif、qico 提供，jpeg 由 qjpeg、svg 由 qsvg。
+// webp / tiff 在本发行版里没有插件，列进来只会让用户看到一句"无法解码"，所以不列。
+bool isImagePath(const QString& path)
+{
+	static const QSet<QString> kSuffixes = {
+		QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("jfif"),
+		QStringLiteral("bmp"), QStringLiteral("gif"), QStringLiteral("ico"), QStringLiteral("cur"),
+		QStringLiteral("svg"), QStringLiteral("svgz"), QStringLiteral("xbm"), QStringLiteral("xpm"),
+		QStringLiteral("pbm"), QStringLiteral("pgm"), QStringLiteral("ppm"),
+	};
+	return kSuffixes.contains(QFileInfo(path).suffix().toLower());
+}
+}   // namespace
+
+QString FileBrowserService::imageUrl() const
+{
+	return m_imagePath.isEmpty() ? QString() : QUrl::fromLocalFile(m_imagePath).toString();
+}
 
 FileBrowserService::FileBrowserService(QObject* parent)
 	: QObject(parent)
@@ -71,11 +95,13 @@ void FileBrowserService::setError(const QString& text)
 }
 
 // 复位所有预览状态，并清掉临时 PDF 与正在跑的转换进程。
-void FileBrowserService::clearFile()
+void FileBrowserService::resetFileState()
 {
 	m_text.clear();
 	m_fileName.clear();
 	m_textMode = false;
+	m_imageMode = false;
+	m_imagePath.clear();
 	m_filePath.clear();
 	m_officeKind.clear();
 	m_officeText.clear();
@@ -97,6 +123,11 @@ void FileBrowserService::clearFile()
 	m_pageIndex = 0;
 	m_pageCount = 0;
 	m_pageStartLine = 0;
+}
+
+void FileBrowserService::clearFile()
+{
+	resetFileState();
 	emit fileChanged();
 }
 
@@ -266,6 +297,24 @@ void FileBrowserService::openFile(const QString& path)
 		setError(QStringLiteral("文件不存在"));
 		return;
 	}
+
+	// 换文件先复位：上一个文件的 office 文本/图片/分页状态留着会把新文件显示成旧内容。
+	resetFileState();
+
+	if (isImagePath(path)) {
+		if (info.size() > kMaxImageBytes) {
+			setError(QStringLiteral("图片超过 128 MB，暂不支持预览"));
+			return;
+		}
+		m_fileName = info.fileName();
+		m_filePath = QDir::cleanPath(info.absoluteFilePath());
+		m_imagePath = m_filePath;
+		m_imageMode = true;
+		setError(QString());
+		emit fileChanged();
+		return;
+	}
+
 	if (OfficeTextExtractor::isSupported(path)) {
 		m_fileName = info.fileName();
 		m_filePath = QDir::cleanPath(info.absoluteFilePath());
