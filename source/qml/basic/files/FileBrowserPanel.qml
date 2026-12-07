@@ -542,7 +542,9 @@ Item {
         property real panX: 0
         property real panY: 0
 
-        // 胶囊里按钮的悬停底：胶囊本身半透明，实心悬停块会像贴纸，改用一层薄纱
+        // 胶囊里按钮的悬停底：胶囊本身半透明，实心悬停块会像贴纸，改用一层薄纱。
+        // 调用方必须写 imagePane.capsuleHoverBg —— 本对象不是本组件的根对象（根是 page），
+        // 属性不在 QML 的作用域链上，裸写会 ReferenceError，绑定失效后 hoverBackground 退回类型默认值（纯黑）。
         readonly property color capsuleHoverBg: Theme.isDark
             ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.06)
 
@@ -809,7 +811,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/zoom-out.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "缩小"
                         onClicked: imagePane.zoomBy(1 / 1.25)
                     }
@@ -840,7 +842,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/zoom-in.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "放大"
                         onClicked: imagePane.zoomBy(1.25)
                     }
@@ -855,7 +857,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/rotate-left.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "向左旋转 90°"
                         onClicked: imagePane.rotateBy(-1)
                     }
@@ -864,7 +866,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/rotate-right.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "向右旋转 90°"
                         onClicked: imagePane.rotateBy(1)
                     }
@@ -879,7 +881,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/flip-horizontal.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "水平翻转"
                         onClicked: imagePane.flipH = !imagePane.flipH
                     }
@@ -888,7 +890,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/flip-vertical.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "垂直翻转"
                         onClicked: imagePane.flipV = !imagePane.flipV
                     }
@@ -903,7 +905,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/fit-window.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "适应窗口（双击图片同效）"
                         onClicked: imagePane.fitToWindow()
                     }
@@ -912,7 +914,7 @@ Item {
                         iconSize: 12
                         iconSource: "qrc:/ULinHub/icons/ui/refresh.svg"
                         iconColor: Theme.color.iconButtonText
-                        hoverBackground: capsuleHoverBg
+                        hoverBackground: imagePane.capsuleHoverBg
                         tooltip: "还原旋转、翻转与缩放"
                         onClicked: imagePane.resetView()
                     }

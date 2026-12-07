@@ -58,9 +58,13 @@ Item {
         anchors.fill: parent
         visible: !root.circleHoverOverlay
         radius: Theme.radius.small
-        color: root.pressed
-            ? root.pressedBackground
-            : ((root.hovered || root.selected) ? root.hoverBackground : "transparent")
+
+        // 底色恒定、显隐只动 opacity：color 在 hoverBackground 与 "transparent" 之间插值时，
+        // 中间态是"半透明的深色"（rgba(120,121,122,0.5) 那种），扫过去会先闪深一下再变浅。
+        // 所以 color 只在 pressedBackground / hoverBackground 之间切（同一档明度），淡入淡出交给 opacity。
+        color: root.pressed ? root.pressedBackground : root.hoverBackground
+        opacity: (root.pressed || root.hovered || root.selected) ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.motion.fast } }
     }
 
     Text {
