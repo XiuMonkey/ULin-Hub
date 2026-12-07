@@ -318,12 +318,14 @@ Item {
             visible: !root.appView
             color: Theme.color.toolbarBg
 
+            // 分隔线必须比 Theme.color.border（4% 黑）重：那条线是给面板内的白底预备的，
+            // 压在网页上时和白页几乎同色，栏就"没边"了。composerBorder 是同一套里唯一可见的细线。
             Rectangle {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 1
-                color: Theme.color.border
+                color: Theme.color.composerBorder
             }
 
             Row {

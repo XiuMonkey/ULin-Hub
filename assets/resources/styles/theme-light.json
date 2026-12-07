@@ -80,7 +80,7 @@
   "ringBg": "rgba(0,0,0,0.16)",
   "dangerText": "#C95A5E",
   "linkText": "#4176E6",
-  "toolbarBg": "#F1F3F5",
+  "toolbarBg": "#F7F8F9",
 
   "_syntaxNote": "语法高亮：规则只写角色（keyword/string/comment/constant/function/variable/punct），色值在这里按亮暗分别给 —— 对应官方 Shiki 的 --shiki-token-*（light 块）。",
   "syntaxKeyword": "#D6336C",
