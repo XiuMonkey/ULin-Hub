@@ -5,6 +5,7 @@
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 import QtWebEngine
 import ULinHub 1.0
 import "../../widgets"
@@ -123,6 +124,43 @@ Item {
             if (result && typeof result === "object")
                 Hub.askBrowserContext(result)
         })
+    }
+
+    // 弹层底色：menuBg 在亮色主题下是纯白，压在网页上时与白页同色、只靠 6% 描边分不开，
+    // 所以改用两层阴影交代"浮起"（与 ModelSelectorChip.qml 同一手法：近层压边、远层弥散）；
+    // 源面隐藏，由 MultiEffect 连实体带阴影一起画。两个弹层共用，避免重复三十行。
+    component FloatMenuBackground: Item {
+        Rectangle {
+            id: face
+            anchors.fill: parent
+            radius: 10
+            color: Theme.color.menuBg
+            border.width: 1
+            border.color: Theme.color.menuBorder
+            visible: false
+        }
+
+        MultiEffect {   // 近层：小模糊、小偏移，压住边缘
+            anchors.fill: face
+            source: face
+            shadowEnabled: true
+            shadowColor: Theme.color.shadowFloat
+            shadowBlur: Math.min(1.0, Theme.shadow.floatBlur / 64)   // 归一化到 0..1（64px 为满值）
+            shadowVerticalOffset: 2
+            shadowHorizontalOffset: 0
+            autoPaddingEnabled: true
+        }
+
+        MultiEffect {   // 远层：大模糊、大偏移，做弥散
+            anchors.fill: face
+            source: face
+            shadowEnabled: true
+            shadowColor: Theme.color.shadow
+            shadowBlur: Math.min(1.0, Theme.shadow.floatBlur / 32)
+            shadowVerticalOffset: Theme.shadow.floatDy
+            shadowHorizontalOffset: 0
+            autoPaddingEnabled: true
+        }
     }
 
     Connections {
@@ -377,20 +415,25 @@ Item {
 
                 // 亮暗用墨色区分状态：深色档用 accent，浅色档用常规图标色。工具提示补一句"点击后去哪一档"。
                 IconButton {
+                    id: themeButton
                     anchors.verticalCenter: parent.verticalCenter
                     boxSize: 22
                     iconSize: 13
                     iconSource: "qrc:/ULinHub/icons/ui/theme.svg"
-                    iconColor: root.pageDark ? Theme.color.accent : Theme.color.iconButtonText
+                    iconColor: root.pageDark ? Theme.color.accent
+                        : (themeButton.hovered ? Theme.color.textPrimary : Theme.color.iconButtonText)
                     tooltip: root.pageDark ? "网页深色（点击切到浅色）" : "网页浅色（点击切到深色）"
                     onClicked: root.togglePageTheme()
                 }
 
+                // 图标集是纯白描边，必须给 iconColor 染色 —— 不染色在亮色主题下就是白点叠浅灰栏。
                 IconButton {
+                    id: moreButton
                     anchors.verticalCenter: parent.verticalCenter
                     boxSize: 22
                     iconSize: 13
                     iconSource: "qrc:/ULinHub/icons/ui/more-horizontal.svg"
+                    iconColor: moreButton.hovered ? Theme.color.textPrimary : Theme.color.iconButtonText
                     tooltip: "更多选项"
                     onClicked: optionsPopup.open()
                 }
@@ -423,12 +466,7 @@ Item {
             NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.motion.fast }
         }
 
-        background: Rectangle {
-            radius: 10
-            color: Theme.color.menuBg
-            border.width: 0.5
-            border.color: Theme.color.menuBorder
-        }
+        background: FloatMenuBackground { }
 
         function showAt(pos) {
             const h = implicitHeight > 0 ? implicitHeight : 280
@@ -571,12 +609,7 @@ Item {
             NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.motion.fast }
         }
 
-        background: Rectangle {
-            radius: 10
-            color: Theme.color.menuBg
-            border.width: 0.5
-            border.color: Theme.color.menuBorder
-        }
+        background: FloatMenuBackground { }
 
         contentItem: Text {
             text: "选项功能开发中"
