@@ -118,11 +118,17 @@ Item {
                     anchors.fill: parent
                     visible: tab.asTab
                     radius: Theme.radius.chip
-                    color: tab.isCurrent ? Theme.color.activeBg
-                        : (tabMouse.containsMouse ? Theme.color.chipHoverBg : "transparent")
+
+                    // 底色固定、只淡不透明度：颜色动画往 "transparent" 走会经过半透明的黑
+                    //（rgba(0,0,0,0) 的 rgb 是黑），指针离开页签时会先压深一下再恢复。
+                    color: tab.isCurrent ? Theme.color.activeBg : Theme.color.chipHoverBg
+                    opacity: tab.isCurrent || tabMouse.containsMouse ? 1 : 0
 
                     Behavior on color {
                         ColorAnimation { duration: Theme.motion.fast }
+                    }
+                    Behavior on opacity {
+                        NumberAnimation { duration: Theme.motion.fast }
                     }
                 }
 

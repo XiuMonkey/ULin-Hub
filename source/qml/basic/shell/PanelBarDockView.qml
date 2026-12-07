@@ -165,13 +165,15 @@ Item {
                     }
                     width: Math.min(174, Math.min(naturalWidth, Math.max(64, equalWidth)))
 
+                    // 与下面那条指示条同一手法：底色固定、只淡不透明度。
+                    // 颜色动画淡到 "transparent" 会经过半透明的黑，离开悬停时会先压深一下。
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: 4
                         radius: Theme.radius.small
-                        color: !block.current && blockMouse.containsMouse
-                            ? Theme.color.hoverBg : "transparent"
-                        Behavior on color { ColorAnimation { duration: Theme.motion.fast } }
+                        color: Theme.color.hoverBg
+                        opacity: !block.current && blockMouse.containsMouse ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.motion.fast } }
                     }
 
                     Rectangle {

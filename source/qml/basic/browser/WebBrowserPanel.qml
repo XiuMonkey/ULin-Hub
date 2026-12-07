@@ -526,16 +526,17 @@ Item {
                     visible: modelData.visible !== false
                     opacity: rowEnabled ? 1.0 : 0.38
 
+                    // 悬停底色固定，只淡不透明度：往 "transparent" 做颜色动画会经过半透明的黑
+                    //（rgba(0,0,0,0) 的 rgb 是黑），鼠标一离开就先压深一下再消失。
                     Rectangle {
                         visible: !menuRow.separator
                         anchors.fill: parent
                         radius: 6
-                        color: menuRow.accent
-                            ? (menuMouse.containsMouse ? Theme.color.activeBg : "transparent")
-                            : (menuMouse.containsMouse ? Theme.color.hoverBg : "transparent")
+                        color: menuRow.accent ? Theme.color.activeBg : Theme.color.hoverBg
+                        opacity: menuMouse.containsMouse ? 1 : 0
 
-                        Behavior on color {
-                            ColorAnimation { duration: Theme.motion.fast }
+                        Behavior on opacity {
+                            NumberAnimation { duration: Theme.motion.fast }
                         }
                     }
 
