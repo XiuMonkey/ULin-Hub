@@ -67,6 +67,9 @@ public:
 
 	void setOptions(const Options& options);
 
+	// ask 的一次性模型问答；只在 Kernel 所在线程调用。
+	QString askModel(const QString& systemPrompt, const QString& prompt, QString* error);
+
 	// 当前会话对模型隐藏的 Intent：仍可直接调用，但不进工具清单/目录。
 	void setHiddenIntents(const QSet<QString>& names) { m_hiddenIntents = names; }
 	const QSet<QString>& hiddenIntents() const { return m_hiddenIntents; }

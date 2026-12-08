@@ -49,6 +49,7 @@ void UlinCoreDirectExecutionRunner::run(const Intent& intent, const QJsonObject&
 	const int generation = k->m_turnInvoker->m_generation;
 	ExecutorContext context = k->m_options.intentContext;
 	context.variables = bindings;
+	context.kernel = k;
 	QPointer<UlinCoreKernel> self(k);
 	auto resolver = [k](const QString& name) { return k->m_intents.find(name); };
 	auto fillerRunner = k->m_fillerRunner.get();

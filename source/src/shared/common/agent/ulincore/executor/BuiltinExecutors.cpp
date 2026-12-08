@@ -3,6 +3,7 @@
 #include "common/agent/ulincore/executor/JsExecutor.h"
 #include "common/agent/ulincore/executor/NativeExecutor.h"
 #include "common/agent/ulincore/executor/TerminalExecutor.h"
+#include "common/agent/ulincore/core/Kernel.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -12,6 +13,8 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QTimer>
+#include <QThread>
+#include <QMetaObject>
 #include <QUrlQuery>
 #include <QXmlStreamReader>
 #include <QFile>
@@ -370,6 +373,42 @@ namespace
 		}
 	};
 
+	// ask：最简的一次性模型问答。独立上下文、无工具、阻塞模式。
+	class AskExecutor : public UlinCoreNativeExecutor
+	{
+	public:
+		ExecuteResult execute(const QJsonObject& args, const ExecutorContext& ctx) override
+		{
+			const QString prompt = args.value(QStringLiteral("prompt")).toString();
+			if (prompt.trimmed().isEmpty())
+				return ExecuteResult::failure(QStringLiteral("prompt is required"));
+			if (!args.value(QStringLiteral("blocking")).toBool(true))
+				return ExecuteResult::failure(QStringLiteral("ask currently supports blocking=true only"));
+			if (!ctx.kernel)
+				return ExecuteResult::failure(QStringLiteral("ask has no kernel"));
+
+			const QString skill = args.value(QStringLiteral("skill")).toString();
+			QString answer;
+			QString error;
+			auto ask = [&]() {
+				answer = ctx.kernel->askModel(skill, prompt, &error);
+			};
+			if (QThread::currentThread() == ctx.kernel->thread())
+				ask();
+			else
+				QMetaObject::invokeMethod(ctx.kernel, ask, Qt::BlockingQueuedConnection);
+
+			if (!error.isEmpty())
+				return ExecuteResult::failure(QStringLiteral("ask failed: %1").arg(error));
+			if (answer.trimmed().isEmpty())
+				return ExecuteResult::failure(QStringLiteral("ask returned an empty answer"));
+			return ExecuteResult::success(answer, QJsonObject{
+				{ QStringLiteral("answer"), answer },
+				{ QStringLiteral("blocking"), true }
+			}, QStringLiteral("text"));
+		}
+	};
+
 	// output：把模板里的字符串、标量和池引用拼成最终 content。
 	// 它不做副作用；只是让 chain 的最后一个步骤有明确的输出形态。
 	class OutputExecutor : public UlinCoreNativeExecutor
@@ -414,6 +453,7 @@ void registerBuiltinExecutors(UlinCoreNativeRegistry& registry)
 	registry.add(QStringLiteral("builtin.search_text"), std::make_shared<SearchTextExecutor>());
 	registry.add(QStringLiteral("builtin.output"), std::make_shared<OutputExecutor>());
 	registry.add(QStringLiteral("builtin.web_search"), std::make_shared<WebSearchExecutor>());
+	registry.add(QStringLiteral("builtin.ask"), std::make_shared<AskExecutor>());
 	registerJsExecutor(registry);
 	registerTerminalExecutor(registry);
 }

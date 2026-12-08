@@ -88,7 +88,8 @@ QJsonObject metadataSchema(bool full)
 							QStringLiteral("builtin.read_file"), QStringLiteral("builtin.list_dir"),
 							QStringLiteral("builtin.write_file"), QStringLiteral("builtin.search_text"),
 							QStringLiteral("builtin.output"), QStringLiteral("builtin.js"),
-							QStringLiteral("builtin.terminal"), QStringLiteral("builtin.web_search")
+							QStringLiteral("builtin.terminal"), QStringLiteral("builtin.web_search"),
+							QStringLiteral("builtin.ask")
 						} },
 						{ QStringLiteral("description"), QStringLiteral("Native executor ID.") }
 					} }

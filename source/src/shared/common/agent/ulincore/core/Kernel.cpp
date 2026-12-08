@@ -372,6 +372,71 @@ void UlinCoreKernel::installBuiltinIntents()
 		m_intents.add(intent);
 }
 
+QString UlinCoreKernel::askModel(const QString& systemPrompt, const QString& prompt, QString* error)
+{
+	if (!m_model) {
+		if (error)
+			*error = QStringLiteral("ask has no model");
+		return QString();
+	}
+	if (prompt.trimmed().isEmpty()) {
+		if (error)
+			*error = QStringLiteral("ask prompt is empty");
+		return QString();
+	}
+
+	ModelRequest request;
+	request.systemPrompt = systemPrompt.isEmpty()
+		? QStringLiteral("You are a focused assistant. Answer the user's question directly and concisely.")
+		: systemPrompt;
+	request.messages = { Message::user(prompt) };
+	request.tools = QJsonArray();
+	request.fullToolMetadata = false;
+	request.maxTokens = 4096;
+
+	QString answer;
+	QString failure;
+	bool finished = false;
+	QEventLoop loop;
+	QTimer timer;
+	timer.setSingleShot(true);
+	auto finish = [&]() {
+		if (finished)
+			return;
+		finished = true;
+		timer.stop();
+		loop.quit();
+	};
+	QObject::connect(&timer, &QTimer::timeout, &loop, [&]() {
+		if (!finished) {
+			failure = QStringLiteral("ask timed out");
+			m_model->cancel();
+			finish();
+		}
+	});
+	ModelCallbacks callbacks;
+	callbacks.onComplete = [&](const QList<IntentCall>&, const QString& text,
+		const QString&, const Usage&, const QString&) {
+		if (!finished) {
+			answer = text;
+			finish();
+		}
+	};
+	callbacks.onError = [&](const QString& message) {
+		if (!finished) {
+			failure = message;
+			finish();
+		}
+	};
+	m_model->start(request, callbacks);
+	timer.start(120000);
+	if (!finished)
+		loop.exec();
+	if (error)
+		*error = failure;
+	return failure.isEmpty() ? answer.trimmed() : QString();
+}
+
 QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeIntentBridge) const
 {
 	QJsonArray intents;

@@ -9,6 +9,7 @@
 
 namespace UlinCore
 {
+class UlinCoreKernel;
 struct ExecutorContext
 {
 	QString workspaceRoot;
@@ -18,6 +19,7 @@ struct ExecutorContext
 	bool allowShell = false;
 	bool allowFullAccess = false;
 	QJsonObject variables;   // 运行时预填的变量绑定
+	UlinCoreKernel* kernel = nullptr;   // ask 等需要模型能力的 executor 使用
 };
 
 class UlinCoreNativeExecutor

@@ -57,6 +57,16 @@ QList<Intent> builtinIntents()
 	web.executor = QStringLiteral("builtin.web_search");
 	web.parameters = { param("query", "string"), param("maxResults", "number", 5) };
 
+	Intent ask;
+	ask.name = QStringLiteral("ask");
+	ask.description = QStringLiteral("Ask the same model one isolated question with an optional skill/system prompt. Blocking only in this minimal version; no tools and no child session.");
+	ask.executor = QStringLiteral("builtin.ask");
+	ask.parameters = {
+		param("prompt", "string"),
+		param("skill", "string", QString()),
+		param("blocking", "boolean", true)
+	};
+
 	Intent terminal;
 	terminal.name = QStringLiteral("terminal");
 	terminal.description = QStringLiteral("Run a shell command inside the workspace (requires full access).");
@@ -68,6 +78,6 @@ QList<Intent> builtinIntents()
 		param("maxOutputBytes", "number", 262144)
 	};
 
-	return { read, list, write, search, nullIntent, output, terminal, web };
+	return { read, list, write, search, nullIntent, output, terminal, web, ask };
 }
 } // namespace UlinCore

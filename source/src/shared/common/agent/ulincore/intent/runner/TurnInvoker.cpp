@@ -557,7 +557,8 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 			completeIntentCall(generation, calls, index, call, IntentResult::failure(bindError));
 			return;
 		}
-		const ExecutorContext context = k->m_options.intentContext;
+		ExecutorContext context = k->m_options.intentContext;
+		context.kernel = k;
 		QPointer<UlinCoreKernel> self(k);
 		auto resolver = [k](const QString& name) { return k->m_intents.find(name); };
 		k->m_shapeRunner->execute(intent, params, context, resolver, {},
