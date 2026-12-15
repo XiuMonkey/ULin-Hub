@@ -120,6 +120,7 @@ TranslationNotifier& TranslationNotifier::instance()
 
 void TranslationNotifier::notifyLanguageChanged()
 {
+	emit languageChanged();
 }
 
 QString TranslationNotifier::ExternalLanguage()
@@ -129,19 +130,12 @@ QString TranslationNotifier::ExternalLanguage()
 
 QStringList TranslationNotifier::ExternalLanguageCodes()
 {
-	QStringList codes;
-	for (const LanguageInfo& language : Translation::availableLanguages())
-		codes.append(language.code);
-	return codes;
+	return Translation::languageCodes();
 }
 
 QString TranslationNotifier::ExternalLanguageName(const QString& code)
 {
-	for (const LanguageInfo& language : Translation::availableLanguages()) {
-		if (language.code == code)
-			return language.name;
-	}
-	return QString();
+	return Translation::languageName(code);
 }
 
 // 顺序与 Settings.cpp 里那条一模一样：先落盘再 apply（apply 失败时设置里留的是用户的选择，界面按"语言包缺失"
@@ -246,6 +240,23 @@ namespace Translation
 		}
 
 		return languages;
+	}
+
+	QStringList languageCodes()
+	{
+		QStringList codes;
+		for (const LanguageInfo& language : availableLanguages())
+			codes.append(language.code);
+		return codes;
+	}
+
+	QString languageName(const QString& code)
+	{
+		for (const LanguageInfo& language : availableLanguages()) {
+			if (language.code == code)
+				return language.name;
+		}
+		return QString();
 	}
 
 	void init()

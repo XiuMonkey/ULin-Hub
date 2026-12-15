@@ -75,14 +75,14 @@
     <message id="session_new_failed_fmt">
         <translation>Could not create a new session: %1 %2</translation>
     </message>
-    <message id="session_delete_label">
-        <translation>Delete session</translation>
+    <message id="session_archive_label">
+        <translation>Archive session</translation>
     </message>
-    <message id="session_delete_confirm">
-        <translation>Delete this session? This cannot be undone.</translation>
+    <message id="session_archive_hint">
+        <translation>Restore it later from Archived sessions</translation>
     </message>
-    <message id="session_delete_failed_fmt">
-        <translation>Could not delete the session: %1 %2</translation>
+    <message id="session_archive_failed_fmt">
+        <translation>Could not archive the session: %1 %2</translation>
     </message>
     <message id="common_load_more">
         <translation>Load more</translation>
@@ -857,7 +857,7 @@ Click “New chat” above to start</translation>
         <translation>Delete workspace</translation>
     </message>
     <message id="workdir_delete_confirm">
-        <translation>Delete this workspace? It is only removed from the workspace list; its sessions are kept.</translation>
+        <translation>Delete this workspace? Its sessions are archived with it and can be restored from Archived sessions.</translation>
     </message>
     <message id="workdir_exists_fmt">
         <translation>This folder is already a workspace: %1</translation>
@@ -1274,6 +1274,378 @@ Click “New chat” above to start</translation>
     </message>
     <message id="chat_goal_action_failed_fmt">
         <translation>Goal action failed (%1): %2</translation>
+    </message>
+    <message id="account_balance_fmt">
+        <translation>Balance:  %1</translation>
+    </message>
+    <message id="account_balance_unavailable">
+        <translation>Balance unavailable, please refresh later</translation>
+    </message>
+    <message id="account_bonus_fmt">
+        <translation>Bonus:  %1</translation>
+    </message>
+    <message id="account_cancel_login">
+        <translation>Cancel sign-in</translation>
+    </message>
+    <message id="account_manage">
+        <translation>Account</translation>
+    </message>
+    <message id="account_not_logged_in">
+        <translation>Not logged in. The button below opens the official DeepSeek sign-in page.</translation>
+    </message>
+    <message id="account_official_ds">
+        <translation>Official DeepSeek account</translation>
+    </message>
+    <message id="account_top_up">
+        <translation>Top up</translation>
+    </message>
+    <message id="account_view_usage">
+        <translation>View usage</translation>
+    </message>
+    <message id="browser_back">
+        <translation>Back</translation>
+    </message>
+    <message id="browser_forward">
+        <translation>Forward</translation>
+    </message>
+    <message id="browser_more">
+        <translation>More options</translation>
+    </message>
+    <message id="browser_options_wip">
+        <translation>Options are under development</translation>
+    </message>
+    <message id="browser_url_hint">
+        <translation>Enter a URL or search term, then press Enter</translation>
+    </message>
+    <message id="browser_url_placeholder">
+        <translation>Enter a URL or search term, then press Enter</translation>
+    </message>
+    <message id="browser_zoom_hint">
+        <translation>Drag to zoom; click to reset to 100%</translation>
+    </message>
+    <message id="browser_zoom_in">
+        <translation>Zoom in</translation>
+    </message>
+    <message id="browser_zoom_out">
+        <translation>Zoom out</translation>
+    </message>
+    <message id="chat_turn_usage">
+        <translation>This turn's usage</translation>
+    </message>
+    <message id="composer_quote_done">
+        <translation>Done</translation>
+    </message>
+    <message id="composer_quote_hint">
+        <translation>Selected text · sent as a Markdown quote</translation>
+    </message>
+    <message id="composer_quote_text">
+        <translation>Quoted text</translation>
+    </message>
+    <message id="drop_add_files">
+        <translation>Release to add files</translation>
+    </message>
+    <message id="drop_files_hint">
+        <translation>Images are shown inline; other files are added as attachment cards</translation>
+    </message>
+    <message id="file_binary_no_preview">
+        <translation>Binary file, preview not supported</translation>
+    </message>
+    <message id="file_dir_missing">
+        <translation>Directory does not exist</translation>
+    </message>
+    <message id="file_empty">
+        <translation>Empty file</translation>
+    </message>
+    <message id="file_image_too_large">
+        <translation>Image exceeds 128 MB, preview not supported</translation>
+    </message>
+    <message id="file_missing">
+        <translation>File does not exist</translation>
+    </message>
+    <message id="file_read_failed">
+        <translation>Could not read the file</translation>
+    </message>
+    <message id="file_seek_failed">
+        <translation>Could not locate the file page</translation>
+    </message>
+    <message id="file_text_too_large">
+        <translation>File exceeds 64 MB, preview not supported</translation>
+    </message>
+    <message id="image_decode_failed">
+        <translation>Could not decode this image: unsupported format or corrupted file</translation>
+    </message>
+    <message id="image_decoding">
+        <translation>Decoding…</translation>
+    </message>
+    <message id="image_fit_window">
+        <translation>Fit to window (double-click the image does the same)</translation>
+    </message>
+    <message id="image_flip_h">
+        <translation>Flip horizontally</translation>
+    </message>
+    <message id="image_flip_v">
+        <translation>Flip vertically</translation>
+    </message>
+    <message id="image_reset_all">
+        <translation>Reset rotation, flip and zoom</translation>
+    </message>
+    <message id="image_reset_zoom">
+        <translation>Click to reset to 100%</translation>
+    </message>
+    <message id="image_rotate_left">
+        <translation>Rotate left 90°</translation>
+    </message>
+    <message id="image_rotate_right">
+        <translation>Rotate right 90°</translation>
+    </message>
+    <message id="intent_empty">
+        <translation>No manageable intents in this session</translation>
+    </message>
+    <message id="intent_manager">
+        <translation>Intent manager</translation>
+    </message>
+    <message id="intent_visibility_hint">
+        <translation>Checked = visible to the model; hiding only affects tools the model sees. Direct /it calls still work.</translation>
+    </message>
+    <message id="intent_visible_fmt">
+        <translation>Visible %1 / Total %2</translation>
+    </message>
+    <message id="market_done">
+        <translation>Done</translation>
+    </message>
+    <message id="market_installing">
+        <translation>Installing…</translation>
+    </message>
+    <message id="market_logging_in">
+        <translation>Signing in to the service, please wait…</translation>
+    </message>
+    <message id="market_restarting">
+        <translation>Restarting the server…</translation>
+    </message>
+    <message id="market_submitted">
+        <translation>Submitted, waiting for the server…</translation>
+    </message>
+    <message id="market_uninstalling">
+        <translation>Uninstalling…</translation>
+    </message>
+    <message id="market_updating">
+        <translation>Updating…</translation>
+    </message>
+    <message id="model_custom_provider_hint">
+        <translation>Custom providers appear in the dropdown and model list after saving.</translation>
+    </message>
+    <message id="model_key_missing_echo">
+        <translation>No API key configured: falling back to Echo</translation>
+    </message>
+    <message id="model_no_provider">
+        <translation>No provider yet; add one in Settings.</translation>
+    </message>
+    <message id="model_ulincore">
+        <translation>ULin Core model</translation>
+    </message>
+    <message id="panel_home">
+        <translation>Home</translation>
+    </message>
+    <message id="panel_open">
+        <translation>Open panel</translation>
+    </message>
+    <message id="panel_open_one">
+        <translation>Open a panel</translation>
+    </message>
+    <message id="panel_persist_hint">
+        <translation>Panels stay in the dock and can be switched anytime; closing the dock does not end the terminal session.</translation>
+    </message>
+    <message id="plugin_install_tasks">
+        <translation>Install tasks</translation>
+    </message>
+    <message id="preset_aux">
+        <translation>Auxiliary cores</translation>
+    </message>
+    <message id="preset_aux_empty">
+        <translation>No auxiliary cores added yet</translation>
+    </message>
+    <message id="preset_aux_hint">
+        <translation>Auxiliary cores can attach zero, one or more registered cores; this is an entry point only and does not affect scheduling yet.</translation>
+    </message>
+    <message id="preset_no_available">
+        <translation>No cores available to add</translation>
+    </message>
+    <message id="preset_primary">
+        <translation>Current primary core</translation>
+    </message>
+    <message id="preset_primary_hint">
+        <translation>Switching changes the primary core. The list includes built-in DSH and ULin Core; extension cores register after loading.</translation>
+    </message>
+    <message id="provider_deleted">
+        <translation>Provider has been removed</translation>
+    </message>
+    <message id="provider_fetch_failed_fmt">
+        <translation>Fetch failed: %1</translation>
+    </message>
+    <message id="provider_fetching_models">
+        <translation>Fetching models…</translation>
+    </message>
+    <message id="provider_incomplete">
+        <translation>Provider information is incomplete</translation>
+    </message>
+    <message id="provider_missing">
+        <translation>Provider does not exist</translation>
+    </message>
+    <message id="provider_need_base_url">
+        <translation>Enter the API address first</translation>
+    </message>
+    <message id="provider_need_key">
+        <translation>Enter the API key first</translation>
+    </message>
+    <message id="provider_no_models">
+        <translation>Provider returned no models</translation>
+    </message>
+    <message id="provider_saved_next_round">
+        <translation>Saved; applies from the next round</translation>
+    </message>
+    <message id="screenshot_hide_and_capture">
+        <translation>Hide ULin Hub and capture</translation>
+    </message>
+    <message id="screenshot_options">
+        <translation>Screenshot options</translation>
+    </message>
+    <message id="screenshot_show_window">
+        <translation>Capture with window shown</translation>
+    </message>
+    <message id="session_delete_confirm">
+        <translation>Permanent deletion cannot be undone. Continue?</translation>
+    </message>
+    <message id="session_delete_forever">
+        <translation>Delete permanently</translation>
+    </message>
+    <message id="session_no_archived">
+        <translation>No archived sessions</translation>
+    </message>
+    <message id="session_restore">
+        <translation>Restore</translation>
+    </message>
+    <message id="session_return_account">
+        <translation>Return to account after sign-in</translation>
+    </message>
+    <message id="settings_builtin_backend">
+        <translation>Built-in Agent backend</translation>
+    </message>
+    <message id="status_switching_backend">
+        <translation>Switching Agent backend…</translation>
+    </message>
+    <message id="terminal_readonly">
+        <translation>Read-only</translation>
+    </message>
+    <message id="ulincore_allow_write">
+        <translation>Allow write_file to write inside the workspace</translation>
+    </message>
+    <message id="ulincore_data">
+        <translation>Data</translation>
+    </message>
+    <message id="ulincore_data_dir">
+        <translation>Data directory</translation>
+    </message>
+    <message id="ulincore_data_hint">
+        <translation>Sessions, model config and workspaces live under data/ulincore.</translation>
+    </message>
+    <message id="ulincore_data_paths">
+        <translation>Session log: data/ulincore/sessions/&lt;sessionId&gt;.json\nDefault workspace: data/ulincore/launch-root</translation>
+    </message>
+    <message id="ulincore_max_steps">
+        <translation>Max steps (1..64)</translation>
+    </message>
+    <message id="ulincore_open_data_dir">
+        <translation>Open data directory</translation>
+    </message>
+    <message id="ulincore_reload">
+        <translation>Reload</translation>
+    </message>
+    <message id="ulincore_runtime_hint">
+        <translation>These settings affect the core itself; save to apply from the next round.</translation>
+    </message>
+    <message id="ulincore_settings_file">
+        <translation>Settings file</translation>
+    </message>
+    <message id="ulincore_workdir">
+        <translation>Working directory (relative to data/ulincore or absolute)</translation>
+    </message>
+    <message id="model_custom_provider_option">
+        <translation>Custom…</translation>
+    </message>
+    <message id="common_optional">
+        <translation>Optional</translation>
+    </message>
+    <message id="common_leave_empty">
+        <translation>Leave empty</translation>
+    </message>
+    <message id="model_custom_provider_id">
+        <translation>Provider ID</translation>
+    </message>
+    <message id="model_custom_provider_base_url">
+        <translation>API address</translation>
+    </message>
+    <message id="model_custom_provider_api">
+        <translation>API protocol</translation>
+    </message>
+    <message id="model_custom_provider_model_name">
+        <translation>Model name</translation>
+    </message>
+    <message id="model_custom_provider_save">
+        <translation>Save provider</translation>
+    </message>
+    <message id="model_route_hint_ulincore">
+        <translation>Saved to the ULinCore settings file.</translation>
+    </message>
+    <message id="ulincore_model_api_key_saved">
+        <translation>API key saved.</translation>
+    </message>
+    <message id="ulincore_model_provider_added_fmt">
+        <translation>Added provider %1.</translation>
+    </message>
+    <message id="ulincore_model_credential_configured">
+        <translation>API key saved in ULinCore settings.</translation>
+    </message>
+    <message id="ulincore_model_credential_missing">
+        <translation>No API key set for this provider.</translation>
+    </message>
+    <message id="ulincore_fetch_added_fmt">
+        <translation>Fetched %1 models (%2 added).</translation>
+    </message>
+    <message id="ulincore_fetch_no_new_fmt">
+        <translation>Fetched %1 models (no new models).</translation>
+    </message>
+    <message id="ulincore_write_failed_fmt">
+        <translation>Write failed: %1</translation>
+    </message>
+    <message id="ulincore_write_unavailable_fmt">
+        <translation>Could not write %1</translation>
+    </message>
+    <message id="model_custom_provider_route_invalid">
+        <translation>Provider ID must start with a lowercase letter and contain only lowercase letters, digits and hyphens.</translation>
+    </message>
+    <message id="model_custom_provider_route_exists">
+        <translation>A provider already uses this ID.</translation>
+    </message>
+    <message id="model_custom_provider_url_invalid">
+        <translation>Enter a valid http(s) API address.</translation>
+    </message>
+    <message id="model_custom_provider_incomplete">
+        <translation>Choose an API protocol and enter at least one model ID.</translation>
+    </message>
+    <message id="model_custom_provider_no_namespace">
+        <translation>The current DSH server has no llm-pi-ai namespace, so a custom provider cannot be added.</translation>
+    </message>
+    <message id="model_custom_provider_saving">
+        <translation>Saving provider…</translation>
+    </message>
+    <message id="model_custom_provider_saved_fmt">
+        <translation>Provider saved: %1</translation>
+    </message>
+    <message id="model_custom_provider_key_failed_fmt">
+        <translation>Provider saved, but writing the API key failed: %1</translation>
+    </message>
+    <message id="model_custom_provider_save_failed_fmt">
+        <translation>Failed to save provider: %1 %2</translation>
     </message>
 </context>
 </TS>

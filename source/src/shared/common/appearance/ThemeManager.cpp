@@ -145,7 +145,7 @@ namespace   // 全局兜底：init 时装一次；新控件漏调 repolishScroll
 	};
 } // namespace
 
-void ThemeManager::ensureStylePack()
+void ThemeManager::ensureStylePack(PackSync mode)
 {
 	if (m_stylesDir.isEmpty()) {
 		qWarning().noquote() << "[Theme] ensureStylePack before init, skipped";
@@ -177,7 +177,7 @@ void ThemeManager::ensureStylePack()
 	// 包里还留着旧 ABI 的 pack.json ⇒ 那个副本已经不可用（StyleResolver 会整包拒载），
 	// 直接当陈旧处理：下面所有内置文件都覆盖一遍，省掉"让用户手工删目录"。
 	bool forceFresh = false;
-	{
+	if (mode == PackSync::Startup) {
 		QFile packFile(m_stylesDir + QStringLiteral("/pack.json"));
 		if (packFile.open(QIODevice::ReadOnly)) {
 			const int abi = QJsonDocument::fromJson(packFile.readAll()).object()
@@ -218,15 +218,20 @@ void ThemeManager::ensureStylePack()
 	int released = 0;
 	int updated = 0;
 	QHash<QString, QString> nextBaseline;
+	if (mode == PackSync::MissingOnly)
+		nextBaseline = baseline;
 	for (const auto& pair : sources) {
 		const QString& source = pair.first;
 		const QString& relative = pair.second;
 		const QString target = m_stylesDir + QLatin1Char('/') + relative;
+		const bool exists = QFile::exists(target);
+		if (exists && mode == PackSync::MissingOnly)
+			continue;
 		const QString builtinHash = hashOf(source);
 		if (builtinHash.isEmpty())
 			continue;
 
-		if (!QFile::exists(target)) {
+		if (!exists) {
 			QDir().mkpath(QFileInfo(target).absolutePath());
 			if (QFile::copy(source, target)) {
 				giveWritePermission(target);   // qrc 资源是只读的，这份要给用户改
@@ -272,7 +277,10 @@ void ThemeManager::ensureStylePack()
 		nextBaseline.insert(relative, recorded);  // 用户改过、或内置没变 → 保持不动，基线也不动
 	}
 
-	// 写回基线（即使这次什么都没释放也写：保证下次有得比）
+	if (mode == PackSync::MissingOnly && !released)
+		return;
+
+	// 启动时记录基线。热重载仅更新本次补回的文件。
 	{
 		QJsonObject files;
 		for (auto it2 = nextBaseline.constBegin(); it2 != nextBaseline.constEnd(); ++it2) {
@@ -431,6 +439,25 @@ void ThemeManager::reload()
 	for (QWidget* window : topLevels)
 		applyToWindow(window);
 	qInfo().noquote() << "[Theme] styles reloaded from:" << m_stylesDir;
+}
+
+bool ThemeManager::reloadStyles()
+{
+	// 未 init 时没有可信的风格包目录
+	if (m_stylesDir.isEmpty()) {
+		qWarning().noquote() << "[Theme] ExternalReloadStyles before init, refused";
+		return false;
+	}
+
+	reload();  // 插件先改 <exe>/styles 下的 QML/JSON，再调这里重载调色板（QML 重载需重启界面）
+
+	// 一份调色板都读不到 = 风格包不可用，如实回给插件
+	if (m_palette.isEmpty()) {
+		qWarning().noquote() << "[Theme] ExternalReloadStyles: 调色板为空，风格包可能已损坏:"
+			<< m_stylesDir;
+		return false;
+	}
+	return true;
 }
 
 bool ThemeManager::isDark() const

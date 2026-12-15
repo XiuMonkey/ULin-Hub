@@ -144,7 +144,7 @@ Window {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "松开以添加文件"
+                    text: qsTrId("drop_add_files")
                     color: Theme.color.textPrimary
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.lead
@@ -153,7 +153,7 @@ Window {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "图片会内联显示，其他文件以附件卡片加入"
+                    text: qsTrId("drop_files_hint")
                     color: Theme.color.textSecondary
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.caption

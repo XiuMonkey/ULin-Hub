@@ -4,6 +4,14 @@
 
 namespace UlinCore
 {
+bool isReviewStep(const QString& name, const QJsonObject& metadata, const Intent* target)
+{
+	const auto tags = metadata.value(QStringLiteral("tags")).toArray();
+	return name == QStringLiteral("null") || tags.contains(QStringLiteral("asPrompt"))
+		|| tags.contains(QStringLiteral("asSkill")) || tags.contains(QStringLiteral("withSkill"))
+		|| (target && !target->hasNative() && !target->hasChain() && (target->hasPrompt() || target->hasSkill()));
+}
+
 QJsonObject IntentParameter::toJson() const
 {
 	QJsonObject object{
@@ -43,14 +51,6 @@ QJsonObject ChainStep::toJson() const
 			persisted.insert(QStringLiteral("defVar"), defs);
 		object.insert(QStringLiteral("metadata"), persisted);
 	}
-
-	QJsonObject constraints;
-	if (!when.isEmpty())
-		constraints.insert(QStringLiteral("when"), when);
-	if (!because.isEmpty())
-		constraints.insert(QStringLiteral("because"), because);
-	if (!constraints.isEmpty())
-		object.insert(QStringLiteral("constraints"), constraints);
 	return object;
 }
 
@@ -61,9 +61,37 @@ ChainStep ChainStep::fromJson(const QJsonObject& json)
 	step.intent = json.value(QStringLiteral("intent")).toString();
 	step.arguments = json.value(QStringLiteral("arguments")).toObject();
 	step.metadata = json.value(QStringLiteral("metadata")).toObject();
-	const QJsonObject constraints = json.value(QStringLiteral("constraints")).toObject();
-	step.when = constraints.value(QStringLiteral("when")).toArray();
-	step.because = constraints.value(QStringLiteral("because")).toString();
+	// 旧定义的整组条件只在读取边界转换。无法无损转换时保留原文，让校验明确失败。
+	const auto key = QStringLiteral("constraints");
+	const QJsonValue legacy = json.value(key);
+	if (legacy.isUndefined())
+		return step;
+
+	QJsonObject group = legacy.toObject();
+	const QJsonValue when = group.take(QStringLiteral("when"));
+	const QJsonValue because = group.take(QStringLiteral("because"));
+	const QJsonArray comparisons = when.toArray();
+	if (step.metadata.contains(key) || !legacy.isObject()
+		|| (!when.isUndefined() && !when.isArray()) || (!because.isUndefined() && !because.isString())
+		|| !group.isEmpty()
+		|| (because.isString() && comparisons.size() != 1 && step.metadata.contains(QStringLiteral("legacyBecause")))) {
+		step.metadata.insert(key, QJsonObject{
+			{ QStringLiteral("step.constraints"), legacy },
+			{ QStringLiteral("metadata.constraints"), step.metadata.value(key) }
+		});
+		return step;
+	}
+	QJsonArray items;
+	for (const auto& comparison : comparisons) {
+		QJsonObject item{ { QStringLiteral("when"), comparison } };
+		if (comparisons.size() == 1 && because.isString())
+			item.insert(QStringLiteral("because"), because);
+		items.append(item);
+	}
+	if (comparisons.size() != 1 && because.isString())
+		step.metadata.insert(QStringLiteral("legacyBecause"), because);
+	if (!items.isEmpty())
+		step.metadata.insert(key, items);
 	return step;
 }
 

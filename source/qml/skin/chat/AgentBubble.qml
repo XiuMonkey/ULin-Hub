@@ -722,7 +722,7 @@ Item {
             spacing: 5
 
             Text {
-                text: "本轮用量"
+                text: qsTrId("chat_turn_usage")
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -921,7 +921,7 @@ Item {
                     anchors.left: parent.left
                     anchors.leftMargin: 7
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "引用文本"
+                    text: qsTrId("composer_quote_text")
                     color: Theme.color.textSecondary
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.caption

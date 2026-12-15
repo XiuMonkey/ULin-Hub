@@ -68,6 +68,43 @@ MessageListModel::MessageListModel(QObject* parent)
 {
 }
 
+QVariantList MessageListModel::turnMarkers() const
+{
+	QVariantList markers;
+	for (int row = 0; row < m_rows.size(); ++row) {
+		const Row& message = m_rows.at(row);
+		if (message.kind != User)
+			continue;
+		QVariantMap marker;
+		marker.insert(QStringLiteral("row"), row);
+		const QString preview = message.text.left(320).simplified();
+		marker.insert(QStringLiteral("preview"), preview.isEmpty()
+			? QStringLiteral("图片消息") : preview.left(160));
+		markers.append(marker);
+	}
+	return markers;
+}
+
+// 悬停时才读取这一轮的答复，跳过思考、工具和系统消息。
+QString MessageListModel::turnReplyPreview(int userRow) const
+{
+	if (userRow < 0 || userRow >= m_rows.size() || m_rows.at(userRow).kind != User)
+		return {};
+	QString excerpt;
+	for (int i = userRow + 1; i < m_rows.size() && m_rows.at(i).kind != User; ++i) {
+		const Row& row = m_rows.at(i);
+		if (row.kind != Agent)
+			continue;
+		for (const Segment& part : row.segments) {
+			if (part.type == QLatin1String("reply") && !part.text.isEmpty())
+				excerpt = part.text.left(320);
+		}
+		if (!row.replyTail.isEmpty())
+			excerpt = row.replyTail.left(320);
+	}
+	return excerpt.simplified();
+}
+
 void MessageListModel::beginBatchRebuild()
 {
 	beginResetModel();

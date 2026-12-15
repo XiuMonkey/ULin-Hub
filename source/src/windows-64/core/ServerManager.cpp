@@ -3,6 +3,7 @@
 #include "ExtensionSystem/ExtensionRegistry.h"
 #include "common/settings/SettingsStore.h"
 #include "common/agent/dsh/pluginmarket/BuiltinMarker.h"
+#include "common/agent/dsh/pluginmarket/PnpmStore.h"
 #include "common/util/Process.h"
 
 #include <QCoreApplication>
@@ -185,6 +186,10 @@ void ServerManager::start(const QUrl& initialBaseUrl, QProcess* initialServerPro
 {
 	const QString appDir = QCoreApplication::applicationDirPath();
 	m_dshHome = appDir + QStringLiteral("/resources/server/harness");
+
+	// store 的绝对路径被记在 profile 的 .modules.yaml 里：清过 pnpm 缓存或换过盘之后，
+	// pnpm 会拒掉该 profile 的所有 add / remove（市场表现为"什么都装不上"）。启动时先对齐一次。
+	PnpmStore::ensureProfile(m_dshHome);
 
 	// 接管态：不启动内置 DSH 服务端（已被扩展取代）；此段必须在 m_dshHome 赋值之后，
 	// 否则提前 return 会让设置页与插件管理拿到空 dshHome

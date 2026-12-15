@@ -1,5 +1,5 @@
 {
-  "_readme": "Fluent 的几何档位（2026-11 定稿）：窗口 12px、表面 10px、控件 6px —— 比 Win11 原生 8/8/4 圆一档；描边细、无重阴影（tonal elevation）；动效取 WinUI ControlFast/Normal/Slow = 150/250/350ms。只列与内置不同的键（其余键自动回退内置默认值）。",
+  "_readme": "Fluent 的几何档位（2026-11 定稿）：窗口 12px、表面 10px、控件 6px —— 比 Win11 原生 8/8/4 圆一档；描边细、无重阴影（tonal elevation）；动效取 WinUI ControlFast/Normal/Slow = 150/250/350ms。只列与内置不同的键（其余键自动回退内置默认值）。阴影：2026-12 起本包关闭控件/卡片阴影 —— theme-*.json 的 shadow / shadowSubtle / shadowFloat 已全部 alpha=0，Card 的共享九宫格图与 cardBlur/cardDy/input*/float* 仅为属性契约保留、不再上屏。",
   "radius": {
     "window": 12,
     "panel": 10,
@@ -17,6 +17,17 @@
     "menu": 8,
     "float": 10,
     "composer": 10
+  },
+  "font": {
+    "title": 14,
+    "body": 13,
+    "caption": 12,
+    "small": 11,
+    "glyph": 12,
+    "lead": 16,
+    "display": 18,
+    "weightBold": 600,
+    "weightMedium": 500
   },
   "spacing": {
     "cardPadding": 16,
@@ -46,7 +57,8 @@
     "inputRadius": 10,
     "floatBlur": 24,
     "floatDy": 8,
-    "floatRadius": 10
+    "floatRadius": 10,
+    "topBarGap": 8
   },
   "motion": {
     "fast": 150,

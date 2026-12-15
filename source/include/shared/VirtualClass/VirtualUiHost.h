@@ -30,5 +30,11 @@ public:
 	// 账户入口接管：扩展接管后宿主不再打开内置账户页。
 	virtual bool ClaimAccountEntry(const char* owner) { Q_UNUSED(owner); return false; }
 	virtual void ReleaseAccountEntry(const char* owner) { Q_UNUSED(owner); }
+
+	// 只重载 QML 壳（销毁并重建 Main.qml 根），进程 / QML 单例 / 会话 / 后端连接全都不动。
+	// 换风格包的覆盖件后调用它即可生效，不必重启客户端。
+	// 返回 false = 宿主没装重载挂钩或重建失败，调用方应降级（如重启进程）。
+	// 追加在末尾：vtable 槽位只增不改，老扩展不受影响（R-3.2 A）。
+	virtual bool ReloadInterface() { return false; }
 };
 Q_DECLARE_INTERFACE(VirtualUiHost, "com.ulinhub.VirtualUiHost/1.0")

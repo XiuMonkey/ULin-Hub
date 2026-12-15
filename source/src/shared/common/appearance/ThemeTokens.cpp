@@ -79,6 +79,7 @@ namespace
 		map.insert(QStringLiteral("windowMargin"), 24);        // src/ui/Main.cpp kWindowMargin
 		map.insert(QStringLiteral("columnClearance"), 16);     // kColumnSideClearance
 		map.insert(QStringLiteral("panelGap"), 2);             // kPanelGap
+		map.insert(QStringLiteral("sessionBarGap"), 22);       // 左侧会话栏与内容列的间距
 		map.insert(QStringLiteral("contentSideInset"), 9);     // kContentSideInset
 		map.insert(QStringLiteral("cardPadding"), 16);   // QML 侧取值
 		map.insert(QStringLiteral("sectionGap"), 12);          // ChatInputWidget.cpp kCardGap
@@ -119,6 +120,7 @@ namespace
 		map.insert(QStringLiteral("preferredWindowWidth"), 1440);   // kPreferredWindowWidth
 		map.insert(QStringLiteral("preferredWindowHeight"), 880);   // kPreferredWindowHeight（另加标题栏高度）
 		map.insert(QStringLiteral("minConversationWidth"), 320);    // kMinConversationColumnWidth
+		map.insert(QStringLiteral("maxConversationWidth"), 900);    // 正文与输入框共用的居中列宽度上限
 		map.insert(QStringLiteral("sendButton"), 32);               // chat #sendButton 四边 32px
 		map.insert(QStringLiteral("selectorChipHeight"), 24);       // ModelSelector 的 chip 高（原版 kChipHeight 28，作为配角收小）
 		map.insert(QStringLiteral("scrollbarThickness"), 10);       // scrollbars.qss QScrollBar 宽/高（也是可点/可拖的轨道宽；太细会不好拖）

@@ -3,6 +3,7 @@
 #include "common/agent/ulincore/intent/resolve/Binding.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QTest>
 
@@ -154,6 +155,14 @@ void TestBinding::renderTemplateRejectsNonStringPart()
 	QVERIFY2(error.contains(QStringLiteral("must be string or $ref")), qPrintable(error));
 }
 
+static QJsonObject withConditions(const QJsonArray& conditions)
+{
+	QJsonArray items;
+	for (const auto& when : conditions)
+		items.append(QJsonObject{{"when", when}});
+	return {{"constraints", items}};
+}
+
 void TestBinding::evaluateConditionsOperators()
 {
 	UlinCoreScope scope;
@@ -189,7 +198,7 @@ void TestBinding::evaluateConditionsOperators()
 	};
 
 	QString error;
-	QVERIFY(evaluateConditions(conditions, scope, &error));
+	QVERIFY(evaluateConstraints(withConditions(conditions), scope, &error));
 	QVERIFY(error.isEmpty());
 }
 
@@ -201,7 +210,7 @@ void TestBinding::evaluateConditionsRejectsUnknownOperator()
 		QJsonObject{ { QStringLiteral("op"), QStringLiteral("~=") },
 			{ QStringLiteral("left"), 1 }, { QStringLiteral("right"), 1 } }
 	};
-	const bool ok = evaluateConditions(conditions, scope, &error);
+	const bool ok = evaluateConstraints(withConditions(conditions), scope, &error);
 
 	QVERIFY(!ok);
 	QVERIFY2(error.contains(QStringLiteral("unknown when operator: ~=")), qPrintable(error));
@@ -217,7 +226,7 @@ void TestBinding::evaluateConditionsRequiresNumbers()
 			{ QStringLiteral("left"), QStringLiteral("a") },
 			{ QStringLiteral("right"), QStringLiteral("b") } }
 	};
-	const bool ok = evaluateConditions(conditions, scope, &error);
+	const bool ok = evaluateConstraints(withConditions(conditions), scope, &error);
 
 	QVERIFY(!ok);
 	QVERIFY2(error.contains(QStringLiteral("requires numbers")), qPrintable(error));
@@ -227,10 +236,115 @@ void TestBinding::evaluateConditionsRejectsMalformedCondition()
 {
 	UlinCoreScope scope;
 	QString error;
-	const bool ok = evaluateConditions(QJsonArray{ 1 }, scope, &error);
+	const bool ok = evaluateConstraints(withConditions({ 1 }), scope, &error);
 
 	QVERIFY(!ok);
-	QVERIFY2(error.contains(QStringLiteral("invalid when condition")), qPrintable(error));
+	QVERIFY2(error.contains(QStringLiteral("constraints[0]")), qPrintable(error));
+}
+
+void TestBinding::constraintsPairReasonsAndShortCircuit()
+{
+	UlinCoreScope scope;
+	QString error;
+	QVERIFY(evaluateConstraints({}, scope, &error));
+	QVERIFY(evaluateConstraints(withConditions({}), scope, &error));
+	const auto metadata = QJsonDocument::fromJson(R"({"constraints":[
+		{"when":{"left":{"$ref":"inputs.n"},"op":">","right":0}},
+		{"when":{"left":{"$ref":"inputs.n"},"op":"<","right":10},"because":"limit"}
+	]})").object();
+	scope.inputs["n"] = 5;
+	QVERIFY(evaluateConstraints(metadata, scope, &error));
+	scope.inputs["n"] = 0;
+	QVERIFY(!evaluateConstraints(metadata, scope, &error));
+	QVERIFY(error.contains("constraints[0]") && !error.contains("limit"));
+	scope.inputs["n"] = 12;
+	QVERIFY(!evaluateConstraints(metadata, scope, &error));
+	QVERIFY(error.contains("constraints[1]") && error.contains("limit"));
+	scope.inputs = {};
+	QVERIFY(!evaluateConstraints(metadata, scope, &error));
+	QVERIFY(error.contains("inputs.n") && !error.contains("condition not met"));
+}
+
+void TestBinding::constraintsValidateBeforeEvaluation()
+{
+	const auto bad = QJsonDocument::fromJson(R"([null,{},1,[],{"because":"alone"},{"when":[]},
+		{"when":{"left":1,"op":"=="}},{"when":{"left":1,"op":"==","right":1},"because":false},
+		{"when":{"left":{"$ref":2},"op":"==","right":1}},
+		{"when":{"left":1,"op":"?","right":1}}])").array();
+	QVERIFY(!validateConstraints({{"constraints", QJsonObject{}}}));
+	QVERIFY(!validateConstraints({{"constraints", QJsonValue::Null}}));
+	QVERIFY(!validateConstraints({{"when", QJsonArray{}}}));
+	for (const auto& item : bad) {
+		QString error;
+		const auto first = QJsonDocument::fromJson(R"({"when":{"left":1,"op":"==","right":2}})").object();
+		QVERIFY(!evaluateConstraints({{"constraints", QJsonArray{first, item}}}, {}, &error));
+		QVERIFY2(error.contains("constraints[1]"), qPrintable(error));
+	}
+	QString error;
+	QVERIFY(!evaluateConstraints(withConditions({QJsonObject{{"left","abc"},{"op","contains"},{"right",1}}}), {}, &error));
+	QVERIFY(error.contains("requires"));
+}
+
+void TestBinding::constraintsCheckReferenceOrder()
+{
+	Intent intent;
+	intent.chain.steps = {step("read", "read_file"), step("save", "write_file")};
+	auto& meta = intent.chain.steps.last().metadata;
+	meta = QJsonDocument::fromJson(R"({"defConst":[{"name":"mark","value":"ERROR"}],
+		"constraints":[{"when":{"left":{"$ref":"steps.read.content"},"op":"contains","right":{"$ref":"constants.mark"}}}]})").object();
+	QString error;
+	QVERIFY2(validateIntentReferences(intent, &error), qPrintable(error));
+	intent.chain.steps.first().intent = "null";
+	QVERIFY(!validateIntentReferences(intent, &error));
+	QVERIFY(error.contains("skipped"));
+	intent.chain.steps.first().intent = "read_file";
+	intent.chain.steps.first().id = "other";
+	QVERIFY(!validateIntentReferences(intent, &error));
+	QVERIFY(error.contains("steps.read"));
+	intent.chain.steps.first().id = "read";
+	meta.remove("defConst");
+	QVERIFY(!validateIntentReferences(intent, &error));
+	QVERIFY(error.contains("constants.mark"));
+}
+
+void TestBinding::constraintsMigrateLegacy()
+{
+	auto json = QJsonDocument::fromJson(R"({"id":"read","constraints":{
+		"when":[{"left":1,"op":"==","right":1}],"because":"reason"}})").object();
+	const auto migrated = ChainStep::fromJson(json);
+	QVERIFY(!migrated.toJson().contains("constraints"));
+	QCOMPARE(migrated.metadata["constraints"].toArray().first().toObject()["because"].toString(), QString("reason"));
+	QCOMPARE(ChainStep::fromJson(migrated.toJson()).metadata, migrated.metadata);
+	json["metadata"] = migrated.metadata;
+	const auto conflict = ChainStep::fromJson(json);
+	QVERIFY(!evaluateConstraints(conflict.metadata, {}));
+	QVERIFY(!validateConstraints(ChainStep::fromJson(conflict.toJson()).metadata));
+	json.remove("metadata");
+	json["constraints"] = QJsonObject{{"when", false}};
+	QVERIFY(!validateConstraints(ChainStep::fromJson(json).metadata));
+	const auto when = QJsonObject{{"left",1},{"op","=="},{"right",1}};
+	for (const auto& conditions : { QJsonArray{}, QJsonArray{when,when} }) {
+		json["constraints"] = QJsonObject{{"when",conditions},{"because","shared"}};
+		const auto meta = ChainStep::fromJson(json).metadata;
+		QCOMPARE(meta["legacyBecause"].toString(), QString("shared"));
+		QCOMPARE(meta["constraints"].toArray().size(), conditions.size());
+		QVERIFY(validateConstraints(meta));
+	}
+}
+
+void TestBinding::constraintsRejectMisplacedArguments()
+{
+	for (const auto& key : { QStringLiteral("constraints"), QStringLiteral("when"), QStringLiteral("because") }) {
+		Intent target;
+		const QJsonObject arguments{{key, QJsonArray{}}};
+		QString error;
+		QJsonObject bound;
+		QVERIFY(!bindParameters(target, arguments, &bound, &error));
+		QVERIFY(error.contains("metadata.constraints"));
+		target.parameters.append(parameter(key, "array"));
+		QVERIFY(bindParameters(target, arguments, &bound, &error));
+		QCOMPARE(bound, arguments);
+	}
 }
 
 void TestBinding::bindParametersAppliesDefaults()

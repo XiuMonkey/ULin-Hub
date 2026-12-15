@@ -25,6 +25,10 @@ namespace ClientExtension
 	// 装载指定的一个 DLL；名字已在 loadedNames 里则不重复装载 dll，只重新 attach。必须在 GUI 线程调用，失败原因写进 error（可选）。
 	bool loadOne(const QString& dllPath, const QString& name, QString* error = nullptr);
 
+	// 只让插件退场（调 detachHost），**不卸载 DLL、不摘 loader** —— 之后 loadAll() 会重新 attach。
+	// 界面重载（销毁并重建 QML 壳）前必须调：插件手里握着旧壳里的注入项与窗口指针。
+	int detachAll();
+
 	// 退出收尾（幂等）：同步 detachHost + 收回架空台；loader 不析构，避免 ~QApplication 卸 DLL 时卡在 QProcess。
 	void shutdownForExit();
 }

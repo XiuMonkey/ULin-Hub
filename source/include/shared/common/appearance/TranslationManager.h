@@ -42,6 +42,7 @@ public:
 	bool ExternalSetLanguage(const QString& code) override;
 
 signals:
+	void languageChanged();
 
 private:
 	explicit TranslationNotifier(QObject* parent = nullptr);
@@ -64,6 +65,9 @@ namespace Translation
 	QVector<LanguageInfo> parseAvailableLanguages(const QStringList& fileNames);
 
 	QVector<LanguageInfo> availableLanguages();  // 可选语言：源语言（中文）在最前，其余按 .qm 出现情况列出
+
+	QStringList languageCodes();  // 可用语言代码列表；VirtualTranslation 与设置页共用
+	QString languageName(const QString& code);  // 代码对应的展示名；未知代码返回空串
 
 	void init();  // 安装初始翻译。main 里在 QApplication 之后、创建窗口之前调用。
 

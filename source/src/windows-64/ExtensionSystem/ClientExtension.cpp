@@ -329,6 +329,33 @@ namespace ClientExtension
 		return loadOneImpl(dllPath, name, error);
 	}
 
+	// 界面重载用：只让插件退场，loader 与 DLL 都留着 ⇒ 壳重建后 loadAll() 能原地 re-attach。
+	// 与 shutdownForExit 的区别就只有「不 take loader、不 Destroy 台」。
+	int detachAll()
+	{
+		if (g_loaders.isEmpty())
+			return 0;
+
+		if (!onGuiThread()) {
+			qWarning("[ClientExtension] detachAll() must be called on the GUI thread, skipped");
+			return 0;
+		}
+
+		int detached = 0;
+		for (auto it = g_loaders.constBegin(); it != g_loaders.constEnd(); ++it) {
+			QPluginLoader* loader = it.value();
+			QObject* root = loader ? loader->instance() : nullptr;
+			if (!root || root->metaObject()->indexOfMethod(kDetachSlot) < 0)
+				continue;
+			QMetaObject::invokeMethod(root, "detachHost", Qt::DirectConnection);
+			++detached;
+		}
+
+		if (detached > 0)
+			qInfo("[ClientExtension] 界面重载：%d 个扩展已退场（DLL 保留）", detached);
+		return detached;
+	}
+
 	// 退出路径的收尾，三件事的顺序不能换：先让插件自己退场（此刻宿主界面还完整、事件循环还活着），
 	// 再收它占的台，最后才把 loader 摘出 qApp —— 一摘就不能再指望插件做任何事了。
 	void shutdownForExit()

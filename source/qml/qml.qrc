@@ -8,6 +8,7 @@
     <!-- 面板坞：PanelGrip（三个点抓手）/ DockDropHint（拖回时的落点提示）-->
     <qresource prefix="/qml">
         <file>basic/chat/Composer.qml</file>
+        <file>basic/chat/TurnStrip.qml</file>
         <file>basic/chat/ToolsFilterPanel.qml</file>
         <file>basic/chat/UlinCoreIntentPanel.qml</file>
         <file>basic/chat/SkillsManagerPage.qml</file>
@@ -24,14 +25,13 @@
         <file>basic/settings/dsh/ModelListPage.qml</file>
         <file>basic/settings/dsh/ServerPage.qml</file>
         <file>basic/settings/ulincore/ModelsPage.qml</file>
-        <file>basic/settings/ulincore/UlinCoreModelAdapter.qml</file>
         <file>basic/settings/ulincore/RuntimePage.qml</file>
         <file>basic/settings/ulincore/DataPage.qml</file>
         <file>basic/schedule/SchedulePage.qml</file>
         <file>basic/settings/SettingsPage.qml</file>
         <file>basic/shell/ConversationPlaceholder.qml</file>
         <file>basic/shell/Shell.qml</file>
-        <!-- 面板栏全域收在 basic/panel/ 下：页签条 / 面板坞 / 脱窗 / 落点提示 / 各块视图（browser、terminal、filebrowser、plugin） -->
+        <!-- 面板栏全域收在 basic/panel/ 下：页签条 / 面板坞 / 脱窗 / 落点提示 / 各块视图（browser、terminal、filebrowser；插件的块由扩展自己注册视图） -->
         <file>basic/panel/PanelBar.qml</file>
         <file>basic/panel/PanelBarDockView.qml</file>
         <file>basic/panel/DetachedBlockWindow.qml</file>
@@ -53,8 +53,6 @@
         <file>basic/panel/filebrowser/ImagePreviewPane.qml</file>
         <file>basic/panel/filebrowser/ImageTransformBar.qml</file>
         <file>basic/panel/filebrowser/OfficePreviewPane.qml</file>
-        <!-- 插件数据块：宿主只给外壳（标题 + 空态 + pluginData.host 容器），内容由扩展注入 -->
-        <file>basic/panel/plugin/PluginDataPanel.qml</file>
         <file>basic/session/SessionBar.qml</file>
         <file>basic/topbar/EntryChip.qml</file>
         <!-- 主智能体 → 子智能体的标题页签行（点标题切会话） -->
@@ -65,6 +63,8 @@
         <file>metrics.json</file>
         <file>pack.json</file>
         <file>skin/chat/AgentBubble.qml</file>
+        <file>skin/chat/TurnStripMark.qml</file>
+        <file>skin/chat/TurnStripPreview.qml</file>
         <file>skin/chat/TodoDock.qml</file>
         <file>skin/chat/GoalDock.qml</file>
         <!-- 提问 / 审批面板：纯视觉件（被 Shell 经 Style.url 装载，风格包可整件遮蔽） -->

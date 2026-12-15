@@ -3,7 +3,7 @@
 import QtQuick
 import QtQuick.Window
 import ULinHub 1.0
-import "../widgets"
+import "../../widgets"
 
 Window {
     id: win
@@ -72,8 +72,8 @@ Window {
 
                 LineIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: win.info && win.info.kind === "terminal" ? "terminal"
-                        : win.info && win.info.kind === "browser" ? "browser" : "file"
+                    name: win.info && win.info.viewIcon && win.info.viewIcon.length > 0
+                        ? win.info.viewIcon : "extensions"
                     size: 13
                     color: Theme.color.textTertiary
                 }
@@ -155,7 +155,10 @@ Window {
             anchors.top: titleBar.bottom
             anchors.bottom: parent.bottom
             anchors.margins: 6
-            source: info && info.viewPath ? Style.url(info.viewPath) : ""
+            // 内置视图过 Style.url()，扩展注册的绝对 URL 直接给 Loader
+            source: info && info.viewPath
+                ? (info.viewExternal ? info.viewPath : Style.url(info.viewPath))
+                : ""
 
             onLoaded: {
                 if (!item || !win.info)
@@ -165,6 +168,9 @@ Window {
                 item.blockId = win.blockId
                 if (typeof item.openExternal === "function")
                     item.startUrl = win.info.url
+                // 扩展的整块视图：根对象声明了 context 才注入
+                if (item.context !== undefined && win.info.viewContext)
+                    item.context = win.info.viewContext
             }
         }
 

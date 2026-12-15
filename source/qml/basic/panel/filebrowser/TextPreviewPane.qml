@@ -227,7 +227,7 @@ Item {
                 width: 38
                 height: 24
                 anchors.verticalCenter: parent.verticalCenter
-                text: "复制"
+                text: qsTrId("common_copy")
                 variant: "ghost"
                 onClicked: {
                     var all = ""

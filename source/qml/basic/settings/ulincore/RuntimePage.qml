@@ -32,7 +32,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "这些设置影响内核本身；修改后点保存，下一轮生效。"
+                text: qsTrId("ulincore_runtime_hint")
                 wrapMode: Text.WordWrap
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
@@ -40,7 +40,7 @@ Item {
             }
 
             Text {
-                text: "系统提示词"
+                text: qsTrId("ulincore_system_prompt")
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -80,7 +80,7 @@ Item {
             }
 
             UlinCoreField {
-                label: "工作目录（相对 data/ulincore 或绝对路径）"
+                label: qsTrId("ulincore_workdir")
                 value: page.cfg.workspaceRoot
                 placeholder: "launch-root"
                 onEdited: (text) => page.cfg.workspaceRoot = text
@@ -93,7 +93,7 @@ Item {
 
                 UlinCoreField {
                     width: Math.min(190, (parent.width - 14) / 2)
-                    label: "工具线程数（1..16）"
+                    label: qsTrId("ulincore_tool_threads")
                     value: String(page.cfg.toolThreads)
                     placeholder: "4"
                     onEdited: (text) => {
@@ -105,7 +105,7 @@ Item {
 
                 UlinCoreField {
                     width: Math.min(190, (parent.width - 14) / 2)
-                    label: "最大步数（1..64）"
+                    label: qsTrId("ulincore_max_steps")
                     value: String(page.cfg.maxSteps)
                     placeholder: "24"
                     onEdited: (text) => {
@@ -118,7 +118,7 @@ Item {
 
             UlinCoreCheckBox {
                 id: allowWritesBox
-                text: "允许 write_file 写工作区内的文件"
+                text: qsTrId("ulincore_allow_write")
                 onToggled: page.cfg.allowWrites = checked
 
                 Binding {
@@ -153,12 +153,12 @@ Item {
             spacing: 8
 
             IconButton {
-                label: "保存"
+                label: qsTrId("common_save")
                 onClicked: page.cfg.save()
             }
 
             IconButton {
-                label: "恢复默认"
+                label: qsTrId("ulincore_restore")
                 onClicked: page.cfg.resetToDefaults()
             }
         }

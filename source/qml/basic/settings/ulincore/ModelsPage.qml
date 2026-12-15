@@ -6,7 +6,6 @@
 
 import QtQuick
 import QtQuick.Controls.Basic
-import QtQml
 import ULinHub 1.0
 import "../../../widgets"
 import "../../../skin/settings"
@@ -16,9 +15,6 @@ Item {
     id: page
 
     readonly property var cfg: Hub.settings.ulincoreBridge   // 设置侧桥对象：providers/models/凭据状态与写回命令都由它转发
-
-    // DSH ModelListPage 的数据适配层：页面结构/控件保持原样，只把数据源换成 ULinCore。
-    property var api: UlinCoreModelAdapter { cfg: page.cfg }
 
     property var expandedKeys: ({})   // 展开过的成员 key（刷新后按它恢复展开态，与原版 m_expanded 同思路）
     property bool formOpen: false   // 新增表单展开态：表单在滚动区末尾，由底部按钮切换
@@ -31,16 +27,16 @@ Item {
 
     // 下拉项 = api 层汇总的 provider + 末尾的「自定义…」哨兵项。
     readonly property var providerOptions: {
-        const rows = page.api.providers.slice()
-        rows.push({ provider: "__custom__", label: "自定义…" })
+        const rows = page.cfg.providers.slice()
+        rows.push({ provider: "__custom__", label: qsTrId("model_custom_provider_option") })
         return rows
     }
     // 选中哨兵项即进入自定义表单（index 超出 provider 数量）。
-    readonly property bool isCustomProvider: providerCombo.currentIndex >= page.api.providers.length
+    readonly property bool isCustomProvider: providerCombo.currentIndex >= page.cfg.providers.length
 
     // 当前下拉选中的 provider；选到「自定义…」时为 null。
     readonly property var currentProvider: {
-        const rows = page.api.providers
+        const rows = page.cfg.providers
         const index = providerCombo.currentIndex
         if (index < 0 || index >= rows.length)
             return null
@@ -56,23 +52,6 @@ Item {
         return page.expandedKeys[page.keyOf(row)] === true
     }
 
-    // 模型行只带 settings 侧信息（settingsNs / settingsWritable）；凭据状态挂在 provider 行上，
-    // 按 provider 路由回查一行 —— 同一路由下的所有模型共用一条凭据引用（如
-    // deepseek-official → DEEPSEEK_API_KEY），所以 key 是路由级的，不是模型级的。
-    function providerRowFor(providerId) {
-        const rows = page.api.providers
-        for (let i = 0; i < rows.length; ++i) {
-            if (rows[i].provider === providerId)
-                return rows[i]
-        }
-        return null
-    }
-
-    function keyReadonly(providerId) {   // 只读 = 服务端已确认这条引用由 profile / 环境提供，写不进去
-        const row = page.providerRowFor(providerId)
-        return row !== null && row.keyKnown && !row.keyWritable
-    }
-
     // 展开/收起：expandedKeys 按不可变对象处理，整体回写才能触发依赖它的绑定。
     function toggleRow(row) {
         const key = page.keyOf(row)
@@ -82,86 +61,6 @@ Item {
         else
             next[key] = true
         page.expandedKeys = next
-    }
-
-    function statusText() {   // 状态行文案（原版 updateStatus）
-        if (!page.api.busy && "running" !== "running" && page.api.models.length === 0)
-            return qsTrId("model_server_not_ready")   // 未就绪且无缓存目录：只报「服务未连接」，不叠加统计
-
-        // 加载中只报进度；已有目录时拼「模型数 + 分组数」，再按需追加只读与逐路由失败原因。
-        let text = ""
-        if (page.api.busy && page.api.models.length === 0) {
-            text = qsTrId("model_loading_catalog")
-        }
-        else {
-            text = qsTrId("model_catalog_summary_fmt")
-                .arg(page.api.models.length)
-                .arg(page.api.groupCount)
-            if (!page.api.writable)
-                text += " " + qsTrId("model_add_readonly")
-            for (let i = 0; i < page.api.failures.length; ++i) {
-                const failure = page.api.failures[i]
-                text += " " + qsTrId("model_provider_load_failed_fmt").arg(failure.name).arg(failure.message)   // 单个 provider 失败不阻断其余分组
-            }
-        }
-        if (page.api.status.length > 0)
-            text += " " + page.api.status   // 桥接层的瞬时状态放末尾，不挤掉统计信息
-        return text
-    }
-
-    function credentialText(row) {   // 凭据引用行：基础句 + 状态后缀（原版 refreshCredentialRowText）
-        if (row && row.noApiKey === true)   // 账号登录路由：没有 key 可填，别按"未配置"呈现
-            return qsTrId("model_credential_account_auth")
-        if (!row || !row.keyRef || row.keyRef.length === 0)
-            return ""   // 没有引用名（路由未声明 keys）：整行留空，不占高度
-
-        // 基础句给「引用名 + 来源」：profile 显式声明的与按规则派生的措辞不同。
-        let text = row.keyDeclaredByProfile
-            ? qsTrId("model_credential_from_profile_fmt").arg(row.keyRef)
-            : qsTrId("model_credential_derived_fmt").arg(row.keyRef)
-
-        // 状态后缀四选一：未知 > 只读 > 已配置（附来源）> 未配置，不叠加。
-        if (!row.keyKnown)
-            text += qsTrId("model_credential_unknown_suffix")
-        else if (!row.keyWritable)
-            text += qsTrId("model_credential_readonly_suffix")
-        else if (row.keyConfigured) {
-            text += qsTrId("model_credential_configured_fmt").arg(row.keySource && row.keySource.length > 0 ? qsTrId("model_credential_source_fmt").arg(row.keySource) : "")
-        }
-        else {
-            text += qsTrId("model_credential_unconfigured_suffix")
-        }
-        return text
-    }
-
-    function reasoningText(row) {   // 详情行：值为空时不显示（原版 addDetailRow）
-        if (row.reasoningDisabled)
-            return qsTrId("model_think_not_offered")   // 适配器明确声明该模型不支持思考档位
-        if (row.hasReasoning)
-            return row.levels.join(" / ")   // 已声明：按声明顺序展示，顺序即强弱
-
-        // 未声明时展示 pi-ai 默认档位，并标明「未声明」，避免被读成已生效配置。
-        const fallback = ["off", "low", "high", "max"]
-        return qsTrId("model_think_undeclared_fmt").arg(fallback.join("/"))
-    }
-
-    // 配置来源三档：用户 settings 覆写 → 内置声明 → 仅适配器提供（后两者界面上不可写）。
-    function configSourceText(row) {
-        if (row.userDeclared)
-            return qsTrId("model_source_settings_user")   // 用户自己加或改过的模型
-        if (row.declared)
-            return qsTrId("model_source_settings_bundled")   // 随包分发的内置声明
-        return qsTrId("model_source_adapter_only")
-    }
-
-    // 写回目标：settings 命名空间下的 models 数组；只读时补后缀，免得用户以为保存没生效。
-    function writebackText(row) {
-        if (!row.settingsNs || row.settingsNs.length === 0)
-            return ""
-        let text = row.settingsNs + " · models"
-        if (!row.settingsWritable)
-            text += qsTrId("model_settings_readonly_suffix")
-        return text
     }
 
     // 页面骨架：标题 → 说明 → 状态 → 提示 → 滚动区 → 底部动作条，剩余高度全部由 Flickable 吸收。
@@ -198,7 +97,7 @@ Item {
 
         Text {
             width: parent.width
-            text: page.statusText()
+            text: page.cfg.statusText
             wrapMode: Text.WordWrap
             color: Theme.color.textSecondary   // 目录状态：模型数/分组数/只读/失败原因，由 statusText 统一拼装
             font.family: Theme.font.uiFamily
@@ -207,8 +106,8 @@ Item {
 
         Text {
             width: parent.width
-            visible: page.api.notice.length > 0
-            text: page.api.notice
+            visible: page.cfg.notice.length > 0
+            text: page.cfg.notice
             wrapMode: Text.WordWrap
             color: Theme.color.textSecondary   // 提示行：原版走强调色（蓝），设置页不出蓝 ⇒ 与状态行同档的中性灰
             font.family: Theme.font.uiFamily
@@ -232,15 +131,13 @@ Item {
                 spacing: 4
 
                 Repeater {
-                    model: page.api.models   // 适配层已汇总好的扁平模型列表，按 provider 分组顺序排列
+                    model: page.cfg.models   // 适配层已汇总好的扁平模型列表，按 provider 分组顺序排列
 
                     delegate: Column {
                         id: rowHost
 
                         required property var modelData
                         required property int index   // 仅用于判断上一条的 provider，决定是否插入分组标题
-
-                        readonly property var providerRow: page.providerRowFor(modelData.provider)   // 该模型所属 provider 的那一行（凭据状态都在那边）
 
                         width: listColumn.width
                         spacing: 2
@@ -250,7 +147,7 @@ Item {
                         Text {
                             width: parent.width
                             visible: rowHost.index === 0
-                                || page.api.models[rowHost.index - 1].provider !== rowHost.modelData.provider
+                                || page.cfg.models[rowHost.index - 1].provider !== rowHost.modelData.provider
                             text: rowHost.modelData.providerName
                             color: Theme.color.textTertiary
                             font.family: Theme.font.uiFamily
@@ -328,10 +225,9 @@ Item {
                                             // 只出现在需要动手的那一行。
                                             Row {
                                                 width: parent.width
-                                                visible: rowHost.providerRow !== null
-                                                    && rowHost.providerRow.noApiKey !== true
-                                                    && rowHost.providerRow.keyKnown
-                                                    && !rowHost.providerRow.keyConfigured
+                                                visible: rowHost.modelData.providerNoApiKey !== true
+                                                    && rowHost.modelData.providerKeyKnown
+                                                    && !rowHost.modelData.providerKeyConfigured
                                                 topPadding: 1
                                                 spacing: 5
 
@@ -405,12 +301,12 @@ Item {
 
                                         MenuItem {
                                             text: qsTrId("common_delete")
-                                            enabled: page.api.writable
-                                            onTriggered: page.api.removeModel(rowHost.modelData.provider, rowHost.modelData.id)   // provider + id 才能唯一定位一条模型
+                                            enabled: page.cfg.writable
+                                            onTriggered: page.cfg.removeModel(rowHost.modelData.provider, rowHost.modelData.id)   // provider + id 才能唯一定位一条模型
                                         }
 
                                         MenuItem {
-                                            visible: !page.api.writable
+                                            visible: !page.cfg.writable
                                             enabled: false
                                             text: qsTrId("model_delete_readonly")   // 只读时补一条说明，避免菜单看起来「坏了」
                                         }
@@ -448,9 +344,9 @@ Item {
                                                 rows.push([qsTrId("model_max_output"), String(row.maxTokens)])
 
                                             // 思考档位与配置来源始终显示，是排查「为什么没生效」的主要线索。
-                                            rows.push([qsTrId("model_think_level"), page.reasoningText(row)])
-                                            rows.push([qsTrId("model_config_source"), page.configSourceText(row)])
-                                            const writeback = page.writebackText(row)
+                                            rows.push([qsTrId("model_think_level"), row.reasoningText])
+                                            rows.push([qsTrId("model_config_source"), row.configSourceText])
+                                            const writeback = row.writebackText
                                             if (writeback.length > 0)
                                                 rows.push([qsTrId("model_writeback_target"), writeback])
                                             return rows
@@ -496,12 +392,12 @@ Item {
                                     Row {
                                         width: keyPanel.width - keyPanel.leftPadding - keyPanel.rightPadding
                                         spacing: 8
-                                        visible: !(rowHost.providerRow !== null && rowHost.providerRow.noApiKey === true)
+                                        visible: rowHost.modelData.providerNoApiKey !== true
 
                                         Text {
                                             width: page.detailLabelWidth
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: "API Key"   // 字面量标签：与原版一致，不走 qsTrId
+                                            text: qsTrId("ulincore_api_key")
                                             color: Theme.color.textTertiary
                                             font.family: Theme.font.uiFamily
                                             font.pixelSize: Theme.font.caption
@@ -511,22 +407,22 @@ Item {
                                             id: rowKeyField
                                             width: parent.width - page.detailLabelWidth - saveKeyButton.width - 2 * parent.spacing
                                             height: page.fieldHeight
-                                            placeholder: page.keyReadonly(rowHost.modelData.provider)
+                                            placeholder: rowHost.modelData.providerKeyReadonly
                                                 ? qsTrId("model_credential_readonly_hint")
                                                 : qsTrId("model_key_hint")   // 只读路由换提示语，而不是让输入框「静默」不可用
                                             password: true
-                                            enabled: !page.keyReadonly(rowHost.modelData.provider)
+                                            enabled: !rowHost.modelData.providerKeyReadonly
                                         }
 
                                         IconButton {
                                             id: saveKeyButton
                                             height: page.fieldHeight
                                             label: qsTrId("common_save")
-                                            enabled: !page.keyReadonly(rowHost.modelData.provider)
+                                            enabled: !rowHost.modelData.providerKeyReadonly
                                                 && rowKeyField.text.trim().length > 0
-                                                && !page.api.busy
+                                                && !page.cfg.busy
                                             onClicked: {
-                                                page.api.saveApiKey(rowHost.modelData.provider, rowKeyField.text)
+                                                page.cfg.saveApiKey(rowHost.modelData.provider, rowKeyField.text)
                                                 rowKeyField.text = ""   // 保存后立即清空：凭据不回显明文，只由下一行状态说明体现
                                             }
                                         }
@@ -534,7 +430,7 @@ Item {
 
                                     Text {   // 凭据状态（与新增表单那一行同一套文案：引用名 + 已/未配置 + 来源）
                                         width: keyPanel.width - keyPanel.leftPadding - keyPanel.rightPadding
-                                        text: page.credentialText(rowHost.providerRow)
+                                        text: rowHost.modelData.providerCredentialText
                                         wrapMode: Text.WordWrap
                                         color: Theme.color.textCaption
                                         font.family: Theme.font.uiFamily
@@ -558,7 +454,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    visible: !page.api.busy && page.api.models.length === 0   // 加载中不摆空态：两份矛盾状态并排看着像已失败
+                    visible: !page.cfg.busy && page.cfg.models.length === 0   // 加载中不摆空态：两份矛盾状态并排看着像已失败
                     text: qsTrId("model_catalog_empty")   // 空态只描述「没有模型」，加载/错误另由状态行承担
                     wrapMode: Text.WordWrap
                     color: Theme.color.textSecondary
@@ -705,26 +601,26 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: "自定义提供商：保存后会出现在上方下拉框和模型列表里。"
+                                text: qsTrId("model_custom_provider_hint")
                                 wrapMode: Text.WordWrap
                                 color: Theme.color.textSecondary
                                 font.family: Theme.font.uiFamily
                                 font.pixelSize: Theme.font.caption
                             }
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8
-                                Text { width: page.labelWidth; text: "提供商 ID"; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                                Text { width: page.labelWidth; text: qsTrId("model_custom_provider_id"); horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
                                 FieldBox { id: customRouteField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: "acme-gateway" }
                             }
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8
-                                Text { width: page.labelWidth; text: "显示名称"; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
-                                FieldBox { id: customNameField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: "可选" }
+                                Text { width: page.labelWidth; text: qsTrId("model_display_name"); horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                                FieldBox { id: customNameField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: qsTrId("common_optional") }
                             }
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8
-                                Text { width: page.labelWidth; text: "API 地址"; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                                Text { width: page.labelWidth; text: qsTrId("model_custom_provider_base_url"); horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
                                 FieldBox { id: customBaseUrlField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: "https://gateway.example/v1" }
                             }
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8
-                                Text { width: page.labelWidth; text: "API 协议"; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                                Text { width: page.labelWidth; text: qsTrId("model_custom_provider_api"); horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
                                 ComboBox {
                                     id: customProtocolCombo
                                     width: parent.width - page.labelWidth - parent.spacing
@@ -810,22 +706,22 @@ Item {
                                 }
                             }
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8
-                                Text { width: page.labelWidth; text: "模型 ID"; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                                Text { width: page.labelWidth; text: qsTrId("model_id_label"); horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
                                 FieldBox { id: customModelIdField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: "gpt-5" }
                             }
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8
-                                Text { width: page.labelWidth; text: "模型名称"; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
-                                FieldBox { id: customModelNameField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: "可选" }
+                                Text { width: page.labelWidth; text: qsTrId("model_custom_provider_model_name"); horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                                FieldBox { id: customModelNameField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: qsTrId("common_optional") }
                             }
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8
-                                Text { width: page.labelWidth; text: "API Key"; horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
-                                FieldBox { id: customKeyField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: "可留空"; password: true }   // 可留空：不填就不写该路由的凭据
+                                Text { width: page.labelWidth; text: qsTrId("ulincore_api_key"); horizontalAlignment: Text.AlignRight; anchors.verticalCenter: parent.verticalCenter; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                                FieldBox { id: customKeyField; width: parent.width - page.labelWidth - parent.spacing; height: page.fieldHeight; placeholder: qsTrId("common_leave_empty"); password: true }   // 可留空：不填就不写该路由的凭据
                             }
                             // 保存按钮右对齐；成功/失败就地显示在下方反馈行，不进全局状态行。
                             Row { width: parent.width; height: page.fieldHeight; spacing: 8; layoutDirection: Qt.RightToLeft
-                                IconButton { height: page.fieldHeight; label: "保存提供商"; onClicked: page.api.createCustomProvider(customRouteField.text, customNameField.text, customBaseUrlField.text, customProtocolCombo.currentValue, customModelIdField.text, customModelNameField.text, customKeyField.text) }
+                                IconButton { height: page.fieldHeight; label: qsTrId("model_custom_provider_save"); onClicked: page.cfg.createCustomProvider(customRouteField.text, customNameField.text, customBaseUrlField.text, customProtocolCombo.currentValue, customModelIdField.text, customModelNameField.text, customKeyField.text) }
                             }
-                            Text { width: parent.width; text: page.api.formFeedback; visible: text.length > 0; wrapMode: Text.WordWrap; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
+                            Text { width: parent.width; text: page.cfg.formFeedback; visible: text.length > 0; wrapMode: Text.WordWrap; color: Theme.color.textSecondary; font.family: Theme.font.uiFamily; font.pixelSize: Theme.font.caption }
                         }
 
                         Row {   // 2 模型 ID + 获取模型
@@ -858,19 +754,19 @@ Item {
                                     page.candidatesVisible = true
 
                                     // 未选路由时传空串占位，避免按下标取 provider 越界。
-                                    page.api.discover(providerCombo.currentIndex >= 0 ? page.api.providers[providerCombo.currentIndex].provider : "", apiKeyField.text)
+                                    page.cfg.discover(providerCombo.currentIndex >= 0 ? page.cfg.providers[providerCombo.currentIndex].provider : "", apiKeyField.text)
                                 }
                             }
                         }
 
                         Column {   // 候选模型（原版是独立弹层；就地铺在 ID 输入框下方，点一条回填）
-                            visible: !page.isCustomProvider && page.candidatesVisible && page.api.candidates.length > 0
+                            visible: !page.isCustomProvider && page.candidatesVisible && page.cfg.candidates.length > 0
                             width: parent.width
                             leftPadding: page.labelWidth + 8
                             spacing: 2
 
                             Repeater {
-                                model: page.api.candidates   // discover 拉回的 { id } 列表，只用来回填 idField
+                                model: page.cfg.candidates   // discover 拉回的 { id } 列表，只用来回填 idField
 
                                 delegate: Rectangle {   // 单行候选：悬停高亮，整行可点
                                     required property var modelData
@@ -973,7 +869,7 @@ Item {
 
                         Row {   // 6 思考档位（仅 pi-ai 路由显示，与原版一致）
                             visible: !page.isCustomProvider && page.currentProvider !== null
-                                && page.api.supportsThinkingLevels()
+                                && page.cfg.supportsThinkingLevels(page.currentProvider.provider)
                             width: parent.width
                             spacing: 8
 
@@ -996,7 +892,7 @@ Item {
 
                         Row {   // 7 输入模态（仅非 pi-ai 路由显示）
                             visible: !page.isCustomProvider && page.currentProvider !== null
-                                && !page.api.supportsThinkingLevels()
+                                && !page.cfg.supportsThinkingLevels(page.currentProvider.provider)
                             width: parent.width
                             spacing: 8
 
@@ -1068,7 +964,7 @@ Item {
 
                             Text {
                                 width: page.labelWidth
-                                text: "API Key"
+                                text: qsTrId("ulincore_api_key")
                                 horizontalAlignment: Text.AlignRight
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: Theme.color.textSecondary
@@ -1079,7 +975,7 @@ Item {
                             FieldBox {
                                 id: apiKeyField
                                 width: parent.width - page.labelWidth - parent.spacing
-                                placeholder: page.credentialReadonly()
+                                placeholder: page.currentProvider !== null && page.currentProvider.keyReadonly
                                     ? qsTrId("model_credential_readonly_hint")   // 只读路由：直接说明写不进去
                                     : qsTrId("model_credential_ref_hint")
                                 password: true
@@ -1088,7 +984,7 @@ Item {
 
                         Text {   // 当前路由的凭据状态：与展开卡片里的那一行同一套文案
                             width: parent.width
-                            text: page.credentialText(page.currentProvider)
+                            text: page.currentProvider ? page.currentProvider.credentialText : ""
                             wrapMode: Text.WordWrap
                             color: Theme.color.textCaption
                             font.family: Theme.font.uiFamily
@@ -1098,7 +994,7 @@ Item {
                         Text {   // 路由说明：key 从哪来、是否走账号登录；无可用路由时给提示
                             width: parent.width
                             text: page.currentProvider
-                                ? page.api.routeHint(page.currentProvider.provider)
+                                ? page.cfg.routeHint(page.currentProvider.provider)
                                 : qsTrId("model_no_configurable_provider")
                             wrapMode: Text.WordWrap
                             color: Theme.color.textTertiary
@@ -1108,7 +1004,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: page.api.formFeedback
+                            text: page.cfg.formFeedback
                             wrapMode: Text.WordWrap
                             color: Theme.color.textSecondary   // 表单反馈：原版走强调色（蓝）⇒ 中性灰
                             font.family: Theme.font.uiFamily
@@ -1130,7 +1026,7 @@ Item {
                                     const provider = page.currentProvider
                                     if (!provider)
                                         return   // 选到「自定义…」时提交按钮不可见，这次返回只是兜底
-                                    page.api.submitModelForm(provider.provider, idField.text, nameField.text, contextField.text, maxTokensField.text, effortsField.text, apiKeyField.text)
+                                    page.cfg.submitModelForm(provider.provider, idField.text, nameField.text, contextField.text, maxTokensField.text, effortsField.text, apiKeyField.text)
                                 }
                             }
 
@@ -1161,7 +1057,7 @@ Item {
                 // 新增入口与表单都在底部，不进标题栏。
                 text: page.formOpen ? qsTrId("common_cancel") : qsTrId("model_add")
                 variant: page.formOpen ? "ghost" : "elevated"   // 表单打开时按钮退为次要样式
-                enabled: page.formOpen || page.api.writable
+                enabled: page.formOpen || page.cfg.writable
                 tooltip: enabled ? "" : qsTrId("model_add_requires_api")
                 onClicked: {
                     if (page.formOpen) {
@@ -1180,9 +1076,4 @@ Item {
         }
     }
 
-    // 新增表单所选路由的凭据是否只读（由 profile / 环境提供时写不进去）。
-    function credentialReadonly() {
-        const row = page.currentProvider
-        return row !== null && row.keyKnown && !row.keyWritable
-    }
 }

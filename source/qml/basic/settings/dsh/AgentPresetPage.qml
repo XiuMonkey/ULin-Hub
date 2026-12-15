@@ -142,7 +142,7 @@ Item {
             }
 
             Text {
-                text: "当前主内核"
+                text: qsTrId("preset_primary")
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -254,7 +254,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "切换后会改用对应的主内核。列表里内置 DSH 与 ULin Core，扩展内核在扩展装载后注册进来。"
+                text: qsTrId("preset_primary_hint")
                 wrapMode: Text.WordWrap
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
@@ -271,7 +271,7 @@ Item {
             }
 
             Text {
-                text: "辅助内核"
+                text: qsTrId("preset_aux")
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -301,7 +301,7 @@ Item {
                     Text {
                         width: parent.width
                         visible: page.assistantCores.length === 0
-                        text: "尚未添加辅助内核"
+                        text: qsTrId("preset_aux_empty")
                         color: Theme.color.textTertiary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.caption
@@ -431,7 +431,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         visible: page.availableAssistantCores.length === 0
-                        text: "没有可添加的内核"
+                        text: qsTrId("preset_no_available")
                         color: Theme.color.textCaption
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.caption
@@ -497,7 +497,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "辅助内核可以同时挂 0 个、1 个或多个已注册内核；当前仅保留入口，暂不影响会话调度。"
+                text: qsTrId("preset_aux_hint")
                 wrapMode: Text.WordWrap
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily

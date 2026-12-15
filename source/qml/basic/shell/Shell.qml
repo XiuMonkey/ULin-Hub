@@ -1,4 +1,4 @@
-// 壳层布局：左会话栏卡片，右侧顶栏卡片 + 会话卡片；卡片间留 panelGap，窗口边留 windowMargin。
+// 壳层布局：会话栏与内容列之间留 sessionBarGap，右侧面板间距用 panelGap。
 // 本层只做装配与遮罩/Toast 宿主，具体内容由 Style.url() 装载。
 
 import QtQuick
@@ -208,8 +208,8 @@ Item {
         return Math.min(tokenMinConversationWidth, shellWidth * 0.25)
     }
     // 上限不低于最小宽度，保证窗口极小时夹取仍能收敛。
-    function maxWidth(shellWidth, minWidth, convMin, windowMargin, sessionBarWidth, panelGap) {
-        return Math.max(minWidth, shellWidth - 2 * windowMargin - sessionBarWidth - panelGap - convMin)
+    function maxWidth(shellWidth, minWidth, convMin, windowMargin, sessionBarFull) {
+        return Math.max(minWidth, shellWidth - 2 * windowMargin - sessionBarFull - convMin)
     }
     function clampWidth(w, minW, maxW) {
         return Math.max(minW, Math.min(w, maxW))
@@ -217,7 +217,7 @@ Item {
     readonly property real panelBarMinW: Theme.size.panelBarMinWidth
     readonly property real panelBarConvMin: conversationMinWidth(width, Theme.size.minConversationWidth)
     readonly property real panelBarMaxW: maxWidth(width, panelBarMinW, panelBarConvMin,
-        Theme.spacing.windowMargin, Theme.size.sessionBarWidth, Theme.spacing.panelGap)
+        Theme.spacing.windowMargin, shell.sessionBarFull)
     property real panelBarW: Math.min(Theme.size.sessionBarWidth, panelBarMaxW)
     readonly property real panelBarEffW: clampWidth(panelBarW, panelBarMinW, panelBarMaxW)
     readonly property real panelBarFull: panelBarEffW + Theme.spacing.panelGap
@@ -277,7 +277,7 @@ Item {
     function setSessionBarCollapsed(collapsed) {
         sessionBarCollapsed = collapsed
     }
-    readonly property real sessionBarFull: Theme.size.sessionBarWidth + Theme.spacing.panelGap
+    readonly property real sessionBarFull: Theme.size.sessionBarWidth + Theme.spacing.sessionBarGap
     readonly property real sessionBarTargetInset: sessionBarCollapsed ? sessionBarFull : 0
     property real sessionBarInset: sessionBarTargetInset
     Behavior on sessionBarInset {
@@ -317,8 +317,8 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.spacing.contentSideInset
 
-        // 删除按钮/确认卡是会话栏内的浮层；会话栏本身默认 z=0，会被右侧输入卡盖住。
-        // 出现待删除项时把整张会话栏抬到内容区之上，确认卡才能跨出会话栏边界显示。
+        // 归档/删除按钮（会话=直接归档，工作区=确认卡）是会话栏内的浮层；会话栏本身默认 z=0，会被右侧输入卡盖住。
+        // 出现待处理项时把整张会话栏抬到内容区之上，浮层才能跨出会话栏边界显示。
         z: (sessionBarView.pendingId.length > 0 || sessionBarView.confirmOpen) ? 50 : 0
 
         Loader {
@@ -331,6 +331,26 @@ Item {
             anchors.fill: parent
             onNotify: shell.notify(text)
             onCollapseRequested: shell.setSessionBarCollapsed(true)
+        }
+    }
+
+    // 会话栏与内容列之间的细条带；间距不足时不占用聊天内容。
+    Loader {
+        id: turnStrip
+        x: sessionBarCard.x + sessionBarCard.width
+           + (Theme.spacing.sessionBarGap + Theme.spacing.columnClearance - width) / 2
+        width: 26
+        z: 2
+        anchors.top: sessionBarCard.top
+        anchors.bottom: sessionBarCard.bottom
+        active: Theme.spacing.sessionBarGap >= 18
+        visible: active && shell.sessionBarT > 0.001
+        enabled: !shell.sessionBarAnimating
+        opacity: shell.sessionBarT
+        source: Style.url("basic/chat/TurnStrip.qml")
+        onLoaded: {
+            if (item)
+                item.messageList = Qt.binding(function () { return messageLoader.item })
         }
     }
 
@@ -361,10 +381,11 @@ Item {
         }
     }
 
-    // 输入区最大宽度取会话栏展开时的列宽：会话栏收起后内容列变宽，输入框不应跟着无限拉长。
-    readonly property real conversationInputMaxWidth: Math.max(Theme.size.minConversationWidth,
-        contentColumn.width - shell.sessionBarContentInset
-            - 2 * Theme.spacing.columnClearance)
+    // 正文和输入框共用居中列，收起会话栏时仍按展开时的可用宽度计算。
+    readonly property real conversationGutter: Math.max(Theme.spacing.columnClearance, Theme.spacing.cardPadding)
+    readonly property real conversationInputMaxWidth: Math.min(Theme.size.maxConversationWidth,
+        Math.max(Theme.size.minConversationWidth,
+            contentColumn.width - shell.sessionBarContentInset - 2 * conversationGutter))
 
     // 右侧顶栏卡片 + 会话卡片
     Item {
@@ -372,8 +393,7 @@ Item {
 
         // 不锚在会话栏卡片右缘上，避免会话栏滑动时内容列逐帧重排。
         anchors.left: parent.left
-        anchors.leftMargin: Theme.spacing.windowMargin + Theme.size.sessionBarWidth
-                          + Theme.spacing.panelGap - shell.sessionBarContentInset
+        anchors.leftMargin: Theme.spacing.windowMargin + shell.sessionBarFull - shell.sessionBarContentInset
         anchors.right: parent.right
         anchors.rightMargin: Theme.spacing.windowMargin + shell.panelBarContentInset
         anchors.top: parent.top
@@ -453,7 +473,7 @@ Item {
                 id: composerLoader
 
                 // 宽度不超过上限，多出的空间水平居中留白。
-                width: Math.max(0, Math.min(parent.width - 2 * Theme.spacing.columnClearance,
+                width: Math.max(0, Math.min(parent.width - 2 * shell.conversationGutter,
                                             shell.conversationInputMaxWidth))
                 x: Math.round((parent.width - width) / 2)
                 anchors.bottom: parent.bottom
@@ -519,6 +539,8 @@ Item {
 
             Loader {
                 id: messageLoader
+                // ListView 铺满内容列：滚动条才能一直贴住会话卡片右缘。
+                // 气泡本身锁宽居中，由 contentInset 注入列表内部处理。
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
@@ -538,6 +560,11 @@ Item {
                         return
                     if (typeof item.widthAnimating !== "undefined")
                         item.widthAnimating = Qt.binding(function () { return shell.contentWidthDriven })
+                    // 只扣掉列表自身边距以外的留白，滚动条仍贴着卡片右侧。
+                    if (typeof item.contentInset !== "undefined")
+                        item.contentInset = Qt.binding(function () {
+                            return Math.max(0, messageLoader.width - 2 * Theme.spacing.cardPadding - composerLoader.width)
+                        })
                 }
             }
 

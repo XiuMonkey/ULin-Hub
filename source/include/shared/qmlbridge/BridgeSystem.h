@@ -78,6 +78,13 @@ public:
 		return HostUi::instance().unmountOwner(owner);
 	}
 	Q_INVOKABLE int unmountAll() { return HostUi::instance().unmountAll(); }
+
+	// 只重载 QML 壳：销毁 Main.qml 根并重建（扩展先退场再 re-attach），进程 / 会话 / 后端都不动。
+	// false = 宿主未接线重载器或重建失败 ⇒ 调用方应降级为重启进程。
+	// QML 侧入口（C++↔QML 桥接，R-3.1 合规）。转发到虚接口的实函数，
+	// 保证 QML 设置页与扩展走同一份重载逻辑（R-3.3 单一实现）。
+	Q_INVOKABLE bool reloadInterface() { return HostUi::instance().ReloadInterface(); }
+
 	Q_INVOKABLE QVariantList mounted() const { return HostUi::instance().mounted(); }
 	Q_INVOKABLE QObject* blockBackend(const QString& kind) const
 	{

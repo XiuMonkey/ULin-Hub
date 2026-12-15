@@ -317,6 +317,33 @@ void HostUi::UnregisterLauncher(const char* kind)
 	PanelBarDockModel::instance().unregisterLauncher(QString::fromUtf8(kind ? kind : ""));
 }
 
+// 块视图登记：扩展自带外观与整块 QML，宿主只存表（见 PanelBarDockModel::registerBlockView）。
+// qmlUrl 必须是绝对 URL —— 相对路径在这里没有可解释的基准，直接拒绝。
+bool HostUi::RegisterBlockView(const char* kind, const char* label, const char* icon,
+							   const char* qmlUrl, QObject* context, bool blockScoped,
+							   const char* detail)
+{
+	const QString url = QString::fromUtf8(qmlUrl ? qmlUrl : "");
+	if (!url.isEmpty() && !url.startsWith(QLatin1String("file:"), Qt::CaseInsensitive)
+		&& !url.startsWith(QLatin1String("qrc:"), Qt::CaseInsensitive)) {
+		qWarning().noquote() << QStringLiteral("[HostUi] RegisterBlockView(%1): qmlUrl 必须是 file:/qrc: 绝对 URL，收到 %2")
+			.arg(QString::fromUtf8(kind ? kind : ""), url);
+		return false;
+	}
+
+	const QString viewLabel = QString::fromUtf8(label ? label : "");
+	const QString viewIcon = QString::fromUtf8(icon ? icon : "");
+	const QString viewDetail = QString::fromUtf8(detail ? detail : "");
+	return PanelBarDockModel::instance().registerBlockView(QString::fromUtf8(kind ? kind : ""),
+														   viewLabel, viewIcon, url,
+														   context, blockScoped, viewDetail);
+}
+
+void HostUi::UnregisterBlockView(const char* kind)
+{
+	PanelBarDockModel::instance().unregisterBlockView(QString::fromUtf8(kind ? kind : ""));
+}
+
 void HostUi::OpenBlock(const char* kind)
 {
 	PanelBarDockModel::instance().open(QString::fromUtf8(kind ? kind : "")); // 打开已注册的块（拉起面板）

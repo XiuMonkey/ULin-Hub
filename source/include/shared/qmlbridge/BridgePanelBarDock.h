@@ -13,6 +13,9 @@ class PanelBarDockBridge : public QAbstractListModel
 	Q_PROPERTY(QString activeTitle READ activeTitle NOTIFY activeChanged)
 	Q_PROPERTY(QString activeBlockId READ activeBlockId NOTIFY activeChanged)
 	Q_PROPERTY(QString activeViewPath READ activeViewPath NOTIFY activeViewChanged)
+	Q_PROPERTY(bool activeViewExternal READ activeViewExternal NOTIFY activeViewChanged)
+	Q_PROPERTY(QString activeViewIcon READ activeViewIcon NOTIFY activeViewChanged)
+	Q_PROPERTY(QVariant activeViewContext READ activeViewContext NOTIFY activeViewChanged)
 	Q_PROPERTY(bool activeViewBlockScoped READ activeViewBlockScoped NOTIFY activeViewChanged)
 	Q_PROPERTY(QString activeViewDetail READ activeViewDetail NOTIFY activeViewChanged)
 	Q_PROPERTY(QString activeViewUrl READ activeViewUrl NOTIFY activeViewChanged)
@@ -29,6 +32,9 @@ public:
 	QString activeTitle() const { return PanelBarDockModel::instance().activeTitle(); }
 	QString activeBlockId() const { return PanelBarDockModel::instance().activeBlockId(); }
 	QString activeViewPath() const { return PanelBarDockModel::instance().activeViewPath(); }
+	bool activeViewExternal() const { return PanelBarDockModel::instance().activeViewExternal(); }
+	QString activeViewIcon() const { return PanelBarDockModel::instance().activeViewIcon(); }
+	QVariant activeViewContext() const { return PanelBarDockModel::instance().activeViewContext(); }
 	bool activeViewBlockScoped() const { return PanelBarDockModel::instance().activeViewBlockScoped(); }
 	QString activeViewDetail() const { return PanelBarDockModel::instance().activeViewDetail(); }
 	QString activeViewUrl() const { return PanelBarDockModel::instance().activeViewUrl(); }

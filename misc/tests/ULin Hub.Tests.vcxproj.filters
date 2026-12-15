@@ -161,6 +161,9 @@
     <ClCompile Include="..\..\source\src\shared\common\terminal\TerminalVt.cpp">
       <Filter>被测源码\共享层</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\model\protocol\ModelProtocol.cpp">
+      <Filter>被测源码\共享层</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\types\Types.cpp">
       <Filter>被测源码\共享层</Filter>
     </ClCompile>

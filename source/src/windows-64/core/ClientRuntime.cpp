@@ -471,7 +471,7 @@ void ClientRuntime::archiveSession(const QString& sessionId)
 			emit sessionArchived(sessionId);   // 宿主判"删的是不是当前会话"
 		},
 		[this](const DshApiClient::RpcError& error) {
-			const QString text = qtTrId("session_delete_failed_fmt").arg(error.code, error.message);
+			const QString text = qtTrId("session_archive_failed_fmt").arg(error.code, error.message);
 			if (setStatus(text))
 				emit operationFailed(text);
 		});

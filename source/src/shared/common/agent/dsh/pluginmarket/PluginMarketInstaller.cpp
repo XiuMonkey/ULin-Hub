@@ -1,5 +1,7 @@
 #include "common/agent/dsh/pluginmarket/PluginMarketInstaller.h"
 
+#include "common/agent/dsh/pluginmarket/PnpmStore.h"
+
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -39,12 +41,14 @@ bool PluginMarketInstaller::ensureInstalled(const QString& appDir)
 	if (isRunning())
 		return false;
 
+	const QString dshHome = appDir + QLatin1String(kHarnessRelativePath);
+	PnpmStore::ensureProfile(dshHome);   // 兜底：即便没走 ServerManager 启动流程，也先把 store 位置对齐
+
 	const QString marketPkg = appDir + QLatin1String(kMarketPackageJson);
 	if (QFile::exists(marketPkg))  // 已经装过就直接返回，避免每次打开插件市场都跑一次 pnpm
 		return false;
 
 	const QString nodePath = appDir + QLatin1String(kNodeRelativePath);
-	const QString dshHome = appDir + QLatin1String(kHarnessRelativePath);
 
 	QString pnpmEntryPath = appDir + QLatin1String(kPnpmEntryRelativePath);
 	if (!QFile::exists(pnpmEntryPath))

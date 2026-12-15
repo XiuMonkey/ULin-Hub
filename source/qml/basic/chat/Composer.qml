@@ -309,7 +309,7 @@ Item {
                     id: agentChip
                     clickable: true
                     iconName: "bot"
-                    label: "助手"   // 固定文案；子智能体切换在 agentMenu 里
+                    label: qsTrId("trace_kind_assistant")   // 固定文案；子智能体切换在 agentMenu 里
                     neutral: true
                     onClicked: agentMenu.open()
                 }
@@ -496,7 +496,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: "引用文本"
+                                    text: qsTrId("composer_quote_text")
                                     color: Theme.color.textPrimary
                                     font.family: Theme.font.uiFamily
                                     font.pixelSize: Theme.font.body
@@ -516,7 +516,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: "选中文本 · 发送时写为 Markdown 引用"
+                                    text: qsTrId("composer_quote_hint")
                                     elide: Text.ElideRight
                                     color: Theme.color.textTertiary
                                     font.family: Theme.font.uiFamily
@@ -1572,7 +1572,7 @@ Item {
                         color: cancelMouse.containsMouse ? Theme.color.hoverBg : "transparent"
                         Text {
                             anchors.centerIn: parent
-                            text: "取消"
+                            text: qsTrId("common_cancel")
                             color: Theme.color.textSecondary
                             font.family: Theme.font.uiFamily
                             font.pixelSize: Theme.font.caption
@@ -1593,7 +1593,7 @@ Item {
                         color: confirmMouse.containsMouse ? Theme.color.accent : Theme.color.activeBg
                         Text {
                             anchors.centerIn: parent
-                            text: "完成"
+                            text: qsTrId("composer_quote_done")
                             color: confirmMouse.containsMouse ? "white" : Theme.color.textPrimary
                             font.family: Theme.font.uiFamily
                             font.pixelSize: Theme.font.caption
@@ -1684,7 +1684,7 @@ Item {
                 height: 24
                 verticalAlignment: Text.AlignVCenter
                 leftPadding: 6
-                text: "截图选项"
+                text: qsTrId("screenshot_options")
                 color: Theme.color.textCaption
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.small
@@ -1711,7 +1711,7 @@ Item {
                         color: Theme.color.accent
                     }
                     Text {
-                        text: "隐藏 ULin Hub 后截图"
+                        text: qsTrId("screenshot_hide_and_capture")
                         color: Theme.color.textSecondary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.caption
@@ -1750,7 +1750,7 @@ Item {
                         color: Theme.color.accent
                     }
                     Text {
-                        text: "显示窗口截图"
+                        text: qsTrId("screenshot_show_window")
                         color: Theme.color.textSecondary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.caption

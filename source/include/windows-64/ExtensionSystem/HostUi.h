@@ -65,6 +65,10 @@ public:
 	QString OpenBlockUrl(const QString& url, const QString& title) override;
 	void RegisterLauncher(const char* kind, const char* label, const char* hint) override;
 	void UnregisterLauncher(const char* kind) override;
+	bool RegisterBlockView(const char* kind, const char* label, const char* icon,
+						   const char* qmlUrl, QObject* context, bool blockScoped,
+						   const char* detail) override;
+	void UnregisterBlockView(const char* kind) override;
 	int AttachFilesToComposer(const char* const* paths, int count) override;
 	void OpenBlock(const char* kind) override;
 	bool CloseBlock(const QString& blockId) override;
@@ -82,6 +86,15 @@ public:
 	QString mountInto(const QString& owner, const QString& hostItem, const QString& url, QObject* context = nullptr);
 	int unmountOwner(const QString& owner);
 	int unmountAll();
+
+	// 关掉所有扩展窗口（按 owner 逐个 CloseWindow）。界面重载前必须调：
+	// 窗口挂在旧主窗下，壳一销毁它们就成了无主顶层窗。
+	int closeAllWindows();
+
+	// VirtualUiHost 虚接口实现（A 类）：重载 QML 壳，详见 VirtualUiHost.h。
+	// 扩展走 kUiHost → qobject_cast<VirtualUiHost> → 虚表调用；MUST NOT 改成 Q_INVOKABLE
+	// 给扩展开接口（R-3.1）。函数体只转发实函数（R-3.3）。
+	bool ReloadInterface() override;
 
 	// 诊断：当前挂了哪些（id / owner / 宿主 / 对象名）
 	QVariantList mounted() const;

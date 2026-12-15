@@ -49,6 +49,7 @@ private:
 	QString m_thinking;
 	QHash<int, IntentCall> m_calls;
 	QHash<int, QString> m_callArguments;
+	QJsonArray m_tools;
 	Usage m_usage;
 	QString m_finishReason;
 	bool m_finished = false;

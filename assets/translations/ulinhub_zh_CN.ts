@@ -75,14 +75,14 @@
     <message id="session_new_failed_fmt">
         <translation>新建会话失败: %1 %2</translation>
     </message>
-    <message id="session_delete_label">
-        <translation>删除会话</translation>
+    <message id="session_archive_label">
+        <translation>归档会话</translation>
     </message>
-    <message id="session_delete_confirm">
-        <translation>确定要删除这个会话吗？此操作无法撤销。</translation>
+    <message id="session_archive_hint">
+        <translation>可在「已归档会话」里还原</translation>
     </message>
-    <message id="session_delete_failed_fmt">
-        <translation>删除会话失败: %1 %2</translation>
+    <message id="session_archive_failed_fmt">
+        <translation>归档会话失败: %1 %2</translation>
     </message>
     <message id="common_load_more">
         <translation>加载更多</translation>
@@ -857,7 +857,7 @@
         <translation>删除工作区</translation>
     </message>
     <message id="workdir_delete_confirm">
-        <translation>确定要删除这个工作区吗？只会把它从工作区列表移除，不删除它下面的会话。</translation>
+        <translation>确定要删除这个工作区吗？工作区里的会话会一并归档，可在「已归档会话」里还原。</translation>
     </message>
     <message id="workdir_exists_fmt">
         <translation>这个目录已经是工作区了：%1</translation>
@@ -1274,6 +1274,378 @@
     </message>
     <message id="chat_goal_action_failed_fmt">
         <translation>目标操作失败（%1）：%2</translation>
+    </message>
+    <message id="account_balance_fmt">
+        <translation>充值余额  %1</translation>
+    </message>
+    <message id="account_balance_unavailable">
+        <translation>暂时拿不到余额，请稍后刷新</translation>
+    </message>
+    <message id="account_bonus_fmt">
+        <translation>赠送余额  %1</translation>
+    </message>
+    <message id="account_cancel_login">
+        <translation>取消登录</translation>
+    </message>
+    <message id="account_manage">
+        <translation>账户管理</translation>
+    </message>
+    <message id="account_not_logged_in">
+        <translation>当前未登录。点击下方按钮会打开 DeepSeek 官方登录页。</translation>
+    </message>
+    <message id="account_official_ds">
+        <translation>官方 DeepSeek 账户</translation>
+    </message>
+    <message id="account_top_up">
+        <translation>充值</translation>
+    </message>
+    <message id="account_view_usage">
+        <translation>查看用量</translation>
+    </message>
+    <message id="browser_back">
+        <translation>后退</translation>
+    </message>
+    <message id="browser_forward">
+        <translation>前进</translation>
+    </message>
+    <message id="browser_more">
+        <translation>更多选项</translation>
+    </message>
+    <message id="browser_options_wip">
+        <translation>选项功能开发中</translation>
+    </message>
+    <message id="browser_url_hint">
+        <translation>输入网址或搜索词后回车</translation>
+    </message>
+    <message id="browser_url_placeholder">
+        <translation>输入网址或搜索词，回车打开</translation>
+    </message>
+    <message id="browser_zoom_hint">
+        <translation>拖动调整缩放，单击恢复 100%</translation>
+    </message>
+    <message id="browser_zoom_in">
+        <translation>放大</translation>
+    </message>
+    <message id="browser_zoom_out">
+        <translation>缩小</translation>
+    </message>
+    <message id="chat_turn_usage">
+        <translation>本轮用量</translation>
+    </message>
+    <message id="composer_quote_done">
+        <translation>完成</translation>
+    </message>
+    <message id="composer_quote_hint">
+        <translation>选中文本 · 发送时写为 Markdown 引用</translation>
+    </message>
+    <message id="composer_quote_text">
+        <translation>引用文本</translation>
+    </message>
+    <message id="drop_add_files">
+        <translation>松开以添加文件</translation>
+    </message>
+    <message id="drop_files_hint">
+        <translation>图片会内联显示，其他文件以附件卡片加入</translation>
+    </message>
+    <message id="file_binary_no_preview">
+        <translation>这是二进制文件，暂不支持预览</translation>
+    </message>
+    <message id="file_dir_missing">
+        <translation>目录不存在</translation>
+    </message>
+    <message id="file_empty">
+        <translation>空文件</translation>
+    </message>
+    <message id="file_image_too_large">
+        <translation>图片超过 128 MB，暂不支持预览</translation>
+    </message>
+    <message id="file_missing">
+        <translation>文件不存在</translation>
+    </message>
+    <message id="file_read_failed">
+        <translation>无法读取文件</translation>
+    </message>
+    <message id="file_seek_failed">
+        <translation>无法定位文件分页</translation>
+    </message>
+    <message id="file_text_too_large">
+        <translation>文件超过 64 MB，暂不支持预览</translation>
+    </message>
+    <message id="image_decode_failed">
+        <translation>无法解码这张图片，可能是格式不受支持或文件已损坏</translation>
+    </message>
+    <message id="image_decoding">
+        <translation>正在解码…</translation>
+    </message>
+    <message id="image_fit_window">
+        <translation>适应窗口（双击图片同效）</translation>
+    </message>
+    <message id="image_flip_h">
+        <translation>水平翻转</translation>
+    </message>
+    <message id="image_flip_v">
+        <translation>垂直翻转</translation>
+    </message>
+    <message id="image_reset_all">
+        <translation>还原旋转、翻转与缩放</translation>
+    </message>
+    <message id="image_reset_zoom">
+        <translation>点击回到 100%</translation>
+    </message>
+    <message id="image_rotate_left">
+        <translation>向左旋转 90°</translation>
+    </message>
+    <message id="image_rotate_right">
+        <translation>向右旋转 90°</translation>
+    </message>
+    <message id="intent_empty">
+        <translation>当前会话没有可管理的 Intent</translation>
+    </message>
+    <message id="intent_manager">
+        <translation>Intent 管理器</translation>
+    </message>
+    <message id="intent_visibility_hint">
+        <translation>勾选 = 对模型可见；隐藏只影响模型看到的工具，直接调用 /it 仍可使用。</translation>
+    </message>
+    <message id="intent_visible_fmt">
+        <translation>可见 %1 / 共 %1</translation>
+    </message>
+    <message id="market_done">
+        <translation>操作完成</translation>
+    </message>
+    <message id="market_installing">
+        <translation>正在安装…</translation>
+    </message>
+    <message id="market_logging_in">
+        <translation>正在登录服务，请稍候…</translation>
+    </message>
+    <message id="market_restarting">
+        <translation>正在重启服务端…</translation>
+    </message>
+    <message id="market_submitted">
+        <translation>已提交，等待服务端处理…</translation>
+    </message>
+    <message id="market_uninstalling">
+        <translation>正在卸载…</translation>
+    </message>
+    <message id="market_updating">
+        <translation>正在更新…</translation>
+    </message>
+    <message id="model_custom_provider_hint">
+        <translation>自定义提供商：保存后会出现在上方下拉框和模型列表里。</translation>
+    </message>
+    <message id="model_key_missing_echo">
+        <translation>未配置 API Key：当前会退回 Echo</translation>
+    </message>
+    <message id="model_no_provider">
+        <translation>还没有提供商，请到设置里添加。</translation>
+    </message>
+    <message id="model_ulincore">
+        <translation>ULin Core 模型</translation>
+    </message>
+    <message id="panel_home">
+        <translation>主界面</translation>
+    </message>
+    <message id="panel_open">
+        <translation>打开面板</translation>
+    </message>
+    <message id="panel_open_one">
+        <translation>打开一个面板</translation>
+    </message>
+    <message id="panel_persist_hint">
+        <translation>面板会保留在面板栏，可随时切换；关闭面板栏不会结束终端会话。</translation>
+    </message>
+    <message id="plugin_install_tasks">
+        <translation>安装任务</translation>
+    </message>
+    <message id="preset_aux">
+        <translation>辅助内核</translation>
+    </message>
+    <message id="preset_aux_empty">
+        <translation>尚未添加辅助内核</translation>
+    </message>
+    <message id="preset_aux_hint">
+        <translation>辅助内核可以同时挂 0 个、1 个或多个已注册内核；当前仅保留入口，暂不影响会话调度。</translation>
+    </message>
+    <message id="preset_no_available">
+        <translation>没有可添加的内核</translation>
+    </message>
+    <message id="preset_primary">
+        <translation>当前主内核</translation>
+    </message>
+    <message id="preset_primary_hint">
+        <translation>切换后会改用对应的主内核。列表里内置 DSH 与 ULin Core，扩展内核在扩展装载后注册进来。</translation>
+    </message>
+    <message id="provider_deleted">
+        <translation>提供商已被删除</translation>
+    </message>
+    <message id="provider_fetch_failed_fmt">
+        <translation>获取失败：</translation>
+    </message>
+    <message id="provider_fetching_models">
+        <translation>正在获取模型…</translation>
+    </message>
+    <message id="provider_incomplete">
+        <translation>提供商信息不完整</translation>
+    </message>
+    <message id="provider_missing">
+        <translation>提供商不存在</translation>
+    </message>
+    <message id="provider_need_base_url">
+        <translation>请先填写接口地址</translation>
+    </message>
+    <message id="provider_need_key">
+        <translation>请先填写 API Key</translation>
+    </message>
+    <message id="provider_no_models">
+        <translation>提供商没有返回模型</translation>
+    </message>
+    <message id="provider_saved_next_round">
+        <translation>已保存，下一轮生效</translation>
+    </message>
+    <message id="screenshot_hide_and_capture">
+        <translation>隐藏 ULin Hub 后截图</translation>
+    </message>
+    <message id="screenshot_options">
+        <translation>截图选项</translation>
+    </message>
+    <message id="screenshot_show_window">
+        <translation>显示窗口截图</translation>
+    </message>
+    <message id="session_delete_confirm">
+        <translation>彻底删除后无法恢复，确定？</translation>
+    </message>
+    <message id="session_delete_forever">
+        <translation>彻底删除</translation>
+    </message>
+    <message id="session_no_archived">
+        <translation>没有已归档会话</translation>
+    </message>
+    <message id="session_restore">
+        <translation>还原</translation>
+    </message>
+    <message id="session_return_account">
+        <translation>登录完成后点这里返回账户</translation>
+    </message>
+    <message id="settings_builtin_backend">
+        <translation>内置 Agent 后端</translation>
+    </message>
+    <message id="status_switching_backend">
+        <translation>正在切换 Agent 后端…</translation>
+    </message>
+    <message id="terminal_readonly">
+        <translation>只读</translation>
+    </message>
+    <message id="ulincore_allow_write">
+        <translation>允许 write_file 写工作区内的文件</translation>
+    </message>
+    <message id="ulincore_data">
+        <translation>数据</translation>
+    </message>
+    <message id="ulincore_data_dir">
+        <translation>数据目录</translation>
+    </message>
+    <message id="ulincore_data_hint">
+        <translation>会话记录、模型配置和工作目录都在 data/ulincore 下。</translation>
+    </message>
+    <message id="ulincore_data_paths">
+        <translation>会话账本：data/ulincore/sessions/&lt;sessionId&gt;.json\n默认工作区：data/ulincore/launch-root</translation>
+    </message>
+    <message id="ulincore_max_steps">
+        <translation>最大步数（1..64）</translation>
+    </message>
+    <message id="ulincore_open_data_dir">
+        <translation>打开数据目录</translation>
+    </message>
+    <message id="ulincore_reload">
+        <translation>重新读取</translation>
+    </message>
+    <message id="ulincore_runtime_hint">
+        <translation>这些设置影响内核本身；修改后点保存，下一轮生效。</translation>
+    </message>
+    <message id="ulincore_settings_file">
+        <translation>设置文件</translation>
+    </message>
+    <message id="ulincore_workdir">
+        <translation>工作目录（相对 data/ulincore 或绝对路径）</translation>
+    </message>
+    <message id="model_custom_provider_option">
+        <translation>自定义…</translation>
+    </message>
+    <message id="common_optional">
+        <translation>可选</translation>
+    </message>
+    <message id="common_leave_empty">
+        <translation>可留空</translation>
+    </message>
+    <message id="model_custom_provider_id">
+        <translation>提供商 ID</translation>
+    </message>
+    <message id="model_custom_provider_base_url">
+        <translation>API 地址</translation>
+    </message>
+    <message id="model_custom_provider_api">
+        <translation>API 协议</translation>
+    </message>
+    <message id="model_custom_provider_model_name">
+        <translation>模型名称</translation>
+    </message>
+    <message id="model_custom_provider_save">
+        <translation>保存提供商</translation>
+    </message>
+    <message id="model_route_hint_ulincore">
+        <translation>写入 ULinCore 配置文件</translation>
+    </message>
+    <message id="ulincore_model_api_key_saved">
+        <translation>API Key 已保存</translation>
+    </message>
+    <message id="ulincore_model_provider_added_fmt">
+        <translation>已添加提供商 %1。</translation>
+    </message>
+    <message id="ulincore_model_credential_configured">
+        <translation>API Key 已保存到 ULinCore 配置。</translation>
+    </message>
+    <message id="ulincore_model_credential_missing">
+        <translation>该提供商尚未填写 API Key。</translation>
+    </message>
+    <message id="ulincore_fetch_added_fmt">
+        <translation>已获取 %1 个模型（新增 %2）</translation>
+    </message>
+    <message id="ulincore_fetch_no_new_fmt">
+        <translation>已获取 %1 个模型（无新增）</translation>
+    </message>
+    <message id="ulincore_write_failed_fmt">
+        <translation>写入失败：%1</translation>
+    </message>
+    <message id="ulincore_write_unavailable_fmt">
+        <translation>无法写入 %1</translation>
+    </message>
+    <message id="model_custom_provider_route_invalid">
+        <translation>提供商 ID 需以小写字母开头，只能包含小写字母、数字和短横线。</translation>
+    </message>
+    <message id="model_custom_provider_route_exists">
+        <translation>已有提供商使用了这个 ID。</translation>
+    </message>
+    <message id="model_custom_provider_url_invalid">
+        <translation>请填写有效的 http(s) API 地址。</translation>
+    </message>
+    <message id="model_custom_provider_incomplete">
+        <translation>请选择 API 协议并至少填写一个模型 ID。</translation>
+    </message>
+    <message id="model_custom_provider_no_namespace">
+        <translation>当前 DSH 没有挂载 llm-pi-ai，无法新增自定义提供商。</translation>
+    </message>
+    <message id="model_custom_provider_saving">
+        <translation>正在保存提供商…</translation>
+    </message>
+    <message id="model_custom_provider_saved_fmt">
+        <translation>提供商已保存：%1</translation>
+    </message>
+    <message id="model_custom_provider_key_failed_fmt">
+        <translation>提供商已保存，但 API key 写入失败：%1</translation>
+    </message>
+    <message id="model_custom_provider_save_failed_fmt">
+        <translation>保存提供商失败：%1 %2</translation>
     </message>
 </context>
 </TS>

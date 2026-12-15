@@ -193,7 +193,7 @@ Item {
                 IconButton {
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: "‹"
-                    tooltip: "后退"
+                    tooltip: qsTrId("browser_back")
                     enabled: view.canGoBack
                     opacity: enabled ? 1.0 : 0.35
                     onClicked: view.goBack()
@@ -201,7 +201,7 @@ Item {
                 IconButton {
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: "›"
-                    tooltip: "前进"
+                    tooltip: qsTrId("browser_forward")
                     enabled: view.canGoForward
                     opacity: enabled ? 1.0 : 0.35
                     onClicked: view.goForward()
@@ -222,7 +222,7 @@ Item {
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.body
                     color: Theme.color.textPrimary
-                    placeholderText: "输入网址或搜索词，回车打开"
+                    placeholderText: qsTrId("browser_url_placeholder")
                     placeholderTextColor: Theme.color.textTertiary
                     background: Rectangle {
                         radius: Theme.radius.input
@@ -301,7 +301,7 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width - 2 * Theme.spacing.columnClearance
                 visible: !view.loading && view.url.toString() === "" && view.title.length === 0
-                text: "输入网址或搜索词后回车"
+                text: qsTrId("browser_url_hint")
                 color: Theme.color.textTertiary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -339,7 +339,7 @@ Item {
                     boxSize: 22
                     glyph: "−"
                     glyphSize: 14
-                    tooltip: "缩小"
+                    tooltip: qsTrId("browser_zoom_out")
                     enabled: view.zoomFactor > root.zoomMin + 0.005
                     opacity: enabled ? 1 : 0.35
                     onClicked: root.stepZoom(-0.1)
@@ -392,7 +392,7 @@ Item {
                     }
 
                     AppToolTip {
-                        text: "拖动调整缩放，单击恢复 100%"
+                        text: qsTrId("browser_zoom_hint")
                         visible: zoomMouse.containsMouse && !zoomMouse.pressed
                     }
                 }
@@ -402,7 +402,7 @@ Item {
                     boxSize: 22
                     glyph: "+"
                     glyphSize: 14
-                    tooltip: "放大"
+                    tooltip: qsTrId("browser_zoom_in")
                     enabled: view.zoomFactor < root.zoomMax - 0.005
                     opacity: enabled ? 1 : 0.35
                     onClicked: root.stepZoom(0.1)
@@ -436,7 +436,7 @@ Item {
                     iconSize: 13
                     iconSource: "qrc:/ULinHub/icons/ui/more-horizontal.svg"
                     iconColor: moreButton.hovered ? Theme.color.textPrimary : Theme.color.iconButtonText
-                    tooltip: "更多选项"
+                    tooltip: qsTrId("browser_more")
                     onClicked: optionsPopup.open()
                 }
             }
@@ -615,7 +615,7 @@ Item {
         background: FloatMenuBackground { }
 
         contentItem: Text {
-            text: "选项功能开发中"
+            text: qsTrId("browser_options_wip")
             color: Theme.color.textTertiary
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.body

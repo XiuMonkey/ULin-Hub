@@ -23,7 +23,18 @@ public:
 	virtual void RegisterLauncher(const char* kind, const char* label, const char* hint) = 0;
 	virtual void UnregisterLauncher(const char* kind) = 0;
 
+	// 登记一种块的**外观 + 视图**（宿主不认识任何插件专属 kind）：
+	//   label / icon —— 页签与启动器的中文名、主题图标名（icons/ui/<icon>.svg，不含扩展名）
+	//   qmlUrl       —— 视图 QML 的绝对路径（file:/… 或 qrc:/…）；空 = 只登记外观、暂时没有视图
+	//   context      —— 可选；视图装载后宿主把它赋给根对象的 `context` 属性（扩展自己的 C++ 句柄）
+	//   blockScoped  —— 视图需要当前块的稳定 id（同类多块时靠它换内容，如终端）
+	// qmlUrl 是绝对 URL，**不会**过 Style.url()：第三方视图不允许被 <exe>/ui/ 的同名副本遮蔽。
+	virtual bool RegisterBlockView(const char* kind, const char* label, const char* icon,
+								   const char* qmlUrl, QObject* context, bool blockScoped,
+								   const char* detail) = 0;
+	virtual void UnregisterBlockView(const char* kind) = 0;   // 只影响之后新开的块；已开的块保留自己的视图
+
 	// 把本地文件塞进输入框；返回入队个数。
 	virtual int AttachFilesToComposer(const char* const* paths, int count) = 0;
 };
-Q_DECLARE_INTERFACE(VirtualBlockBackendHost, "com.ulinhub.VirtualBlockBackendHost/1.0")
+Q_DECLARE_INTERFACE(VirtualBlockBackendHost, "com.ulinhub.VirtualBlockBackendHost/1.1")

@@ -394,12 +394,20 @@ void UlinCoreSettings::setStatus(const QString& status)
 	emit statusChanged();
 }
 
+void UlinCoreSettings::setBusy(bool busy)
+{
+	if (m_busy == busy)
+		return;
+	m_busy = busy;
+	emit busyChanged();
+}
+
 // GET <base>/models 拉取模型清单：只补新增项，不覆盖本地已配置的名称与参数。
 void UlinCoreSettings::fetchModels(const QString& providerId)
 {
 	const ProviderEntry* provider = providerById(providerId);
 	if (!provider) {
-		setStatus(QStringLiteral("提供商不存在"));
+		setStatus(qtTrId("provider_missing"));
 		return;
 	}
 
@@ -409,7 +417,7 @@ void UlinCoreSettings::fetchModels(const QString& providerId)
 	if (base.endsWith(QStringLiteral("/chat/completions")))
 		base.chop(QStringLiteral("/chat/completions").size());
 	if (base.isEmpty()) {
-		setStatus(QStringLiteral("请先填写接口地址"));
+		setStatus(qtTrId("provider_need_base_url"));
 		return;
 	}
 
@@ -419,7 +427,7 @@ void UlinCoreSettings::fetchModels(const QString& providerId)
 	if (key.isEmpty())
 		key = qEnvironmentVariable("OPENAI_API_KEY");
 	if (key.isEmpty()) {
-		setStatus(QStringLiteral("请先填写 API Key"));
+		setStatus(qtTrId("provider_need_key"));
 		return;
 	}
 
@@ -431,12 +439,14 @@ void UlinCoreSettings::fetchModels(const QString& providerId)
 	request.setRawHeader("Authorization", QByteArray("Bearer ") + key.toUtf8());
 	request.setRawHeader("Accept", "application/json");
 
-	setStatus(QStringLiteral("正在获取模型…"));
+	setStatus(qtTrId("provider_fetching_models"));
+	setBusy(true);
 	QNetworkReply* reply = m_network->get(request);
 	connect(reply, &QNetworkReply::finished, this, [this, reply, providerId]() {
 		reply->deleteLater();
+		setBusy(false);
 		if (reply->error() != QNetworkReply::NoError) {
-			setStatus(QStringLiteral("获取失败：") + reply->errorString());
+			setStatus(qtTrId("provider_fetch_failed_fmt").arg(reply->errorString()));
 			return;
 		}
 
@@ -453,11 +463,11 @@ void UlinCoreSettings::fetchModels(const QString& providerId)
 			}
 		}
 		if (!target) {
-			setStatus(QStringLiteral("提供商已被删除"));
+			setStatus(qtTrId("provider_deleted"));
 			return;
 		}
 		if (data.isEmpty()) {
-			setStatus(QStringLiteral("提供商没有返回模型"));
+			setStatus(qtTrId("provider_no_models"));
 			return;
 		}
 
@@ -480,8 +490,8 @@ void UlinCoreSettings::fetchModels(const QString& providerId)
 		emit changed();
 		save();
 		setStatus(added > 0
-			? QStringLiteral("已获取 %1 个模型（新增 %2）").arg(data.size()).arg(added)
-			: QStringLiteral("已获取 %1 个模型（无新增）").arg(data.size()));
+			? qtTrId("ulincore_fetch_added_fmt").arg(data.size()).arg(added)
+			: qtTrId("ulincore_fetch_no_new_fmt").arg(data.size()));
 	});
 }
 
@@ -493,7 +503,7 @@ bool UlinCoreSettings::writeFile(QString* error) const
 	QSaveFile file(path);
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
 		if (error)
-			*error = QStringLiteral("无法写入 ") + path;
+			*error = qtTrId("ulincore_write_unavailable_fmt").arg(path);
 		return false;
 	}
 
@@ -533,7 +543,7 @@ bool UlinCoreSettings::writeFile(QString* error) const
 
 	if (!file.commit()) {
 		if (error)
-			*error = QStringLiteral("写入失败：") + path;
+			*error = qtTrId("ulincore_write_failed_fmt").arg(path);
 		return false;
 	}
 	return true;
@@ -547,7 +557,7 @@ void UlinCoreSettings::save()
 		setStatus(error);
 		return;
 	}
-	setStatus(QStringLiteral("已保存，下一轮生效"));
+	setStatus(qtTrId("provider_saved_next_round"));
 	emit saved();
 }
 

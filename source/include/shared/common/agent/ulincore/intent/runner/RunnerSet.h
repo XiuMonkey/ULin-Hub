@@ -5,9 +5,7 @@
 #include "common/agent/ulincore/intent/resolve/Binding.h"
 #include "common/agent/ulincore/intent/runner/CallScheduler.h"
 
-#include <QHash>
 #include <QMetaObject>
-#include <QSet>
 #include <QString>
 #include <QVector>
 
@@ -37,7 +35,7 @@ public:
 	explicit UlinCoreGenerationRunner(UlinCoreKernel* kernel) : m_kernel(kernel) {}
 	void run(const IntentInvocation& invocation);
 	void finishGeneratedTurn(const QString& rawText, const QString& text);
-	void finishPendingGeneration(bool ok);
+	QString finishPendingGeneration(bool ok);
 
 private:
 	friend class UlinCoreTurnInvoker;
@@ -63,12 +61,9 @@ private:
 	QVector<IntentParameter> m_generationParameters;
 	QJsonObject m_generationInputs;
 	UlinCoreScope m_generationScope;
+	QJsonObject m_pendingConstants;   // 逐个调用，成功后才提交本步 defConst
 	int m_generationWorkSteps = 0;
-	QHash<QString, QString> m_generationStepIds;
-	QSet<QString> m_generationUsedStepIds;
 	int m_generationStepCounter = 0;
-	int m_generationBatchStart = 0;
-	QString m_generationActiveCallKey;
 	QList<IntentCall> m_generationCalls;
 	bool m_rawAwaitingResult = false;
 	QMetaObject::Connection m_rawTurnConnection;

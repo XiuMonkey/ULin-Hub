@@ -16,7 +16,7 @@ A reusable task is not the current answer. Current inputs are one sample.
 
 Use `$ref` only. Never use `$param`, `{{name}}`, or `[name]`.
 
-Step outputs inside a saved chain are addressed as `steps.<stepId>.data.<field>` (or `.content`). A step's `$ref` key is its `id` / `metadata.stepId`.
+Step outputs inside a saved chain are addressed as `steps.<stepId>.data.<field>` (or `.content`). Use the top-level `stepId` tool argument alongside `__ulincore_meta`. It becomes the saved step’s `id`.
 
 `$ref` is resolved while executing an Intent/chain or during generation. A plain Chat tool call does **not** resolve `$ref`; pass literal values there.
 Changing value → variable. Fixed value → constant.
@@ -36,6 +36,30 @@ Changing value → variable. Fixed value → constant.
 ```
 
 Rules: no name collision; `defVar` references a prior/current step; reasoning uses `source.kind="reasoning"`; do not bake today’s input values into `defConst`.
+
+### Step conditions (`when`)
+
+When defining a chain through `intent`, put optional `constraints` in `__ulincore_meta.Intent.chain.steps[].metadata`. Plain Chat calls cannot carry direct `__ulincore_meta.constraints`. That form is for work calls captured during generation.
+
+If changing an input or earlier result only changes an argument, use `$ref` and omit `constraints`. If it determines whether an action may run, put the condition on that action, even if it holds for the current sample. For example, after reading an index, read details only if the index contains the requested marker:
+
+```json
+{
+  "id": "readDetails",
+  "intent": "read_file",
+  "arguments": {"path":{"$ref":"inputs.detailPath"}},
+  "metadata": {
+    "caller": "chain",
+    "constraints": [
+      {"when":{"left":{"$ref":"steps.readIndex.content"},"op":"contains","right":{"$ref":"inputs.marker"}}}
+    ]
+  }
+}
+```
+
+Each item requires one `when` object. Add a sibling `because` string only to explain a non-obvious reason for that condition. All conditions must pass before the step runs. A false condition stops the chain and reports the reason if supplied.
+
+Use literals allowed by the rules or `$ref` to inputs, constants (including this step’s `defConst`), earlier variables or earlier results. This step’s result and `defVar` are unavailable. Use `==` or `!=` for JSON equality, `contains` for substring or array membership, and `>`, `<`, `>=`, `<=` for numbers.
 
 ## Chain / native
 

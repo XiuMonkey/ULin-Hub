@@ -195,7 +195,7 @@ onComplete
 ```text
 TurnInvoker::callIntent(i)
   ├ 校验 tags / caller / generation
-  ├ 生成期记账：stepId / output 检查 → defConst → resolveArguments
+  ├ 生成期记账：stepId / output 检查 → 临时 defConst → constraints → resolveArguments
   ├ 解析目标 Intent（内联或 Store）
   ├ null → 提前成功
   ├ 构造 IntentInvocation
@@ -232,10 +232,10 @@ IntentRunner::call
   ├ Native → NativeRegistry → NativeExecutor
   └ Chain  → 遍历 steps
        ├ applyStepConstants（defConst）
+       ├ metadata.constraints 全部成立才继续
        ├ 复核步骤？应用 defVar 后跳过执行
        ├ Planner::planCall（只校验错误，shape 未使用）
        ├ referencesStep 检查
-       ├ when 条件
        ├ resolveArguments（$ref）
        ├ nested.call（Native / Chain）
        └ applyStepVariables（defVar）
@@ -380,11 +380,34 @@ snapshot 原样保留 arguments，不参数化、不补 defConst；output 检查
 - 依赖于：无。
 - 冲突项：无（name/source/description 的取值约束见词条含义）。
 
-#### stepId
+### 8.1.1 工具参数 stepId
 
-- 含义：生成期 tool call 的步骤标识。
-- 依赖于：无。
-- 冲突项：无（同批唯一性属于取值约束）。
+`stepId` 是工具参数顶层的可选字符串，与 `__ulincore_meta` 同级。生成时用它命名步骤并解析 `steps.<id>`，省略时内核补名。固化后写入 `ChainStep.id`。旧调用的 `metadata.stepId` 仍可读取。
+
+独立工具若已声明同名业务参数，保留该业务值。需要同时指定步骤名时使用统一工具，例如 `{"name":"lookup","stepId":"find","arguments":{"stepId":42}}`。
+
+### 8.1.2 步骤约束 constraints
+
+生成时，只在前提变化会改变动作选择时给该动作加约束。独立工具和统一工具都使用 `__ulincore_meta.constraints`，保存时原样写入 `chain.steps[i].metadata.constraints`。例如，先读取日志，仅在发现 ERROR 后搜索上下文。
+
+```json
+{
+  "stepId": "context",
+  "name": "search_text",
+  "arguments": {"path":{"$ref":"inputs.dir"},"query":{"$ref":"constants.mark"}},
+  "__ulincore_meta": {
+    "defConst": [{"name":"mark","value":"ERROR"}],
+    "constraints": [
+      {"when":{"left":{"$ref":"steps.read.content"},"op":"contains","right":{"$ref":"constants.mark"}}}
+    ]
+  }
+}
+```
+
+- 省略数组或传空数组均无条件。每项必须有一个 `when` 比较对象，业务依据难以看出时才在同一项加 `because` 字符串。理由不参与判断。
+- 两侧可用字面量或引用。支持 `== != contains > < >= <=`。本步 `defConst`、输入和之前产生的变量、步骤结果可用。本步的结果和变量尚不可用。复核步骤不产生可引用的结果。
+- 先校验整个数组的结构，再按顺序求值，全部成立才执行。生成时未命中会将原因反馈给当前 Agent，失败调用及其常量不进入链。复用时未命中会停止，返回步骤、约束下标和该项理由。引用缺失、操作数类型错误单独报告。
+- 旧步骤外层 `constraints.when` 数组在读取时迁移。单条件继承原理由，整组说明保留在 `metadata.legacyBecause`。内外两处同时声明约束时校验失败。
 
 ### 8.2 Intent 模式
 
@@ -480,7 +503,7 @@ ULinCore 顶层只有三种 Intent 模式，不单独立词条：
 |---|---|
 | Store / Session / Journal / Model / Options | `Kernel` |
 | 回合：running / cancelled / generation / turnId / steps / usage / pending / toolError | `TurnInvoker` |
-| 生成：pending / name / prompt / skill / rules / scope / calls / stepIds / activeCallKey 等 | `GenerationRunner` |
+| 生成：pending / name / prompt / skill / rules / scope / calls / stepCounter 等 | `GenerationRunner` |
 | 填充：requests / values / loop / rounds / blocking | `FillRunner` |
 
 ### 9.2 本地数据

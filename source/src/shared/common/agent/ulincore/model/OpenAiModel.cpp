@@ -52,7 +52,7 @@ QJsonObject messageToJson(const Message& message)
 					{ QStringLiteral("type"), QStringLiteral("function") },
 					{ QStringLiteral("function"), QJsonObject{
 						{ QStringLiteral("name"), Protocol::wireName(call.name) },
-						{ QStringLiteral("arguments"), QString::fromUtf8(QJsonDocument(Protocol::encodeToolArguments(call.arguments, call.metadata)).toJson(QJsonDocument::Compact)) }
+						{ QStringLiteral("arguments"), QString::fromUtf8(QJsonDocument(Protocol::encodeToolArguments(call)).toJson(QJsonDocument::Compact)) }
 					} }
 				};
 				calls.append(callObject);
@@ -89,6 +89,7 @@ void UlinCoreOpenAiModel::start(const ModelRequest& request, const ModelCallback
 	m_thinking.clear();
 	m_calls.clear();
 	m_callArguments.clear();
+	m_tools = request.tools;
 	m_usage = Usage();
 	m_finishReason.clear();
 	m_buffer.clear();
@@ -257,8 +258,6 @@ void UlinCoreOpenAiModel::complete()
 {
 	if (m_finished)
 		return;
-	m_finished = true;
-
 	// 流结束：把分片参数解析成完整调用，缺 id 时补一个稳定值。
 	QList<IntentCall> calls;
 	QList<int> keys = m_calls.keys();
@@ -269,20 +268,22 @@ void UlinCoreOpenAiModel::complete()
 		if (!arguments.isEmpty()) {
 			QJsonParseError error{};
 			const QJsonDocument document = QJsonDocument::fromJson(arguments.toUtf8(), &error);
-			if (document.isObject()) {
-				QJsonObject metadata;
-				call.arguments = Protocol::decodeToolArguments(document.object(), &metadata);
-				if (!metadata.isEmpty())
-					call.metadata = metadata;
-			}
+			if (document.isObject())
+				call.arguments = document.object();
 		}
 		if (call.name.isEmpty())
 			continue;
+		QString decodeError;
+		if (!Protocol::decodeToolArguments(call, m_tools, &decodeError)) {
+			fail(QStringLiteral("%1: %2").arg(call.name, decodeError));
+			return;
+		}
 		if (call.id.isEmpty())
 			call.id = QStringLiteral("call_%1").arg(key);
 		calls.append(call);
 	}
 
+	m_finished = true;
 	if (m_callbacks.onComplete)
 		m_callbacks.onComplete(calls, m_text, m_thinking, m_usage, m_finishReason);
 	m_callbacks = ModelCallbacks();

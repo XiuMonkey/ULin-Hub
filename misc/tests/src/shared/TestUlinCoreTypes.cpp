@@ -2,6 +2,7 @@
 
 #include "common/agent/ulincore/types/Types.h"
 #include "common/agent/ulincore/intent/Intent.h"
+#include "common/agent/ulincore/model/protocol/ModelProtocol.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -9,6 +10,52 @@
 #include <QTest>
 
 using namespace UlinCore;
+
+void TestUlinCoreTypes::constraintProtocolRoundTrip()
+{
+	const auto tools = QJsonDocument::fromJson(R"([
+		{"function":{"name":"read_file"}},{"function":{"name":"intent"}}
+	])").array();
+	for (bool generation : {false, true}) {
+		for (const auto& tool : Protocol::encodeToolSchemas(tools, generation)) {
+			const auto fn = tool.toObject()["function"].toObject();
+			const auto properties = fn["parameters"].toObject()["properties"].toObject();
+			const auto meta = properties["__ulincore_meta"].toObject()["properties"].toObject();
+			const bool full = generation || fn["name"].toString() == "intent";
+			QCOMPARE(meta.contains("Intent"), full);
+			QCOMPARE(meta.contains("defConst"), full);
+			QCOMPARE(meta.contains("defVar"), full);
+			QVERIFY(!properties.contains("constraints"));
+			QCOMPARE(meta.contains("constraints"), generation);
+			if (generation) {
+				const auto constraints = meta["constraints"].toObject();
+				QCOMPARE(constraints["type"].toString(), QStringLiteral("array"));
+				const auto item = constraints["items"].toObject();
+				QCOMPARE(item["required"].toArray(), QJsonArray{"when"});
+				const auto fields = item["properties"].toObject();
+				QCOMPARE(fields["because"].toObject()["type"].toString(), QStringLiteral("string"));
+				const auto when = fields["when"].toObject();
+				QCOMPARE(when["type"].toString(), QStringLiteral("object"));
+				QCOMPARE(when["required"].toArray(), (QJsonArray{"left", "op", "right"}));
+				QCOMPARE(when["properties"].toObject()["op"].toObject()["enum"].toArray(), kConstraintOperators);
+			}
+		}
+	}
+	const auto wire = QJsonDocument::fromJson(R"({"path":{"$ref":"inputs.path"},"stepId":"read",
+		"__ulincore_meta":{"constraints":[{"when":{"left":{"$ref":"inputs.ok"},"op":"==","right":true},"because":"ready"}]}})").object();
+	IntentCall call;
+	call.name = "read_file";
+	call.arguments = wire;
+	QString error;
+	QVERIFY(Protocol::decodeToolArguments(call, tools, &error));
+	QCOMPARE(Protocol::encodeToolArguments(call), wire);
+	ChainStep step;
+	step.id = call.stepId;
+	step.metadata = call.metadata;
+	const auto stored = step.toJson();
+	QVERIFY(!stored.contains("constraints"));
+	QCOMPARE(ChainStep::fromJson(stored).metadata, wire["__ulincore_meta"].toObject());
+}
 
 void TestUlinCoreTypes::roleNameRoundTrip()
 {
@@ -30,6 +77,7 @@ void TestUlinCoreTypes::intentCallJsonRoundTrip()
 {
 	IntentCall call;
 	call.id = QStringLiteral("call-1");
+	call.stepId = QStringLiteral("forecast");
 	call.name = QStringLiteral("weather");
 	call.arguments = QJsonObject{ { QStringLiteral("city"), QStringLiteral("Paris") } };
 	call.metadata = QJsonObject{ { QStringLiteral("tags"), QJsonArray{ QStringLiteral("save") } } };
@@ -37,9 +85,80 @@ void TestUlinCoreTypes::intentCallJsonRoundTrip()
 	const IntentCall restored = IntentCall::fromJson(call.toJson());
 
 	QCOMPARE(restored.id, call.id);
+	QCOMPARE(restored.stepId, call.stepId);
 	QCOMPARE(restored.name, call.name);
 	QCOMPARE(restored.arguments, call.arguments);
 	QCOMPARE(restored.metadata, call.metadata);
+}
+
+void TestUlinCoreTypes::stepIdProtocolRoundTrip()
+{
+	const QJsonArray tools = QJsonDocument::fromJson(R"([
+		{"function":{"name":"read_file","parameters":{"properties":{"path":{"type":"string"}}}}},
+		{"function":{"name":"intent","parameters":{"properties":{"arguments":{"type":"object"}}}}}
+	])").array();
+	for (bool full : {false, true}) {
+		for (const auto& tool : Protocol::encodeToolSchemas(tools, full)) {
+			const auto params = tool.toObject()["function"].toObject()["parameters"].toObject();
+			const auto properties = params["properties"].toObject();
+			QCOMPARE(properties["stepId"].toObject()["type"].toString(), QStringLiteral("string"));
+			QVERIFY(!properties["__ulincore_meta"].toObject()["properties"].toObject().contains("stepId"));
+		}
+	}
+	IntentCall call;
+	call.id = QStringLiteral("call-1");
+	call.name = QStringLiteral("read_file");
+	call.arguments = QJsonDocument::fromJson(R"({"stepId":"read","path":"a.txt"})").object();
+	const auto original = call.arguments;
+	QString error;
+	QVERIFY(Protocol::decodeToolArguments(call, tools, &error));
+	QCOMPARE(call.id, QStringLiteral("call-1"));
+	QCOMPARE(call.stepId, QStringLiteral("read"));
+	QVERIFY(call.metadata.isEmpty());
+	QVERIFY(!call.arguments.contains("stepId"));
+	QCOMPARE(Protocol::encodeToolArguments(call), original);
+}
+
+void TestUlinCoreTypes::stepIdLegacyAndConflicts()
+{
+	const auto legacy = QJsonDocument::fromJson(R"({"stepId":"read","defVar":[{"source":{"stepId":"other"}}]})").object();
+	const auto history = IntentCall::fromJson(QJsonObject{{"metadata", legacy}});
+	QCOMPARE(history.stepId, QStringLiteral("read"));
+	QVERIFY(!history.metadata.contains("stepId"));
+	QCOMPARE(history.metadata["defVar"], legacy["defVar"]);
+	IntentCall call;
+	QString error;
+	call.arguments = QJsonObject{{"__ulincore_meta", legacy}};
+	QVERIFY(Protocol::decodeToolArguments(call, {}, &error));
+	QCOMPARE(Protocol::encodeToolArguments(call), Protocol::encodeToolArguments(history));
+	call.arguments = QJsonObject{{"stepId", "new"}, {"__ulincore_meta", legacy}};
+	QVERIFY(!Protocol::decodeToolArguments(call, {}, &error));
+	QVERIFY(error.contains("conflicting"));
+}
+
+void TestUlinCoreTypes::stepIdBusinessParameter()
+{
+	const auto tools = QJsonDocument::fromJson(R"([
+		{"function":{"name":"lookup","parameters":{"properties":{"stepId":{"type":"number"}}}}}
+	])").array();
+	const auto function = Protocol::encodeToolSchemas(tools).first().toObject()["function"].toObject();
+	const auto properties = function["parameters"].toObject()["properties"].toObject();
+	QCOMPARE(properties["stepId"].toObject()["type"].toString(), QStringLiteral("number"));
+	IntentCall call;
+	call.name = QStringLiteral("lookup");
+	call.arguments = QJsonObject{{"stepId", 42}};
+	QString error;
+	QVERIFY(Protocol::decodeToolArguments(call, tools, &error));
+	QVERIFY(call.stepId.isEmpty());
+	QCOMPARE(call.arguments["stepId"].toInt(), 42);
+
+	call.name = QStringLiteral("intent");
+	call.arguments = QJsonDocument::fromJson(R"({"stepId":"find","name":"lookup","arguments":{"stepId":42}})").object();
+	const auto original = call.arguments;
+	QVERIFY(Protocol::decodeToolArguments(call, tools, &error));
+	QCOMPARE(call.stepId, QStringLiteral("find"));
+	QCOMPARE(call.arguments["arguments"].toObject()["stepId"].toInt(), 42);
+	QCOMPARE(Protocol::encodeToolArguments(call), original);
 }
 
 void TestUlinCoreTypes::messageJsonRoundTrip()

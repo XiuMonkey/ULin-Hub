@@ -21,14 +21,14 @@ struct IntentParameter
 	static IntentParameter fromJson(const QJsonObject& json);
 };
 
+inline const QJsonArray kConstraintOperators{ "==", "!=", "contains", ">", "<", ">=", "<=" };
+
 struct ChainStep
 {
 	QString id;            // 池中的步骤名；空时由 chain 读取器补 step_N
 	QString intent;        // 引用另一个 Intent
 	QJsonObject arguments; // 可包含 {"$ref":"inputs.name"} 引用
-	QJsonObject metadata;  // 步骤级元数据；caller=chain，tags 记录 asPrompt 等
-	QJsonArray when;       // 前置条件；空 = 无约束
-	QString because;       // 模型理由，仅审计，不参与执行
+	QJsonObject metadata;  // caller, tags, defConst, defVar, constraints: [{when, because?}]
 
 	QJsonObject toJson() const;
 	static ChainStep fromJson(const QJsonObject& json);
@@ -68,4 +68,7 @@ struct Intent
 	QJsonObject toJson() const;
 	static Intent fromJson(const QJsonObject& json);
 };
+
+// 复核步骤在回放时不产生 steps.<id>，生成期也不能依赖它的结果。
+bool isReviewStep(const QString& name, const QJsonObject& metadata, const Intent* target = nullptr);
 } // namespace UlinCore

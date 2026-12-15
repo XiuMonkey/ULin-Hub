@@ -230,6 +230,11 @@ QString MasterCoreHub::nextRpcId()
 
 void MasterCoreHub::Takenover(bool on)
 {
+	applyTakenover(on);
+}
+
+void MasterCoreHub::applyTakenover(bool on)
+{
 	if (on && !apiSink()) {  // 放行的话接管态下所有出站都会石沉大海
 		qWarning().noquote() << "[MasterCore] 拒绝接管：没有客户端扩展实现 VirtualApiSink"
 			"（kApiSink 未登记或该扩展已被卸载）";
@@ -251,6 +256,11 @@ void MasterCoreHub::Takenover(bool on)
 }
 
 void MasterCoreHub::CompleteCall(const char* rpcId, const char* resultJson)
+{
+	completeCall(rpcId, resultJson);
+}
+
+void MasterCoreHub::completeCall(const char* rpcId, const char* resultJson)
 {
 	if (m_destroyed)
 		return;
@@ -301,6 +311,11 @@ void MasterCoreHub::CompleteCall(const char* rpcId, const char* resultJson)
 }
 
 void MasterCoreHub::FailCall(const char* rpcId, const char* code, const char* message)
+{
+	failCall(rpcId, code, message);
+}
+
+void MasterCoreHub::failCall(const char* rpcId, const char* code, const char* message)
 {
 	if (m_destroyed)
 		return;

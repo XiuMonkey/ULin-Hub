@@ -47,7 +47,7 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Intent 管理器"
+                text: qsTrId("intent_manager")
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.title
@@ -62,7 +62,7 @@ Item {
                 ActionButton {
                     width: 72
                     height: 26
-                    text: "刷新"
+                    text: qsTrId("common_refresh")
                     enabled: !root.busy
                     onClicked: Hub.refreshIntentCatalog()
                 }
@@ -70,7 +70,7 @@ Item {
                 IconButton {
                     boxSize: 26
                     glyph: "✕"
-                    tooltip: "关闭"
+                    tooltip: qsTrId("common_close")
                     onClicked: root.closeRequested()
                 }
             }
@@ -84,7 +84,7 @@ Item {
             anchors.leftMargin: Theme.spacing.cardPadding
             anchors.rightMargin: Theme.spacing.cardPadding
             anchors.topMargin: Theme.spacing.labelGap
-            text: "勾选 = 对模型可见；隐藏只影响模型看到的工具，直接调用 /it 仍可使用。"
+            text: qsTrId("intent_visibility_hint")
             color: Theme.color.textSecondary
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.caption
@@ -195,7 +195,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 visible: list.count === 0 && !root.busy
-                text: "当前会话没有可管理的 Intent"
+                text: qsTrId("intent_empty")
                 color: Theme.color.textTertiary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.body
@@ -213,7 +213,7 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: "可见 " + root.visibleCount + " / 共 " + root.intents.length
+                text: qsTrId("intent_visible_fmt").arg(root.visibleCount).arg(root.intents.length)
                 color: Theme.color.textTertiary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption

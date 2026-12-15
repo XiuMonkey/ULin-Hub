@@ -67,7 +67,7 @@
 
 ### ChainStep
 
-- 定义：链中的一个步骤，包含 id、intent、arguments、when、because 与 metadata。
+- 定义：链中的一个步骤，包含 id、intent、arguments 与 metadata。可选的 `metadata.constraints` 为数组，每项包含一个 `when: {left, op, right}` 和可选的 `because` 说明。所有条件都成立才执行步骤。
 - 边界：步骤参数在执行时解析；条件不满足时整条链返回失败，不是跳过该步骤。
 
 ### ContentPick
@@ -192,7 +192,7 @@
 
 ### IntentCall
 
-- 定义：`types/Types.h` 中的结构体，表示模型侧一次工具调用，字段为 id、name、arguments、metadata。
+- 定义：`types/Types.h` 中的结构体，表示模型侧一次工具调用，字段为 id、name、arguments、metadata、stepId。id 配对工具回包，stepId 标识生成链中的步骤。
 - 边界：只存在于模型边界；TurnInvoker 执行前会把它转成 IntentInvocation。
 
 ### IntentChain
@@ -424,6 +424,6 @@
 
 ### 元数据
 
-- 定义：IntentCall.metadata 或 ChainStep.metadata 中的调用附加信息，如 tags、caller、Intent、generationMode、generationRules、defConst、defVar、stepId、prompt/skill overrides。
+- 定义：IntentCall.metadata 或 ChainStep.metadata 中的调用附加信息，如 tags、caller、Intent、generationMode、generationRules、defConst、defVar、constraints、prompt/skill overrides。
 - 边界：属于单次调用，不写进 Intent 定义本身。
 

@@ -14,15 +14,6 @@ Item {
     readonly property var cfg: Hub.settings.ulincoreBridge
     readonly property int textInset: 8
 
-    // 设置页写入 API Key 后，模型列表可能从“无可用模型”变成“有模型”。
-    // providers 的 changed 通知之外再加一个本地 revision，强制 Repeater 重建；
-    // 否则部分会话里的 chip 要等切会话才刷新。
-    property int modelRefreshToken: 0
-    Connections {
-        target: root.cfg
-        function onChanged() { root.modelRefreshToken++ }
-    }
-
     visible: Hub.settings.ulincoreMode
     width: visible ? chipRow.implicitWidth + 2 * Theme.spacing.labelGap : 0
     height: Theme.size.selectorChipHeight
@@ -57,7 +48,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !root.cfg.selectedProviderHasKey
-                text: "未配置 Key"
+                text: qsTrId("model_key_missing")
                 color: Theme.color.accent
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -151,7 +142,7 @@ Item {
                 spacing: 2
 
                 Text {
-                    text: "ULin Core 模型"
+                    text: qsTrId("model_ulincore")
                     color: Theme.color.textSecondary
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.small
@@ -164,7 +155,7 @@ Item {
                 Text {
                     width: parent.width
                     visible: !root.cfg.selectedProviderHasKey
-                    text: "未配置 API Key：当前会退回 Echo"
+                    text: qsTrId("model_key_missing_echo")
                     wrapMode: Text.WordWrap
                     color: Theme.color.accent
                     font.family: Theme.font.uiFamily
@@ -175,10 +166,7 @@ Item {
                 }
 
                 Repeater {
-                    model: {
-                        root.modelRefreshToken
-                        return root.cfg.providers
-                    }
+                    model: root.cfg.configuredProviders
 
                     delegate: Column {
                         id: providerGroup
@@ -190,7 +178,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            visible: root.cfg.providers.length > 1
+                            visible: root.cfg.configuredProviders.length > 1
                             text: providerGroup.modelData.name
                             color: Theme.color.textTertiary
                             font.family: Theme.font.uiFamily
@@ -224,8 +212,8 @@ Item {
 
                 Text {
                     width: parent.width
-                    visible: root.cfg.providers.length === 0
-                    text: "还没有提供商，请到设置里添加。"
+                    visible: root.cfg.configuredProviders.length === 0
+                    text: qsTrId("model_no_provider")
                     wrapMode: Text.WordWrap
                     color: Theme.color.textCaption
                     font.family: Theme.font.uiFamily

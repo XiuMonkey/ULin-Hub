@@ -27,6 +27,7 @@ class UlinCoreSettings : public QObject
 		Q_PROPERTY(QString dataDir READ dataDir NOTIFY changed)
 		Q_PROPERTY(QString settingsPath READ settingsPath NOTIFY changed)
 		Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+		Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 
 public:
 	static UlinCoreSettings& instance();
@@ -53,6 +54,7 @@ public:
 	bool allowWrites() const { return m_allowWrites; }
 	bool allowFullAccess() const { return m_allowFullAccess; }
 	QString status() const { return m_status; }
+	bool busy() const { return m_busy; }
 
 	void setSystemPrompt(const QString& value);
 	void setWorkspaceRoot(const QString& value);
@@ -81,6 +83,7 @@ signals:
 	void changed();
 	void saved();
 	void statusChanged();
+	void busyChanged();
 
 private:
 	struct ModelEntry
@@ -108,6 +111,7 @@ private:
 	const ModelEntry* modelById(const ProviderEntry& provider, const QString& id) const;
 	void selectFirstAvailable();
 	void setStatus(const QString& status);
+	void setBusy(bool busy);
 
 	QString m_dataDir;
 	QList<ProviderEntry> m_providers;
@@ -120,6 +124,7 @@ private:
 	bool m_allowWrites = false;
 	bool m_allowFullAccess = false;
 	QString m_status;
+	bool m_busy = false;
 	bool m_loaded = false;
 	QNetworkAccessManager* m_network = nullptr;
 };

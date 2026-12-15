@@ -45,9 +45,9 @@ public:
 
 	QString stylePackDir() const { return m_stylesDir; }
 
-	// 把内置 QML 风格包（qrc:/qml 整棵树 + theme-light/dark.json）**按文件补缺**释放到 stylePackDir：
-	// 缺哪个补哪个，已存在的一个字都不动（用户改过的不能被覆盖），并给回读写权限
-	void ensureStylePack();
+	// 启动时按发布清单同步内置包。热重载只补缺，保留刚应用的风格包所有文件。
+	enum class PackSync { Startup, MissingOnly };
+	void ensureStylePack(PackSync mode = PackSync::Startup);
 
 	// 重置风格包：删掉"内置包里有的"已释放文件（用户自建的不动）→ 从内置重放 → reload
 	void resetStylePack();
@@ -63,24 +63,7 @@ public:
 		applyToWindow(window);
 	}
 
-	bool ExternalReloadStyles() override
-	{
-		// 未 init 时没有可信的风格包目录
-		if (m_stylesDir.isEmpty()) {
-			qWarning().noquote() << "[Theme] ExternalReloadStyles before init, refused";
-			return false;
-		}
-
-		reload();  // 插件先改 <exe>/styles 下的 QML/JSON，再调这里重载调色板（QML 重载需重启界面）
-
-		// 一份调色板都读不到 = 风格包不可用，如实回给插件
-		if (m_palette.isEmpty()) {
-			qWarning().noquote() << "[Theme] ExternalReloadStyles: 调色板为空，风格包可能已损坏:"
-				<< m_stylesDir;
-			return false;
-		}
-		return true;
-	}
+	bool ExternalReloadStyles() override { return reloadStyles(); }
 
 	// VirtualTheme 末尾追加的两条：查询当前是否深色、按"用户显式选主题"那条路切换
 	bool ExternalIsDarkMode() override
@@ -94,6 +77,7 @@ public:
 	}
 
 	bool isDark() const;
+	bool reloadStyles();  // 重载调色板并校验结果：插件经 ExternalReloadStyles、宿主内部均走这里
 
 	// 代码只引用语义 key，颜色值只出现在 theme-*.json
 	QString color(const QString& key) const;

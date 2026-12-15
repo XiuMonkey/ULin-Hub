@@ -60,6 +60,14 @@ SettingsController::SettingsController(MasterCoreHub* hub, DshApiClient* api, QO
 	// 就会"永远空白且不报错"。
 	loadAppearance();
 	loadMasterBackend();
+
+	connect(this, &SettingsController::busyChanged, this, &SettingsController::statusTextChanged);
+	connect(this, &SettingsController::viewChanged, this, &SettingsController::statusTextChanged);
+	connect(this, &SettingsController::statusChanged, this, &SettingsController::statusTextChanged);
+	connect(&TranslationNotifier::instance(), &TranslationNotifier::languageChanged, this, [this]() {
+		rebuildProviders();
+		emit statusTextChanged();
+		});
 }
 
 namespace
@@ -115,6 +123,64 @@ QString walletText(const QJsonArray& wallets)
 			: QStringLiteral("%1 %2").arg(amount, currency));
 	}
 	return parts.join(QStringLiteral(" · "));
+}
+
+QString credentialStatusText(bool noApiKey, const QString& ref, bool declaredByProfile, bool known, bool writable, bool configured, const QString& source)
+{
+	if (noApiKey)
+		return qtTrId("model_credential_account_auth");
+	if (ref.isEmpty())
+		return QString();
+
+	QString text = declaredByProfile
+		? qtTrId("model_credential_from_profile_fmt").arg(ref)
+		: qtTrId("model_credential_derived_fmt").arg(ref);
+	if (!known)
+		text += qtTrId("model_credential_unknown_suffix");
+	else if (!writable)
+		text += qtTrId("model_credential_readonly_suffix");
+	else if (configured) {
+		const QString sourceText = source.isEmpty() ? QString() : qtTrId("model_credential_source_fmt").arg(source);
+		text += qtTrId("model_credential_configured_fmt").arg(sourceText);
+	}
+	else
+		text += qtTrId("model_credential_unconfigured_suffix");
+	return text;
+}
+
+QString reasoningTextFor(const ModelInfo& info)
+{
+	if (info.reasoningDisabled)
+		return qtTrId("model_think_not_offered");
+	if (info.hasReasoning) {
+		QStringList levels;
+		for (const ReasoningLevel& level : info.levels)
+			levels << level.name;
+		return levels.join(QStringLiteral(" / "));
+	}
+	QStringList fallback;
+	for (const ReasoningLevel& level : fallbackReasoningLevels())
+		fallback << level.id;
+	return qtTrId("model_think_undeclared_fmt").arg(fallback.join(QLatin1Char('/')));
+}
+
+QString configSourceTextFor(const ModelInfo& info)
+{
+	if (info.userDeclared)
+		return qtTrId("model_source_settings_user");
+	if (info.declared)
+		return qtTrId("model_source_settings_bundled");
+	return qtTrId("model_source_adapter_only");
+}
+
+QString writebackTextFor(const ModelInfo& info)
+{
+	if (info.settingsNs.isEmpty())
+		return QString();
+	QString text = info.settingsNs + QStringLiteral(" · models");
+	if (!info.settingsWritable)
+		text += qtTrId("model_settings_readonly_suffix");
+	return text;
 }
 } // namespace
 
@@ -569,7 +635,7 @@ QVariantList SettingsController::masterBackends() const
 	QVariantMap dsh;
 	dsh.insert(QStringLiteral("id"), QStringLiteral("dsh"));
 	dsh.insert(QStringLiteral("name"), QStringLiteral("DSH"));
-	dsh.insert(QStringLiteral("description"), QStringLiteral("内置 Agent 后端"));
+	dsh.insert(QStringLiteral("description"), qtTrId("settings_builtin_backend"));
 	rows.append(dsh);
 
 	if (m_hub) {
@@ -749,6 +815,37 @@ void SettingsController::setStatus(const QString& text)
 
 	m_status = text;
 	emit statusChanged();
+}
+
+QString SettingsController::statusText() const
+{
+	if (!m_busy && m_serverState != QLatin1String("running") && m_models.isEmpty())
+		return qtTrId("model_server_not_ready");
+
+	QString text;
+	if (m_busy && m_models.isEmpty()) {
+		text = qtTrId("model_loading_catalog");
+	}
+	else {
+		text = qtTrId("model_catalog_summary_fmt").arg(m_models.size()).arg(m_groupCount);
+		if (!writable())
+			text += QStringLiteral(" ") + qtTrId("model_add_readonly");
+		for (const QVariant& value : m_failures) {
+			const QVariantMap failure = value.toMap();
+			text += QStringLiteral(" ") + qtTrId("model_provider_load_failed_fmt").arg(failure.value(QStringLiteral("name")).toString(), failure.value(QStringLiteral("message")).toString());
+		}
+	}
+	if (!m_status.isEmpty())
+		text += QStringLiteral(" ") + m_status;
+	return text;
+}
+
+void SettingsController::setServerState(const QString& state)
+{
+	if (m_serverState == state)
+		return;
+	m_serverState = state;
+	emit statusTextChanged();
 }
 
 void SettingsController::setFormFeedback(const QString& text)
@@ -931,29 +1028,29 @@ void SettingsController::createCustomProvider(const QString& route, const QStrin
 	// 路由 ID 会写进 settings 与凭据引用：限定小写字母开头、短横线分段，避免与内置路由撞名或写出非法键。
 	static const QRegularExpression routePattern(QStringLiteral("^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"));
 	if (!routePattern.match(trimmedRoute).hasMatch()) {
-		setFormFeedback(QStringLiteral("提供商 ID 需以小写字母开头，只能包含小写字母、数字和短横线。"));
+		setFormFeedback(qtTrId("model_custom_provider_route_invalid"));
 		return;
 	}
 	for (const QVariant& value : m_providers) {
 		if (value.toMap().value(QStringLiteral("provider")).toString() == trimmedRoute) {
-			setFormFeedback(QStringLiteral("已有提供商使用了这个 ID。"));
+			setFormFeedback(qtTrId("model_custom_provider_route_exists"));
 			return;
 		}
 	}
 	const QString trimmedUrl = baseUrl.trimmed();
 	if (trimmedUrl.isEmpty() || (!trimmedUrl.startsWith(QStringLiteral("http://"))
 			&& !trimmedUrl.startsWith(QStringLiteral("https://")))) {
-		setFormFeedback(QStringLiteral("请填写有效的 http(s) API 地址。"));
+		setFormFeedback(qtTrId("model_custom_provider_url_invalid"));
 		return;
 	}
 	if (api.trimmed().isEmpty() || modelId.trimmed().isEmpty()) {
-		setFormFeedback(QStringLiteral("请选择 API 协议并至少填写一个模型 ID。"));
+		setFormFeedback(qtTrId("model_custom_provider_incomplete"));
 		return;
 	}
 	const SettingsNamespace* ns = m_view.findNamespace(QStringLiteral("llm-pi-ai"));
 	// 自定义提供商只能落在 llm-pi-ai 这个 namespace 下；没挂载就无从写入。
 	if (!ns) {
-		setFormFeedback(QStringLiteral("当前 DSH 没有挂载 llm-pi-ai，无法新增自定义提供商。"));
+		setFormFeedback(qtTrId("model_custom_provider_no_namespace"));
 		return;
 	}
 
@@ -968,19 +1065,19 @@ void SettingsController::createCustomProvider(const QString& route, const QStrin
 	request.apiKeyRef = key.isEmpty() ? QString() : ModelSelectionService::providerKeyRef(trimmedRoute);   // 没填 key 就只建 provider，凭据留给后续补
 
 	setBusy(true);
-	setFormFeedback(QStringLiteral("正在保存提供商…"));
+	setFormFeedback(qtTrId("model_custom_provider_saving"));
 	const SettingsNamespace nsCopy = *ns;   // 同 submitModelForm：ns 指向 m_view，回调期间可能失效
 
 	// 顺序固定：先建 provider 条目（失败即整体失败），再写凭据（失败只降级为"已保存但 key 未写入"）。
 	ModelSelectionService::createCustomProvider(m_api, nsCopy, request,
 		[this, request, key, nsCopy](const SettingsNamespace&) {
-			setFormFeedback(QStringLiteral("提供商已保存：%1").arg(request.route));
+			setFormFeedback(qtTrId("model_custom_provider_saved_fmt").arg(request.route));
 			if (!key.isEmpty()) {
 				ModelSelectionService::saveCredential(m_api, request.apiKeyRef, key,
 					[this]() { setBusy(false); refresh(); },
 					[this](const DshApiClient::RpcError& error) {
 						setBusy(false);
-						setFormFeedback(QStringLiteral("提供商已保存，但 API key 写入失败：%1").arg(error.message));
+						setFormFeedback(qtTrId("model_custom_provider_key_failed_fmt").arg(error.message));
 					});
 				return;
 			}
@@ -989,7 +1086,7 @@ void SettingsController::createCustomProvider(const QString& route, const QStrin
 		},
 		[this](const DshApiClient::RpcError& error) {
 			setBusy(false);
-			setFormFeedback(QStringLiteral("保存提供商失败：%1 %2").arg(error.code, error.message));
+			setFormFeedback(qtTrId("model_custom_provider_save_failed_fmt").arg(error.code, error.message));
 		});
 }
 
@@ -1116,6 +1213,7 @@ void SettingsController::refresh()
 void SettingsController::rebuildProviders()
 {
 	QVariantList rows;
+	QHash<QString, QVariantMap> providerRows;
 	for (const ConfigurableProvider& provider : m_view.providers) {
 		const SettingsNamespace* ns = findNamespace(provider);
 
@@ -1172,6 +1270,8 @@ void SettingsController::rebuildProviders()
 		row.insert(QStringLiteral("keyConfigured"), configured);
 		row.insert(QStringLiteral("keyWritable"), writable);
 		row.insert(QStringLiteral("keySource"), source);
+		row.insert(QStringLiteral("keyReadonly"), known && !writable);
+		row.insert(QStringLiteral("credentialText"), credentialStatusText(noApiKey, ref, declaredByProfile, known, writable, configured, source));
 
 		QVariantList models;  // 已声明的模型（settings 里的 models 数组，整份替换语义）
 		if (ns) {
@@ -1188,6 +1288,7 @@ void SettingsController::rebuildProviders()
 		}
 		row.insert(QStringLiteral("models"), models);
 		rows.append(row);
+		providerRows.insert(provider.provider, row);
 	}
 
 	m_providers = rows;
@@ -1197,6 +1298,7 @@ void SettingsController::rebuildProviders()
 	QVariantList modelRows;
 	const QVector<ModelInfo> infos = ModelSelectionService::buildModelInfos(m_view);
 	for (const ModelInfo& info : infos) {
+		const QVariantMap providerRow = providerRows.value(info.provider);
 		QVariantMap row;
 		row.insert(QStringLiteral("provider"), info.provider);
 		row.insert(QStringLiteral("providerName"), info.providerName);
@@ -1218,6 +1320,14 @@ void SettingsController::rebuildProviders()
 		for (const ReasoningLevel& level : info.levels)
 			levels << level.name;
 		row.insert(QStringLiteral("levels"), levels);
+		row.insert(QStringLiteral("providerKeyReadonly"), providerRow.value(QStringLiteral("keyReadonly")).toBool());
+		row.insert(QStringLiteral("providerCredentialText"), providerRow.value(QStringLiteral("credentialText")).toString());
+		row.insert(QStringLiteral("providerNoApiKey"), providerRow.value(QStringLiteral("noApiKey")).toBool());
+		row.insert(QStringLiteral("providerKeyKnown"), providerRow.value(QStringLiteral("keyKnown")).toBool());
+		row.insert(QStringLiteral("providerKeyConfigured"), providerRow.value(QStringLiteral("keyConfigured")).toBool());
+		row.insert(QStringLiteral("reasoningText"), reasoningTextFor(info));
+		row.insert(QStringLiteral("configSourceText"), configSourceTextFor(info));
+		row.insert(QStringLiteral("writebackText"), writebackTextFor(info));
 		modelRows.append(row);
 	}
 	m_models = modelRows;

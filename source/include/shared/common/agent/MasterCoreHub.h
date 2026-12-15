@@ -95,6 +95,11 @@ public:
 	// 实函数：宿主内部（QmlBridge）写，扩展经 VirtualMain 读。
 	void setCurrentSessionId(const QString& id) { m_currentSessionId = id; }
 
+	// VirtualApiHost 三个入口的实函数：宿主可直调，插件仍经虚接口走同一份逻辑
+	void applyTakenover(bool on);
+	void completeCall(const char* rpcId, const char* resultJson);
+	void failCall(const char* rpcId, const char* code, const char* message);
+
 	// ---- 供养内置 dsh 的公共通知入口 ----
 	// DshApiClient 解析出领域事件后统一从这里进通用层；和扩展的 Handle* 注入走同一组信号。
 	void notifyConnected();

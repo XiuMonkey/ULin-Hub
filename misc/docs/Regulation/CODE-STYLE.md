@@ -213,13 +213,13 @@ onTapped: (eventPoint) => { hub.claim(item, true) }
 
 ## 6. 自动化检查
 
-`docs/regulation/check_comments.py` 提供三项静态检查：
+`misc/docs/Regulation/check_comments.py` 提供四项静态检查：
 
 ```bash
 # Windows
-py docs/regulation/check_comments.py source/qml/skin/chat/AgentBubble.qml
+py misc/docs/Regulation/check_comments.py source/qml/skin/chat/AgentBubble.qml
 # Linux / macOS
-python3 docs/regulation/check_comments.py --density source/src/linux-64
+python3 misc/docs/Regulation/check_comments.py --density source/src/linux-64
 ```
 
 检查项：

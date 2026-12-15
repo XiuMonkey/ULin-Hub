@@ -6,6 +6,8 @@
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
+#include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -34,9 +36,15 @@ class PanelBarDockModel : public QAbstractListModel
 		//  · activeViewBlockScoped 视图要拿到当前块的稳定 id（终端：切同类块时宿主不重建 item，
 		//  靠它把新块推给面板）
 		//  · activeViewDetail 没有视图时的说明（未接入 / 缺运行时依赖）
-		Q_PROPERTY(QString activeViewPath READ activeViewPath NOTIFY activeViewChanged)
-		Q_PROPERTY(bool activeViewBlockScoped READ activeViewBlockScoped NOTIFY activeViewChanged)
-		Q_PROPERTY(QString activeViewDetail READ activeViewDetail NOTIFY activeViewChanged)
+	Q_PROPERTY(QString activeViewPath READ activeViewPath NOTIFY activeViewChanged)
+	Q_PROPERTY(bool activeViewBlockScoped READ activeViewBlockScoped NOTIFY activeViewChanged)
+	Q_PROPERTY(QString activeViewDetail READ activeViewDetail NOTIFY activeViewChanged)
+
+	// 视图来源：external = true 时 activeViewPath 已是绝对 URL（扩展自带的面板），QML 直接给 Loader，
+	// 不能过 Style.url() —— 那条链允许 <exe>/ui/ 同名文件遮蔽内置件，会让旧副本盖掉第三方视图。
+	Q_PROPERTY(bool activeViewExternal READ activeViewExternal NOTIFY activeViewChanged)
+	Q_PROPERTY(QString activeViewIcon READ activeViewIcon NOTIFY activeViewChanged)
+	Q_PROPERTY(QVariant activeViewContext READ activeViewContext NOTIFY activeViewChanged)
 
 		// 活动块的**初始地址**（扩展面板用，见 openUrl）：空 = 这个块没有预设地址（用户自己开的
 		// 浏览器块就是空，面板照旧显示"输入网址"的空态）。视图侧调用方是 WebBrowserPanel.startUrl。
@@ -49,24 +57,39 @@ class PanelBarDockModel : public QAbstractListModel
 public:
 	enum Role
 	{
-		KindRole = Qt::UserRole + 1,   // "terminal" | "browser" | "files" | "pluginUi"
+		KindRole = Qt::UserRole + 1,
 		TitleRole,
-		BlockIdRole                    // 稳定 id（"blk-1"…）；见 activeBlockId
+		BlockIdRole,                   // 稳定 id（"blk-1"…）；见 activeBlockId
+		IconRole                       // 主题图标名（注册表给的）；空 = QML 兜底
 	};
 
-	struct ViewSpec  // 视图表的一行：逻辑路径（空 = 没有视图，看 detail）+ 要不要当前块 + 兜底文案
+	// 视图表的一行：块的外观（中文名 / 图标）+ 视图来源 + 要不要当前块 + 兜底文案。
+	// 内置块与扩展块走同一张表（内置的在构造时登记），宿主里不再有 kind 字面量分支。
+	struct ViewSpec
 	{
-		QString path;
-		bool blockScoped = false;
-		QString detail;
+		QString label;                 // 块中文名（页签、启动器、缺视图文案共用这一份）
+		QString icon;                  // 主题图标名（icons/ui/<icon>.svg，不含扩展名）；空 = QML 兜底
+		QString path;                  // 内置：逻辑路径（QML 侧过 Style.url）；扩展：绝对 URL（见 external）
+		bool blockScoped = false;      // 视图要拿到当前块的稳定 id（终端那类）
+		QString detail;                // 没有视图时的说明
+		bool external = false;         // true = 扩展注册的绝对 URL，**不再**过 Style.url()（否则会被用户 ui/ 副本遮蔽）
+		bool needsWebEngine = false;   // 内置 browser / terminal：缺 WebEngine 时降级成说明页
+		QPointer<QObject> context;     // 可选：视图装载后作为 item.context 注入（扩展自己的 C++ 句柄）
 	};
 
 	static PanelBarDockModel& instance();   // 程序级唯一实例；刻意不析构 —— QML 单例注册要求它活过引擎
 
-	static QString kindLabel(const QString& kind);   // kind 的中文名；未知 kind 兜底成"文件浏览"
+	QString kindLabel(const QString& kind) const;   // kind 的中文名（查注册表）；未注册的 kind 原样返回
 
-	// `kind → 视图` 的映射表。webEngineAvailable 参与解析：缺 WebEngine 时浏览器/终端降级成说明页。
-	static ViewSpec viewFor(const QString& kind, bool webEngineAvailable);
+	// `kind → 视图` 的映射。webEngineAvailable 参与解析：缺 WebEngine 时浏览器/终端降级成说明页。
+	ViewSpec viewFor(const QString& kind, bool webEngineAvailable) const;
+
+	// 扩展登记一种块：外观 + 视图（绝对 URL）+ 可选 context。宿主不预置任何插件专属 kind。
+	// 重复登记同一个 kind 视为更新（后登记者生效）；qmlUrl 为空则只登记外观、没有视图。
+	bool registerBlockView(const QString& kind, const QString& label, const QString& icon,
+						   const QString& qmlUrl, QObject* context, bool blockScoped,
+						   const QString& detail);
+	void unregisterBlockView(const QString& kind);   // 已开着的块不受影响（视图路径已经取走），只影响新块
 
 	int activeIndex() const { return m_activeIndex; }
 	bool homeVisible() const { return m_homeVisible; }
@@ -76,11 +99,14 @@ public:
 	QString activeViewPath() const;
 	bool activeViewBlockScoped() const;
 	QString activeViewDetail() const;
+	bool activeViewExternal() const;
+	QString activeViewIcon() const;
+	QVariant activeViewContext() const;
 	QString activeViewUrl() const;
 	QVariantList launcherItems() const;
 
 	// 扩展登记自己的启动器行（宿主不预置任何插件专属入口）：kind 由扩展决定，
-	// 点开等价于 open(kind)，视图由 kind 决定（如 pluginData → 宿主的空壳面板）。
+	// 点开等价于 open(kind)，视图来自 registerBlockView 登记的那一行。
 	void registerLauncher(const QString& kind, const QString& label, const QString& hint);
 	void unregisterLauncher(const QString& kind);
 
@@ -138,9 +164,14 @@ private:
 		QString title;
 		QString id;    // 稳定 id（见 activeBlockId）；只增不重用
 		QString url;   // 初始地址（openUrl 写进来的）；用户自己开的块为空（见 activeViewUrl）
+		QString icon;  // 开块那一刻从注册表抄下来的图标名（块开着时注销注册不影响它）
 	};
 
 	explicit PanelBarDockModel(QObject* parent = nullptr);
+
+	// 内置三种块的登记（构造时调用）：needsWebEngine 只在内置这里出现，扩展的块不走这条。
+	bool registerBuiltinView(const QString& kind, const QString& label, const QString& icon,
+							 const QString& path, bool blockScoped, bool needsWebEngine);
 
 	void setActiveIndex(int index);
 	void setHomeVisible(bool visible);
@@ -149,11 +180,13 @@ private:
 	// customTitle 非空则用它当块名（扩展面板），否则 kindLabel(kind) + " N"。
 	QString appendBlock(const QString& kind, const QString& url, const QString& customTitle);
 
-	QVariantList m_extraLaunchers;      // 扩展登记的启动器行
+	QVariantList m_extraLaunchers;      // 扩展登记的启动器行（kind → label/icon/hint）
+	QHash<QString, ViewSpec> m_views;   // kind → 外观与视图（内置在构造时入表，扩展用 registerBlockView 追加）
 	QVector<Block> m_blocks;
 	QVector<Block> m_detachedBlocks;
 	int m_activeIndex = -1;   // -1 = 没有活动块
 	bool m_homeVisible = true;           // 开局是主界面（启动器）
 	bool m_webEngineAvailable = false;   // 宿主能力，见 setWebEngineAvailable
 	int m_nextBlockSeq = 1;              // 稳定 id 的自增号
+	QSet<QString> m_builtinKinds;        // 内置 kind：扩展不能注销它们
 };

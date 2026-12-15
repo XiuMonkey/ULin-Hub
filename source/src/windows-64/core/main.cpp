@@ -11,6 +11,7 @@
 #include "common/util/ConnectionManager.h"
 #include "common/util/CommonRegistry.h"
 #include "common/util/HostIndex.h"
+#include "common/util/UiShellHook.h"
 #include "ExtensionSystem/HostUi.h"
 #include "ExtensionSystem/ClientExtension.h"
 #include "common/appearance/TranslationManager.h"
@@ -36,6 +37,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QLockFile>
+#include <QPointer>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QStyleHints>
@@ -222,19 +224,24 @@ int main(int argc, char* argv[])
 
 	TimingLogger::mark(QStringLiteral("qml shell ready"));
 
+	// 当前壳窗口（界面重载会换掉）：第二实例的「叫窗口」与重载后的重接都读这里。
+	QPointer<QQuickWindow> shellWindow
+		= qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+
 	// 第二实例的「叫窗口」请求：能拿到主窗口之后才接这个信号，之前到的连接按静默退出处理。
-	if (auto* mainWindow = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
-		QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, mainWindow]() {
-			while (QLocalSocket* socket = instanceServer.nextPendingConnection()) {
-				socket->readAll();
-				socket->deleteLater();
-			}
-			mainWindow->showNormal();
-			mainWindow->raise();
-			mainWindow->requestActivate();
-			mainWindow->alert(800);   // 系统拒绝前台抢占时，至少闪一下任务栏
-		});
-	}
+	// 抓 QPointer 而不是裸指针：界面重载后壳被换掉，这里要叫的是新窗口。
+	QObject::connect(&instanceServer, &QLocalServer::newConnection, &app, [&instanceServer, &shellWindow]() {
+		while (QLocalSocket* socket = instanceServer.nextPendingConnection()) {
+			socket->readAll();
+			socket->deleteLater();
+		}
+		if (!shellWindow)
+			return;
+		shellWindow->showNormal();
+		shellWindow->raise();
+		shellWindow->requestActivate();
+		shellWindow->alert(800);   // 系统拒绝前台抢占时，至少闪一下任务栏
+	});
 
 	// 启动装载客户端扩展（DLL 扩展的运行入口）。位置刻意在 engine.load() 之后：
 	// DLL 的 attachHost() 要用的宿主对象（主题 / 多语言 / 宿主 index）此时已就绪。
@@ -246,6 +253,46 @@ int main(int argc, char* argv[])
 			TimingLogger::mark(QStringLiteral("client extensions loaded: %1")
 								   .arg(loadedExtensions.join(QLatin1Char(','))));
 	}
+
+	// 界面壳重载（"只重启界面"）：扩展经 HostUi.reloadInterface() 触发，也可给设置页复用。
+	// 顺序固定：扩展先退场（放掉旧壳里的注入项/窗口）→ 销毁旧根 → 清组件缓存 → 重载 Main.qml
+	// → 扩展原地 re-attach。进程、QML 单例、会话与后端线程全都不动，所以后端连接不受影响。
+	// 两条兜底：pack 里的 Main.qml 起不来就退回 qrc 内置 Main.qml；再不行返回 false，调用方降级为重启进程。
+	UiShell::ReloadHook::instance().setReloader([&engine, &shellWindow]() -> bool {
+		const bool quitOnLastClose = QGuiApplication::quitOnLastWindowClosed();
+		QGuiApplication::setQuitOnLastWindowClosed(false);   // 销毁旧根时别让事件循环退出
+
+		ClientExtension::detachAll();
+		HostUi::instance().closeAllWindows();
+		HostUi::instance().unmountAll();
+
+		const QList<QObject*> oldRoots = engine.rootObjects();
+		for (QObject* root : oldRoots)
+			delete root;
+
+		engine.clearComponentCache();                       // 覆盖件/QML 已换，旧组件必须失效
+		StyleResolver::instance().reload();                 // 重扫风格包，url() 重新选路
+		engine.load(QUrl(StyleResolver::instance().url(QStringLiteral("Main.qml"))));
+
+		if (engine.rootObjects().isEmpty()) {               // 风格包里的壳坏了：退回内置
+			qWarning() << "[QML] 界面重载失败，退回内置 Main.qml";
+			engine.load(QUrl(QStringLiteral(":/qml/Main.qml")));
+		}
+
+		if (engine.rootObjects().isEmpty()) {
+			qWarning() << "[QML] 界面重载彻底失败（内置 Main.qml 也起不来）";
+			QGuiApplication::setQuitOnLastWindowClosed(quitOnLastClose);
+			return false;
+		}
+
+		shellWindow = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+		QGuiApplication::setQuitOnLastWindowClosed(quitOnLastClose);
+
+		const QStringList reattached = ClientExtension::loadAll();   // 已装载的名字只重新 attach
+		qInfo().noquote() << "[QML] 界面已重载（进程未退出），重挂扩展："
+			<< (reattached.isEmpty() ? QStringLiteral("(无)") : reattached.join(QLatin1Char(',')));
+		return true;
+	});
 
 	return app.exec();
 }

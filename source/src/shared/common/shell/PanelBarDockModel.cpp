@@ -7,18 +7,15 @@
 
 namespace
 {
-	const char kKindTerminal[] = "terminal";
-	const char kKindBrowser[] = "browser";
-
-	// 插件数据块：一个插件的一份数据面的**原生**视图（扩展把内容 QML 注入到 panel 里的容器）。
-	// 与浏览器块的区别：这里没有 WebEngine，数据由扩展 C++ 取、QML 原生画。
-	const char kKindPluginData[] = "pluginData";
-
-	QVariantMap launcherRow(const QString& kind, const QString& hint)   // 启动器一行（{ kind, label, hint }）；label 统一由 kindLabel() 给，中文名只有一份
+	// 启动器一行（{ kind, label, icon, hint }）。label 与 icon 都来自注册表那一份，
+	// QML 不再按 kind 猜图标、也不再拼中文名。
+	QVariantMap launcherRow(const QString& kind, const QString& label, const QString& icon,
+							const QString& hint)
 	{
 		QVariantMap item;
 		item.insert(QStringLiteral("kind"), kind);
-		item.insert(QStringLiteral("label"), PanelBarDockModel::kindLabel(kind));
+		item.insert(QStringLiteral("label"), label);
+		item.insert(QStringLiteral("icon"), icon);
 		item.insert(QStringLiteral("hint"), hint);
 		return item;
 	}
@@ -33,47 +30,97 @@ PanelBarDockModel& PanelBarDockModel::instance()
 PanelBarDockModel::PanelBarDockModel(QObject* parent)
 	: QAbstractListModel(parent)
 {
+	// 内置三种块也只是表里的一行：宿主代码里不再有"kind == xxx"的分支。
+	// path 是**逻辑路径**（QML 侧过 Style.url，<exe>/ui/ 同名文件可遮蔽内置件）。
+	registerBuiltinView(QStringLiteral("terminal"), QStringLiteral("终端"),
+						QStringLiteral("terminal"),
+						QStringLiteral("basic/panel/terminal/TerminalPanel.qml"), true, true);
+	registerBuiltinView(QStringLiteral("browser"), QStringLiteral("网页浏览"),
+						QStringLiteral("browser"),
+						QStringLiteral("basic/panel/browser/WebBrowserPanel.qml"), false, true);
+	registerBuiltinView(QStringLiteral("files"), QStringLiteral("文件浏览"),
+						QStringLiteral("folder"),
+						QStringLiteral("basic/panel/filebrowser/FileBrowserPanel.qml"), false, false);
 }
 
-QString PanelBarDockModel::kindLabel(const QString& kind)
+bool PanelBarDockModel::registerBuiltinView(const QString& kind, const QString& label,
+										   const QString& icon, const QString& path,
+										   bool blockScoped, bool needsWebEngine)
 {
-	if (kind == QLatin1String(kKindBrowser))
-		return QStringLiteral("网页浏览");
-	if (kind == QLatin1String(kKindTerminal))
-		return QStringLiteral("终端");
-	if (kind == QLatin1String(kKindPluginData))
-		return QStringLiteral("插件数据");
-	return QStringLiteral("文件浏览");   // 保持一致：未知 kind 兜底成"文件浏览"
+	ViewSpec spec;
+	spec.label = label;
+	spec.icon = icon;
+	spec.path = path;
+	spec.blockScoped = blockScoped;
+	spec.needsWebEngine = needsWebEngine;
+	m_views.insert(kind, spec);
+	m_builtinKinds.insert(kind);
+	return true;
 }
 
-// 按块类型给出视图规格：QML 逻辑路径、是否需要 WebEngine、不可用时的说明文案。
-PanelBarDockModel::ViewSpec PanelBarDockModel::viewFor(const QString& kind, bool webEngineAvailable)
+bool PanelBarDockModel::registerBlockView(const QString& kind, const QString& label,
+										 const QString& icon, const QString& qmlUrl,
+										 QObject* context, bool blockScoped,
+										 const QString& detail)
 {
+	if (kind.isEmpty())
+		return false;
+
+	ViewSpec spec;
+	spec.label = label;
+	spec.icon = icon;
+	spec.path = qmlUrl;
+	spec.blockScoped = blockScoped;
+	spec.detail = detail;
+	spec.external = !qmlUrl.isEmpty();   // 扩展给的是绝对 URL：不走 Style.url() 的遮蔽链
+	spec.context = context;
+	m_views.insert(kind, spec);
+
+	if (kind == activeKind())
+		emit activeViewChanged();
+	emit launcherItemsChanged();   // 启动器行的图标取自这张表，登记后要重算
+	return true;
+}
+
+void PanelBarDockModel::unregisterBlockView(const QString& kind)
+{
+	// 内置块不归扩展管：注销只对扩展登记过的 kind 生效
+	if (m_builtinKinds.contains(kind))
+		return;
+	if (m_views.remove(kind) == 0)
+		return;
+	if (kind == activeKind())
+		emit activeViewChanged();
+	emit launcherItemsChanged();
+}
+
+QString PanelBarDockModel::kindLabel(const QString& kind) const
+{
+	const auto it = m_views.constFind(kind);
+	return (it == m_views.constEnd() || it->label.isEmpty()) ? kind : it->label;
+}
+
+// 按块类型给出视图规格：QML 路径（内置逻辑路径 / 扩展绝对 URL）、要不要当前块、不可用时的说明。
+PanelBarDockModel::ViewSpec PanelBarDockModel::viewFor(const QString& kind, bool webEngineAvailable) const
+{
+	const auto it = m_views.constFind(kind);
+	if (it == m_views.constEnd()) {
+		return ViewSpec{ kind, QString(), QString(), false,
+			QStringLiteral("这个块没有内容视图：%1 还没有登记视图。").arg(kind) };
+	}
+
+	ViewSpec spec = *it;
+
 	// WebEngine 是浏览器/终端两个视图的运行期依赖：缺了就降级成说明页。
 	// ⚠️ 这里不能"先试后错" —— 未调 QtWebEngineQuick::initialize() 的构建里建 WebEngineView
 	// 是直接崩（不是报错），所以必须在建之前就判掉，判定权因此收在 C++。
-	const bool needsWebEngine = kind == QLatin1String(kKindBrowser) || kind == QLatin1String(kKindTerminal);
-	if (needsWebEngine && !webEngineAvailable) {
-		return ViewSpec{ QString(), false,
-			QStringLiteral("当前版本不支持%1：缺少网页渲染组件，面板暂时打不开。"
-						   "请使用完整安装版本，或联系维护者更新客户端。").arg(kindLabel(kind)) };
+	if (spec.needsWebEngine && !webEngineAvailable) {
+		spec.path.clear();
+		spec.detail = QStringLiteral("当前版本不支持%1：缺少网页渲染组件，面板暂时打不开。"
+									 "请使用完整安装版本，或联系维护者更新客户端。")
+						  .arg(kindLabel(kind));
 	}
-
-	if (kind == QLatin1String(kKindBrowser))   // 逻辑路径，不是 url：QML 侧还要过 Style.url() 让 <exe>/ui/ 的同名文件能遮蔽内置
-		return ViewSpec{ QStringLiteral("basic/panel/browser/WebBrowserPanel.qml"), false, QString() };
-	if (kind == QLatin1String(kKindTerminal))
-		return ViewSpec{ QStringLiteral("basic/panel/terminal/TerminalPanel.qml"), true, QString() };
-
-	// 插件数据块：宿主只提供外壳（标题 + 空态 + 一个名为 pluginData.host 的容器），
-	// 内容由扩展 MountInto 进来 —— 因此它不依赖 WebEngine。
-	if (kind == QLatin1String(kKindPluginData))
-		return ViewSpec{ QStringLiteral("basic/panel/plugin/PluginDataPanel.qml"), false, QString() };
-
-	if (kind == QLatin1String("files"))
-		return ViewSpec{ QStringLiteral("basic/panel/filebrowser/FileBrowserPanel.qml"), false, QString() };
-
-	return ViewSpec{ QString(), false,
-		QStringLiteral("文件浏览还在接入中，暂时不可用。") };
+	return spec;
 }
 
 QString PanelBarDockModel::activeKind() const
@@ -112,6 +159,22 @@ QString PanelBarDockModel::activeViewDetail() const
 	return viewFor(activeKind(), m_webEngineAvailable).detail;
 }
 
+bool PanelBarDockModel::activeViewExternal() const
+{
+	return viewFor(activeKind(), m_webEngineAvailable).external;
+}
+
+QString PanelBarDockModel::activeViewIcon() const
+{
+	return viewFor(activeKind(), m_webEngineAvailable).icon;
+}
+
+QVariant PanelBarDockModel::activeViewContext() const
+{
+	const ViewSpec spec = viewFor(activeKind(), m_webEngineAvailable);
+	return spec.context.isNull() ? QVariant() : QVariant::fromValue<QObject*>(spec.context.data());
+}
+
 QString PanelBarDockModel::activeViewUrl() const
 {
 	if (m_activeIndex < 0 || m_activeIndex >= m_blocks.size())
@@ -135,14 +198,30 @@ void PanelBarDockModel::setWebEngineAvailable(bool available)
 
 QVariantList PanelBarDockModel::launcherItems() const
 {
-	QVariantList items;   // 内置三行（终端 / 网页 / 文件），扩展登记的行追加在后面
-	items.append(launcherRow(QStringLiteral("terminal"),
-		QStringLiteral("在当前会话的工作目录里运行命令")));
-	items.append(launcherRow(QStringLiteral("browser"),
-		QStringLiteral("在面板栏浏览网页")));
-	items.append(launcherRow(QStringLiteral("files"),
-		QStringLiteral("浏览当前工作区的文件")));
-	items.append(m_extraLaunchers);
+	// 内置三行（终端 / 网页 / 文件）也来自注册表：中文名与图标只有一份，QML 不再按 kind 判断。
+	// 顺序保持"内置在前、扩展追加在后"（扩展行按登记顺序）。
+	QVariantList items;
+	const QVector<QPair<QString, QString>> builtin{
+		{ QStringLiteral("terminal"), QStringLiteral("在当前会话的工作目录里运行命令") },
+		{ QStringLiteral("browser"), QStringLiteral("在面板栏浏览网页") },
+		{ QStringLiteral("files"), QStringLiteral("浏览当前工作区的文件") },
+	};
+	for (const auto& row : builtin) {
+		const ViewSpec spec = m_views.value(row.first);
+		items.append(launcherRow(row.first, spec.label, spec.icon, row.second));
+	}
+
+	// 扩展行：icon 现场从注册表补（扩展可能先登记启动器、后登记块视图）
+	for (const QVariant& v : m_extraLaunchers) {
+		QVariantMap row = v.toMap();
+		const QString kind = row.value(QStringLiteral("kind")).toString();
+		const ViewSpec spec = m_views.value(kind);
+		if (row.value(QStringLiteral("icon")).toString().isEmpty())
+			row.insert(QStringLiteral("icon"), spec.icon);
+		if (row.value(QStringLiteral("label")).toString().isEmpty() && !spec.label.isEmpty())
+			row.insert(QStringLiteral("label"), spec.label);
+		items.append(row);
+	}
 	return items;
 }
 
@@ -316,6 +395,10 @@ QVariantMap PanelBarDockModel::blockInfo(const QString& blockId) const
 	info.insert(QStringLiteral("viewPath"), view.path);
 	info.insert(QStringLiteral("viewBlockScoped"), view.blockScoped);
 	info.insert(QStringLiteral("viewDetail"), view.detail);
+	info.insert(QStringLiteral("viewExternal"), view.external);
+	info.insert(QStringLiteral("viewIcon"), view.icon);
+	info.insert(QStringLiteral("viewContext"), view.context.isNull()
+		? QVariant() : QVariant::fromValue<QObject*>(view.context.data()));
 	return info;
 }
 
@@ -342,7 +425,7 @@ QString PanelBarDockModel::appendBlock(const QString& kind, const QString& url, 
 	const int row = m_blocks.size();
 	const QString id = QStringLiteral("blk-%1").arg(m_nextBlockSeq++);
 	beginInsertRows(QModelIndex(), row, row);
-	m_blocks.append(Block{ kind, title, id, url });
+	m_blocks.append(Block{ kind, title, id, url, m_views.value(kind).icon });
 	endInsertRows();
 	emit countChanged();
 
@@ -451,6 +534,8 @@ QVariant PanelBarDockModel::data(const QModelIndex& index, int role) const
 		return block.title;
 	case BlockIdRole:
 		return block.id;
+	case IconRole:
+		return block.icon;
 	default:
 		return QVariant();
 	}
@@ -462,5 +547,6 @@ QHash<int, QByteArray> PanelBarDockModel::roleNames() const
 	names.insert(KindRole, "kind");
 	names.insert(TitleRole, "title");
 	names.insert(BlockIdRole, "blockId");
+	names.insert(IconRole, "icon");
 	return names;
 }

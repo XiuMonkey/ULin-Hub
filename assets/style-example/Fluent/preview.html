@@ -30,6 +30,7 @@
     --fill-2: rgba(16, 32, 64, 0.065);
     --stroke: rgba(16, 32, 64, 0.075);
     --stroke-2: rgba(16, 32, 64, 0.13);
+    --composer-stroke: rgba(0, 102, 204, 0.16);
     --hair: rgba(16, 32, 64, 0.055);
 
     --text: #16181d;
@@ -62,6 +63,7 @@
     --fill-2: rgba(255, 255, 255, 0.095);
     --stroke: rgba(255, 255, 255, 0.072);
     --stroke-2: rgba(255, 255, 255, 0.14);
+    --composer-stroke: rgba(96, 205, 255, 0.14);
     --hair: rgba(255, 255, 255, 0.065);
 
     --text: #ffffff;
@@ -202,7 +204,6 @@
 
   /* 过程组：实面卡片 + 发丝分隔（Frost 是玻璃片、这里是实面） */
   .group-card {
-    box-shadow: 0 1px 2px rgba(16, 32, 64, 0.05);
     border: 1px solid var(--stroke);
     border-radius: var(--r-surface);
     background: var(--card);
@@ -261,7 +262,6 @@
   .composer-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
 
   .approval {
-    box-shadow: 0 1px 2px rgba(16, 32, 64, 0.05);
     border: 1px solid var(--stroke);
     border-radius: var(--r-surface);
     background: var(--card);
@@ -300,13 +300,12 @@
 
   /* 输入卡：实面 + 聚焦环 */
   .composer {
-    box-shadow: 0 1px 2px rgba(16, 32, 64, 0.05);
-    border: 1px solid var(--stroke);
+    border: 1px solid var(--composer-stroke);
     border-radius: var(--r-surface);
     background: var(--card);
-    transition: box-shadow .12s ease, border-color .12s ease;
+    transition: border-color .12s ease;
   }
-  .composer.focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--stroke)); }
+  .composer.focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--composer-stroke)); }
   .composer-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; }
   .chip {
     height: 24px; padding: 0 8px;
@@ -357,7 +356,6 @@
   .page-title { font: 600 20px/28px var(--font-display); margin-bottom: 16px; }
 
   .card {
-    box-shadow: 0 1px 2px rgba(16, 32, 64, 0.05);
     border: 1px solid var(--stroke);
     border-radius: var(--r-surface);
     background: var(--card);

@@ -5,6 +5,7 @@
 #include <QSet>
 #include <QStringList>
 
+#include <algorithm>
 #include <functional>
 
 namespace UlinCore
@@ -77,7 +78,7 @@ QJsonValue UlinCoreScope::resolve(const QString& path, QString* error) const
 				else if (parts.first() == QStringLiteral("constants"))
 					setError(error, QStringLiteral("constant not defined: %1; add defConst before use").arg(path));
 				else if (parts.first() == QStringLiteral("steps"))
-					setError(error, QStringLiteral("step result not found: %1; use an earlier metadata.stepId").arg(path));
+					setError(error, QStringLiteral("step result not found: %1; use an earlier stepId").arg(path));
 				else
 					setError(error, QStringLiteral("$ref not found: %1").arg(path));
 				return QJsonValue(QJsonValue::Undefined);
@@ -196,66 +197,126 @@ QString renderTemplate(const QJsonValue& value, const UlinCoreScope& scope, QStr
 	return compactJson(value);
 }
 
-bool evaluateConditions(const QJsonArray& conditions, const UlinCoreScope& scope, QString* error)
+bool validateConstraintArguments(const Intent& target, const QJsonObject& arguments, QString* error)
 {
-	for (const QJsonValue& value : conditions) {
-		const QJsonObject condition = value.toObject();
-		if (condition.isEmpty() || !condition.contains(QStringLiteral("op"))) {
-			setError(error, QStringLiteral("invalid when condition"));
+	// 已声明的同名业务参数照常传递。拼错层级的约束不能作为多余参数被忽略。
+	for (const auto& key : { QStringLiteral("constraints"), QStringLiteral("when"), QStringLiteral("because") }) {
+		if (!arguments.contains(key))
+			continue;
+		if (std::none_of(target.parameters.cbegin(), target.parameters.cend(),
+			[&key](const IntentParameter& p) { return p.name == key; })) {
+			setError(error, QStringLiteral("unexpected argument %1; use __ulincore_meta.constraints on tools or metadata.constraints on steps").arg(key));
 			return false;
 		}
+	}
+	return true;
+}
 
-		auto operand = [&scope, error](const QJsonValue& raw) -> QJsonValue {
-			if (isRefObject(raw)) {
-				const QString path = raw.toObject().value(QStringLiteral("$ref")).toString();
-				return scope.resolve(path, error);
-			}
-			return raw;
+bool validateConstraints(const QJsonObject& metadata, QString* error)
+{
+	if (metadata.contains(QStringLiteral("when")) || metadata.contains(QStringLiteral("because"))) {
+		setError(error, QStringLiteral("put when and because inside metadata.constraints[]"));
+		return false;
+	}
+	const QJsonValue raw = metadata.value(QStringLiteral("constraints"));
+	if (raw.isUndefined())
+		return true;
+	if (!raw.isArray()) {
+		setError(error, raw.toObject().contains(QStringLiteral("step.constraints"))
+			? QStringLiteral("invalid or conflicting legacy step.constraints and metadata.constraints")
+			: QStringLiteral("metadata.constraints must be an array"));
+		return false;
+	}
+	const QJsonArray items = raw.toArray();
+	for (qsizetype i = 0; i < items.size(); ++i) {
+		const auto fail = [error, i](const QString& reason) {
+			setError(error, QStringLiteral("constraints[%1]: %2").arg(i).arg(reason));
+			return false;
 		};
-
-		const QJsonValue left = operand(condition.value(QStringLiteral("left")));
-		const QJsonValue right = operand(condition.value(QStringLiteral("right")));
-		if (error && !error->isEmpty())
-			return false;
-
-		const QString op = condition.value(QStringLiteral("op")).toString();
-		bool result = false;
-		if (op == QStringLiteral("==")) {
-			result = left == right;
-		} else if (op == QStringLiteral("!=")) {
-			result = !(left == right);
-		} else if (op == QStringLiteral("contains")) {
-			if (left.isString())
-				result = left.toString().contains(right.toString());
-			else if (left.isArray())
-				result = left.toArray().contains(right);
-			else {
-				setError(error, QStringLiteral("contains requires string or array"));
-				return false;
+		const auto item = items.at(i).toObject();
+		const auto because = item.value(QStringLiteral("because"));
+		if (!because.isUndefined() && !because.isString())
+			return fail(QStringLiteral("because must be a string"));
+		const auto when = item.value(QStringLiteral("when")).toObject();
+		if (item.size() != (because.isUndefined() ? 1 : 2) || when.size() != 3
+			|| !when.contains(QStringLiteral("left")) || !when.contains(QStringLiteral("right"))
+			|| !when.value(QStringLiteral("op")).isString())
+			return fail(QStringLiteral("expected {when:{left,op,right},because?:string}"));
+		const auto op = when.value(QStringLiteral("op"));
+		if (!kConstraintOperators.contains(op))
+			return fail(QStringLiteral("unknown when operator: %1").arg(op.toString()));
+		for (const auto& key : { QStringLiteral("left"), QStringLiteral("right") }) {
+			const auto operand = when.value(key);
+			if (operand.toObject().contains(QStringLiteral("$ref"))) {
+				const auto path = operand.toObject().value(QStringLiteral("$ref")).toString().split(QLatin1Char('.'));
+				if (!isRefObject(operand) || path.size() < 2 || path.contains(QString()))
+					return fail(QStringLiteral("invalid $ref in when.%1").arg(key));
 			}
-		} else if (op == QStringLiteral(">") || op == QStringLiteral("<")
-			|| op == QStringLiteral(">=") || op == QStringLiteral("<=")) {
-			if (!left.isDouble() || !right.isDouble()) {
-				setError(error, QStringLiteral("%1 requires numbers").arg(op));
-				return false;
-			}
-			const double a = left.toDouble();
-			const double b = right.toDouble();
-			if (op == QStringLiteral(">"))
-				result = a > b;
-			else if (op == QStringLiteral("<"))
-				result = a < b;
-			else if (op == QStringLiteral(">="))
-				result = a >= b;
-			else
-				result = a <= b;
-		} else {
-			setError(error, QStringLiteral("unknown when operator: %1").arg(op));
+		}
+	}
+	return true;
+}
+
+static bool compareValues(const QJsonValue& left, const QString& op, const QJsonValue& right, QString* error)
+{
+	bool result = false;
+	if (op == QStringLiteral("==")) {
+		result = left == right;
+	} else if (op == QStringLiteral("!=")) {
+		result = !(left == right);
+	} else if (op == QStringLiteral("contains")) {
+		if (left.isString() && right.isString())
+			result = left.toString().contains(right.toString());
+		else if (left.isArray())
+			result = left.toArray().contains(right);
+		else {
+			setError(error, QStringLiteral("contains requires two strings or an array on the left"));
 			return false;
 		}
-
-		if (!result)
+	} else if (op == QStringLiteral(">") || op == QStringLiteral("<")
+		|| op == QStringLiteral(">=") || op == QStringLiteral("<=")) {
+		if (!left.isDouble() || !right.isDouble()) {
+			setError(error, QStringLiteral("%1 requires numbers").arg(op));
 			return false;
+		}
+		const double a = left.toDouble();
+		const double b = right.toDouble();
+		if (op == QStringLiteral(">"))
+			result = a > b;
+		else if (op == QStringLiteral("<"))
+			result = a < b;
+		else if (op == QStringLiteral(">="))
+			result = a >= b;
+		else
+			result = a <= b;
+	} else {
+		setError(error, QStringLiteral("unknown when operator: %1").arg(op));
+		return false;
+	}
+	return result;
+}
+
+bool evaluateConstraints(const QJsonObject& metadata, const UlinCoreScope& scope, QString* error)
+{
+	// 先检查整组结构，避免首个假值掩盖后面的语法错误。
+	if (!validateConstraints(metadata, error))
+		return false;
+	const auto items = metadata.value(QStringLiteral("constraints")).toArray();
+	for (qsizetype i = 0; i < items.size(); ++i) {
+		const auto item = items.at(i).toObject();
+		QString problem;
+		const auto when = resolveValue(item.value(QStringLiteral("when")), scope, &problem).toObject();
+		if (problem.isEmpty() && compareValues(when.value(QStringLiteral("left")),
+			when.value(QStringLiteral("op")).toString(), when.value(QStringLiteral("right")), &problem))
+			continue;
+		if (problem.isEmpty()) {
+			problem = QStringLiteral("condition not met");
+			const auto reason = item.value(QStringLiteral("because")).toString().trimmed();
+			if (!reason.isEmpty())
+				problem += QStringLiteral(": ") + reason;
+		}
+		setError(error, QStringLiteral("constraints[%1]: %2").arg(i).arg(problem));
+		return false;
 	}
 	return true;
 }
@@ -305,7 +366,7 @@ bool validateIntentReferences(const Intent& intent, QString* error)
 					return false;
 				}
 				if (!priorSteps.contains(parts.at(1))) {
-					setError(error, QStringLiteral("step result not found or not prior: %1; check metadata.stepId").arg(path));
+					setError(error, QStringLiteral("step result not found or not prior: %1; check stepId").arg(path));
 					return false;
 				}
 			} else {
@@ -366,7 +427,12 @@ bool validateIntentReferences(const Intent& intent, QString* error)
 			constants.insert(name);
 		}
 
-		if (!check(step.arguments, steps) || !check(step.when, steps))
+		QString constraintError;
+		if (!validateConstraints(step.metadata, &constraintError)) {
+			setError(error, QStringLiteral("step %1: %2").arg(step.id, constraintError));
+			return false;
+		}
+		if (!check(step.arguments, steps) || !check(step.metadata.value(QStringLiteral("constraints")), steps))
 			return false;
 
 		for (const QJsonValue& value : step.metadata.value(QStringLiteral("defVar")).toArray()) {
@@ -456,16 +522,7 @@ bool validateIntentReferences(const Intent& intent, QString* error)
 			variables.insert(name);
 		}
 
-		bool reviewStep = false;
-		for (const QJsonValue& tag : step.metadata.value(QStringLiteral("tags")).toArray()) {
-			const QString name = tag.toString();
-			if (name == QStringLiteral("asPrompt") || name == QStringLiteral("asSkill")
-				|| name == QStringLiteral("withSkill")) {
-				reviewStep = true;
-				break;
-			}
-		}
-		if (reviewStep)
+		if (isReviewStep(step.intent, step.metadata))
 			skippedSteps.insert(step.id);
 		steps.insert(step.id);
 	}
@@ -519,6 +576,8 @@ bool validateRuleDependent(const Intent& intent, const QJsonObject& rules, QStri
 bool bindParameters(const Intent& intent, const QJsonObject& arguments,
 	QJsonObject* out, QString* error)
 {
+	if (!validateConstraintArguments(intent, arguments, error))
+		return false;
 	QJsonObject bound = arguments;
 	QStringList missing;
 	for (const IntentParameter& parameter : intent.parameters) {

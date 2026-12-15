@@ -15,18 +15,6 @@ namespace
 thread_local int g_executorDepth = 0;
 constexpr int kMaxExecutorDepth = 32;
 
-bool isReviewStep(const Intent& target, const ChainStep& step)
-{
-	for (const QJsonValue& tag : step.metadata.value(QStringLiteral("tags")).toArray()) {
-		const QString name = tag.toString();
-		if (name == QStringLiteral("asPrompt") || name == QStringLiteral("asSkill")
-			|| name == QStringLiteral("withSkill")) {
-			return true;
-		}
-	}
-	return !target.hasNative() && !target.hasChain() && (target.hasPrompt() || target.hasSkill());
-}
-
 bool applyStepConstants(const ChainStep& step, UlinCoreScope* scope, QString* error)
 {
 	for (const QJsonValue& value : step.metadata.value(QStringLiteral("defConst")).toArray()) {
@@ -227,7 +215,7 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 	QSet<QString> reviewStepIds;
 	for (const ChainStep& step : m_intent.chain.steps) {
 		const Intent target = m_resolve ? m_resolve(step.intent) : Intent();
-		if (!target.name.isEmpty() && (target.name == QStringLiteral("null") || isReviewStep(target, step)))
+		if (!target.name.isEmpty() && isReviewStep(step.intent, step.metadata, &target))
 			reviewStepIds.insert(step.id);
 	}
 
@@ -255,11 +243,16 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 			return IntentResult::failure(QStringLiteral("unknown intent in chain %1: %2").arg(m_intent.name, step.intent));
 		}
 
-		const bool reviewStep = target.name == QStringLiteral("null") || isReviewStep(target, step);
+		const bool reviewStep = isReviewStep(step.intent, step.metadata, &target);
 		QString definitionError;
 		if (!applyStepConstants(step, &scope, &definitionError)) {
 			--g_executorDepth;
 			return IntentResult::failure(definitionError);
+		}
+		QString conditionError;
+		if (!evaluateConstraints(step.metadata, scope, &conditionError)) {
+			--g_executorDepth;
+			return IntentResult::failure(QStringLiteral("step %1: %2").arg(step.id, conditionError));
 		}
 		if (reviewStep) {
 			if (!applyStepVariables(step, bound, context.variables, m_fillVariable, &scope, &fillRequests, &definitionError)) {
@@ -284,17 +277,9 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 			return IntentResult::failure(QStringLiteral("step %1: %2").arg(step.id, plan.error));
 		}
 
-		if (referencesStep(step.arguments, reviewStepIds) || referencesStep(step.when, reviewStepIds)) {
+		if (referencesStep(step.arguments, reviewStepIds)) {
 			--g_executorDepth;
 			return IntentResult::failure(QStringLiteral("step %1 references a skipped step").arg(step.id));
-		}
-
-		QString conditionError;
-		if (!evaluateConditions(step.when, scope, &conditionError)) {
-			--g_executorDepth;
-			return IntentResult::failure(conditionError.isEmpty()
-				? QStringLiteral("step %1 condition not met").arg(step.id)
-				: QStringLiteral("step %1 condition error: %2").arg(step.id, conditionError));
 		}
 
 		const QJsonObject stepArguments = resolveArguments(step.arguments, scope, &error);

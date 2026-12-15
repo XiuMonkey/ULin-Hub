@@ -39,6 +39,7 @@ class SettingsController : public QObject, public VirtualSettingsHost
 		Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 		Q_PROPERTY(bool writable READ writable NOTIFY viewChanged)
 		Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+		Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
 		Q_PROPERTY(QVariantList providers READ providers NOTIFY viewChanged)
 		Q_PROPERTY(QVariantList models READ models NOTIFY viewChanged)
 
@@ -96,6 +97,7 @@ public:
 	bool busy() const { return m_busy; }
 	bool writable() const { return m_view.settingsWritable; }
 	QString status() const { return m_status; }
+	QString statusText() const;
 	QVariantList providers() const { return m_providers; }
 	QVariantList models() const { return m_models; }
 	QVariantList failures() const { return m_failures; }
@@ -123,6 +125,8 @@ public:
 	void openPage();
 	void closePage();
 	void setPage(int page);
+	// 服务端就绪态由 QmlBridge 同步：statusText 的「未连接」分支需要它，领域层不反向依赖 core。
+	void setServerState(const QString& state);
 
 	// 重新拉 provider 清单与凭据状态
 	void refresh();
@@ -193,6 +197,7 @@ signals:
 	void busyChanged();
 	void viewChanged();
 	void statusChanged();
+	void statusTextChanged();
 	void candidatesChanged();
 	void pageChanged();
 	void presetsChanged();
@@ -256,6 +261,7 @@ private:
 	QVariantList m_agentPresets;
 	QVariantList m_languages;
 	QString m_status;
+	QString m_serverState;
 	QString m_formFeedback;
 	QString m_defaultPresetName;
 	QString m_presetFeedback;

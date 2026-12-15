@@ -2,6 +2,7 @@
 
 #include "common/util/ArchiveExtractor.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -24,8 +25,14 @@ bool extract(const QString& path, QString* text, QString* error)
 	if (text)
 		text->clear();
 
-	// 解到临时目录（QTemporaryDir 析构时自动清掉），路径穿越等安全检查在 ArchiveExtractor 里
-	QTemporaryDir tmp;
+	// 钉在应用根 temp 下：系统 temp 在沙箱/安全软件下可能不可写。析构时自动清掉
+	const QString tempRoot = QCoreApplication::applicationDirPath() + QStringLiteral("/temp/ulinhub-office");
+	if (!QDir().mkpath(tempRoot)) {
+		if (error)
+			*error = QStringLiteral("无法创建临时目录");
+		return false;
+	}
+	QTemporaryDir tmp(tempRoot + QStringLiteral("/extract-XXXXXX"));
 	if (!tmp.isValid()) {
 		if (error)
 			*error = QStringLiteral("无法创建临时目录");

@@ -1,5 +1,5 @@
-// 通用卡片：圆角面 + 半像素描边 + 可选阴影（MultiEffect 一次 GPU 绘制）。
-// 阴影由 MultiEffect 的 autoPadding 自身撑开，调用方不需要预留留白。
+// 通用卡片：圆角面 + 半像素描边 + 可选阴影（共享九宫格图，一次绘制）。
+// 阴影采样一张 qrc 图、由 BorderImage 自身撑开，调用方不需要预留留白。
 
 import QtQuick
 import ULinHub 1.0

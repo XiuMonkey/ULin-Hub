@@ -30,8 +30,10 @@ QJsonObject resolveArguments(const QJsonObject& arguments, const UlinCoreScope& 
 // Prompt / Skill 结构化模板：字符串，或数组（字符串 / $ref）。
 QString renderTemplate(const QJsonValue& value, const UlinCoreScope& scope, QString* error = nullptr);
 
-// 前置条件：数组中的每个谓词都必须为 true。
-bool evaluateConditions(const QJsonArray& conditions, const UlinCoreScope& scope, QString* error = nullptr);
+// 唯一执行语法为 metadata.constraints[]，每项一个 when 和可选的 because。
+bool validateConstraintArguments(const Intent& target, const QJsonObject& arguments, QString* error = nullptr);
+bool validateConstraints(const QJsonObject& metadata, QString* error = nullptr);
+bool evaluateConstraints(const QJsonObject& metadata, const UlinCoreScope& scope, QString* error = nullptr);
 
 // 静态检查 chain/prompt/skill 中的 $ref 是否能解析到已声明符号或前序步骤。
 bool validateIntentReferences(const Intent& intent, QString* error = nullptr);

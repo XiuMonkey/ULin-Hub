@@ -13,7 +13,7 @@ Item {
         spacing: 8
 
         Text {
-            text: "数据"
+            text: qsTrId("ulincore_data")
             color: Theme.color.textPrimary
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.title
@@ -22,7 +22,7 @@ Item {
 
         Text {
             width: parent.width
-            text: "会话记录、模型配置和工作目录都在 data/ulincore 下。"
+            text: qsTrId("ulincore_data_hint")
             wrapMode: Text.WordWrap
             color: Theme.color.textSecondary
             font.family: Theme.font.uiFamily
@@ -30,7 +30,7 @@ Item {
         }
 
         Text {
-            text: "设置文件"
+            text: qsTrId("ulincore_settings_file")
             color: Theme.color.textSecondary
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.caption
@@ -45,7 +45,7 @@ Item {
         }
 
         Text {
-            text: "数据目录"
+            text: qsTrId("ulincore_data_dir")
             color: Theme.color.textSecondary
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.caption
@@ -61,7 +61,7 @@ Item {
 
         Text {
             width: parent.width
-            text: "会话账本：data/ulincore/sessions/<sessionId>.json\n默认工作区：data/ulincore/launch-root"
+            text: qsTrId("ulincore_data_paths")
             wrapMode: Text.WordWrap
             color: Theme.color.textTertiary
             font.family: Theme.font.uiFamily
@@ -73,17 +73,17 @@ Item {
             spacing: 8
 
             IconButton {
-                label: "打开数据目录"
+                label: qsTrId("ulincore_open_data_dir")
                 onClicked: page.cfg.openDataDir()
             }
 
             IconButton {
-                label: "重新读取"
+                label: qsTrId("ulincore_reload")
                 onClicked: page.cfg.reload()
             }
 
             IconButton {
-                label: "恢复默认"
+                label: qsTrId("ulincore_restore")
                 onClicked: page.cfg.resetToDefaults()
             }
         }

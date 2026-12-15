@@ -1,5 +1,7 @@
 ﻿#include "common/agent/ulincore/model/EchoModel.h"
 
+#include "common/agent/ulincore/model/protocol/ModelProtocol.h"
+
 #include <QJsonObject>
 #include <QTimer>
 
@@ -42,6 +44,12 @@ void UlinCoreEchoModel::start(const ModelRequest& request, const ModelCallbacks&
 			call.id = QStringLiteral("echo-call-1");
 			call.name = m_scriptName;
 			call.arguments = m_scriptArgs;
+			QString error;
+			if (!Protocol::decodeToolArguments(call, m_request.tools, &error)) {
+				if (m_callbacks.onError)
+					m_callbacks.onError(error);
+				return;
+			}
 			if (m_callbacks.onComplete)
 				m_callbacks.onComplete({ call }, QString(), QString(), Usage(), QStringLiteral("tool_calls"));
 			return;

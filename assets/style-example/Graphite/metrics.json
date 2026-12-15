@@ -1,0 +1,21 @@
+{
+  "radius": {
+    "panel": 17,
+    "composer": 20,
+    "card": 12,
+    "control": 9,
+    "chip": 8,
+    "input": 10
+  },
+  "spacing": {
+    "windowMargin": 15,
+    "contentSideInset": 10,
+    "panelGap": 10
+  },
+  "size": {
+    "editorMinHeight": 24
+  },
+  "shadow": {
+    "topBarGap": 1
+  }
+}

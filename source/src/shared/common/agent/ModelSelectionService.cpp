@@ -276,7 +276,7 @@ namespace ModelSelectionService
 			if (onError) {
 				DshApiClient::RpcError error;
 				error.code = QStringLiteral("invalid-request");
-				error.message = QStringLiteral("提供商信息不完整");
+				error.message = qtTrId("provider_incomplete");
 				onError(error);
 			}
 			return;

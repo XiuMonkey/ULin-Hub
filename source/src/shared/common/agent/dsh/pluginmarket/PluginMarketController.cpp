@@ -59,7 +59,7 @@ PluginMarketController::PluginMarketController(DshApiClient* api, QObject* paren
 			if (status == 401) {
 			    static int sAuthRetries = 0;
 			    if (++sAuthRetries <= 8) {
-			        setStatus(QStringLiteral("正在登录服务，请稍候…"));
+			        setStatus(qtTrId("market_logging_in"));
 			        QTimer::singleShot(1200, this, [this] { refresh(); });
 			        return;
 			    }
@@ -143,7 +143,7 @@ PluginMarketController::PluginMarketController(DshApiClient* api, QObject* paren
 		[this](const QString& path) {
 			qInfo().noquote() << "[Plugins] 操作完成:" << path;
 			setBusy(false);
-			setStatus(QStringLiteral("操作完成"));
+			setStatus(qtTrId("market_done"));
 			finishTaskForPath(path, true);
 			if (path == PluginMarketClient::installPath() || path == PluginMarketClient::updatePath()
 				|| path == PluginMarketClient::uninstallPath()) {
@@ -240,7 +240,7 @@ void PluginMarketController::beginTask(const QString& action, const QString& nam
 	task.insert(QStringLiteral("name"), name.isEmpty() ? url : name);
 	task.insert(QStringLiteral("url"), url);
 	task.insert(QStringLiteral("state"), QStringLiteral("running"));
-	task.insert(QStringLiteral("message"), QStringLiteral("已提交，等待服务端处理…"));
+	task.insert(QStringLiteral("message"), qtTrId("market_submitted"));
 	task.insert(QStringLiteral("startedAt"), QDateTime::currentMSecsSinceEpoch());
 	task.insert(QStringLiteral("log"), QStringList());
 	m_installTasks.prepend(task);
@@ -603,7 +603,7 @@ void PluginMarketController::install(const QString& url)
 	}
 	beginTask(QStringLiteral("install"), url.section(QLatin1Char('/'), -1), url);
 	setBusy(true);
-	setStatus(QStringLiteral("正在安装…"));
+	setStatus(qtTrId("market_installing"));
 	m_client->installPlugin(url);
 }
 
@@ -620,7 +620,7 @@ void PluginMarketController::update(const QString& name)
 	}
 	beginTask(QStringLiteral("update"), name, QString());
 	setBusy(true);
-	setStatus(QStringLiteral("正在更新…"));
+	setStatus(qtTrId("market_updating"));
 	m_client->updatePlugin(name);
 }
 
@@ -633,7 +633,7 @@ void PluginMarketController::uninstall(const QString& name)
 	m_pendingUpdateName.clear();
 	beginTask(QStringLiteral("uninstall"), name, QString());
 	setBusy(true);
-	setStatus(QStringLiteral("正在卸载…"));
+	setStatus(qtTrId("market_uninstalling"));
 	m_client->uninstallPlugin(name);
 }
 
@@ -641,7 +641,7 @@ void PluginMarketController::restartServer()
 {
 	beginTask(QStringLiteral("restart"), QStringLiteral("内置服务端"), QString());
 	setBusy(true);
-	setStatus(QStringLiteral("正在重启服务端…"));
+	setStatus(qtTrId("market_restarting"));
 	m_client->restartServer();
 }
 

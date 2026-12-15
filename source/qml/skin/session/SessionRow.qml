@@ -2,7 +2,7 @@
 // 常态透明底、悬停 hoverBg、选中 activeBg + 左侧 2px accent 短条；标题悬停提亮、选中加 500 字重；
 // running 时行首 6px accent 圆点（2s 呼吸），不 running 仍占 6px，标题不横向跳动。
 // 旧 API（title/running/selected + selectRequested/deleteRequested）全部保留；新增 timeText/menuRequested。
-// 整行 MouseArea 负责左键选中 / 右键删除；⋯ 按钮排在它之后（上层），点它不会触发选中。
+// 整行 MouseArea 负责左键选中 / 右键归档；右侧菜单按钮排在它之后（上层），点它不会触发选中。
 
 import QtQuick
 import ULinHub 1.0
@@ -59,7 +59,7 @@ Item {
         visible: root.selected
     }
 
-    MouseArea {   // 整行点击：左键选中，右键删除会话（M3b 原路径）
+    MouseArea {   // 整行点击：左键选中，右键归档会话（M3b 原路径）
         id: rowMouse
         anchors.fill: parent
         hoverEnabled: true

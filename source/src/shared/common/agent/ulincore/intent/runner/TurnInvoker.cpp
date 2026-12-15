@@ -13,6 +13,9 @@
 #include <QTimer>
 #include <QUuid>
 
+#include <algorithm>
+#include <utility>
+
 namespace UlinCore
 {
 using namespace RunnerSupport;
@@ -137,11 +140,6 @@ void UlinCoreTurnInvoker::handleComplete(int generation, const QList<IntentCall>
 	k->m_session->addUsage(usage);
 	emit k->usageChanged(m_turnUsage);
 
-	if (k->m_generationRunner->m_generationPending) {
-		k->m_generationRunner->m_generationBatchStart = k->m_generationRunner->m_generationCalls.size();
-		k->m_generationRunner->m_generationCalls.append(calls);
-	}
-
 	const QString fullText = text.isEmpty() ? m_pendingText : text;
 	const QString fullThinking = thinking.isEmpty() ? m_pendingThinking : thinking;
 
@@ -177,8 +175,12 @@ void UlinCoreTurnInvoker::finishTurn(int generation, bool ok, const QString& err
 	UlinCoreKernel* k = m_kernel;
 	if (generation != m_generation)
 		return;
-	k->m_generationRunner->finishPendingGeneration(ok && error.isEmpty() && !cancelled);
+	const QString rejection = k->m_generationRunner->finishPendingGeneration(ok && error.isEmpty() && !cancelled);
 	++m_generation;
+	if (!rejection.isEmpty()) {
+		emitTurnFinished(false, rejection, {}, false);
+		return;
+	}
 	emitTurnFinished(ok, error, finalText, cancelled);
 }
 
@@ -271,7 +273,13 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 
 	const IntentCall originalCall = calls.at(index);
 	IntentCall call = originalCall;
-	k->m_generationRunner->m_generationActiveCallKey.clear();
+	if (call.name == QStringLiteral("intent")) {
+		QString placementError;
+		if (!validateConstraintArguments({}, call.arguments, &placementError)) {
+			completeIntentCall(generation, calls, index, call, IntentResult::failure(placementError));
+			return;
+		}
+	}
 
 	// 统一 intent 工具等价于 /it：{name, arguments} + metadata。
 	// 独立工具仍保留；这里只把统一入口展开成真实的 Intent 调用。
@@ -382,10 +390,17 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 		return;
 	}
 
+	if (!k->m_generationRunner->m_generationPending
+		&& (call.metadata.contains(QStringLiteral("constraints")) || call.metadata.contains(QStringLiteral("when"))
+			|| call.metadata.contains(QStringLiteral("because")))) {
+		completeIntentCall(generation, calls, index, call,
+			IntentResult::failure(QStringLiteral("constraints belong to generation calls or saved chain steps")));
+		return;
+	}
+
 	QJsonObject executionArguments = call.arguments;
 	if (k->m_generationRunner->m_generationPending) {
 		QString liveError;
-		executionArguments = call.arguments;
 		if (call.name != QStringLiteral("output")
 			&& !k->m_generationRunner->m_generationRules.value(QStringLiteral("allowBareLiterals")).toBool(true)) {
 			QJsonValue bareValue;
@@ -407,17 +422,28 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 				return;
 			}
 		}
-		QString liveStepId = call.metadata.value(QStringLiteral("stepId")).toString().trimmed();
-		if (liveStepId.isEmpty())
-			liveStepId = QStringLiteral("step_%1").arg(++k->m_generationRunner->m_generationStepCounter);
-		if (k->m_generationRunner->m_generationUsedStepIds.contains(liveStepId) && call.name != QStringLiteral("null")) {
+		const auto& recorded = k->m_generationRunner->m_generationCalls;
+		const auto idTaken = [&recorded, &call] {
+			return std::any_of(recorded.cbegin(), recorded.cend(),
+				[&call](const IntentCall& prior) { return prior.stepId == call.stepId; });
+		};
+		const auto& liveScope = k->m_generationRunner->m_generationScope;
+		const auto valueNameTaken = [&] {
+			return liveScope.inputs.contains(call.stepId)
+				|| liveScope.constants.contains(call.stepId) || liveScope.variables.contains(call.stepId);
+		};
+		if (call.stepId.isEmpty()) {
+			do {
+				call.stepId = QStringLiteral("step_%1").arg(++k->m_generationRunner->m_generationStepCounter);
+			} while (valueNameTaken() || idTaken());
+		}
+		// 同 ID 的 null 会折叠进生产步骤。带条件的声明必须独立，不能把判断提前或丢掉。
+		if (valueNameTaken() || (idTaken() && (call.name != QStringLiteral("null")
+			|| !call.metadata.value(QStringLiteral("constraints")).toArray().isEmpty()))) {
 			completeIntentCall(generation, calls, index, call,
-				IntentResult::failure(QStringLiteral("duplicate agent stepId: %1; choose a unique stepId").arg(liveStepId)));
+				IntentResult::failure(QStringLiteral("stepId %1 already used by a step or value; choose a unique stepId").arg(call.stepId)));
 			return;
 		}
-		k->m_generationRunner->m_generationActiveCallKey = QString::number(k->m_generationRunner->m_generationBatchStart + index);
-		k->m_generationRunner->m_generationStepIds.insert(k->m_generationRunner->m_generationActiveCallKey, liveStepId);
-		k->m_generationRunner->m_generationUsedStepIds.insert(liveStepId);
 		if (call.name == QStringLiteral("output") && k->m_generationRunner->m_generationMode != QStringLiteral("snapshot")) {
 			if (k->m_generationRunner->m_generationWorkSteps == 0) {
 				completeIntentCall(generation, calls, index, call,
@@ -432,11 +458,14 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 				return;
 			}
 		}
-		if (!applyLiveConstants(call.metadata, &k->m_generationRunner->m_generationScope, &liveError)) {
+		UlinCoreScope scope = k->m_generationRunner->m_generationScope;
+		if (!applyLiveConstants(call.metadata, &scope, &liveError)
+			|| !evaluateConstraints(call.metadata, scope, &liveError)) {
 			completeIntentCall(generation, calls, index, call, IntentResult::failure(liveError));
 			return;
 		}
-		executionArguments = resolveArguments(executionArguments, k->m_generationRunner->m_generationScope, &liveError);
+		k->m_generationRunner->m_pendingConstants = scope.constants;
+		executionArguments = resolveArguments(executionArguments, scope, &liveError);
 		if (!liveError.isEmpty()) {
 			completeIntentCall(generation, calls, index, call, IntentResult::failure(liveError));
 			return;
@@ -451,6 +480,7 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 		{ QStringLiteral("name"), eventCall.name },
 		{ QStringLiteral("arguments"), eventCall.arguments },
 		{ QStringLiteral("targetName"), call.name },
+		{ QStringLiteral("stepId"), call.stepId },
 		{ QStringLiteral("metadata"), call.metadata }
 	});
 
@@ -465,14 +495,19 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 		return;
 	}
 
-	Intent intent;
 	const QJsonValue definitionValue = call.metadata.value(QStringLiteral("Intent"));
+	Intent intent = definitionValue.isObject()
+		? Intent::fromJson(definitionValue.toObject()) : k->m_intents.find(call.name);
+	QString placementError;
+	if (!validateConstraintArguments(intent, call.arguments, &placementError)) {
+		completeIntentCall(generation, calls, index, call, IntentResult::failure(placementError));
+		return;
+	}
 	if (definitionValue.isObject()) {
 		if (asPrompt || asSkill || withSkill) {
 			completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("Intent definition cannot use execution tags")));
 			return;
 		}
-		intent = Intent::fromJson(definitionValue.toObject());
 		intent.name = call.name;
 		if (intent.name.trimmed().isEmpty()) {
 			completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("intent definition requires a name")));
@@ -496,12 +531,9 @@ void UlinCoreTurnInvoker::callIntent(int generation, const QList<IntentCall>& ca
 			completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("intent %1 has no executable form; use defineOnly").arg(call.name)));
 			return;
 		}
-	} else {
-		if (defineOnly) {
-			completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("defineOnly requires Intent:{...}")));
-			return;
-		}
-		intent = k->m_intents.find(call.name);
+	} else if (defineOnly) {
+		completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("defineOnly requires Intent:{...}")));
+		return;
 	}
 	if (intent.name.isEmpty()) {
 		completeIntentCall(generation, calls, index, call, IntentResult::failure(QStringLiteral("unknown intent: %1").arg(call.name)));
@@ -594,12 +626,6 @@ void UlinCoreTurnInvoker::completeIntentCall(int generation, const QList<IntentC
 	if (generation != m_generation || !m_running || m_cancelled)
 		return;
 
-	if (!result.ok && !k->m_generationRunner->m_generationActiveCallKey.isEmpty()
-		&& k->m_generationRunner->m_generationStepIds.contains(k->m_generationRunner->m_generationActiveCallKey)) {
-		k->m_generationRunner->m_generationUsedStepIds.remove(k->m_generationRunner->m_generationStepIds.value(k->m_generationRunner->m_generationActiveCallKey));
-		k->m_generationRunner->m_generationStepIds.remove(k->m_generationRunner->m_generationActiveCallKey);
-	}
-
 	// 结果超限截断，避免把整份大文件回灌模型上下文。
 	QString content = truncatedResultText(k->m_options, result, QStringLiteral("tool failed"));
 
@@ -607,11 +633,14 @@ void UlinCoreTurnInvoker::completeIntentCall(int generation, const QList<IntentC
 	stored.content = content;
 
 	if (k->m_generationRunner->m_generationPending && result.ok) {
+		// 记录已展开的目标及原始引用参数，与本次作用域共用同一个步骤名。
+		k->m_generationRunner->m_generationScope.constants = std::move(k->m_generationRunner->m_pendingConstants);
+		k->m_generationRunner->m_generationCalls.append(call);
 		if (call.name != QStringLiteral("output") && call.name != QStringLiteral("null"))
 			++k->m_generationRunner->m_generationWorkSteps;
-		const QString stepId = k->m_generationRunner->m_generationStepIds.value(k->m_generationRunner->m_generationActiveCallKey,
-			call.metadata.value(QStringLiteral("stepId")).toString().trimmed());
-		if (!stepId.isEmpty() && (call.name != QStringLiteral("null") || !k->m_generationRunner->m_generationScope.steps.contains(stepId))) {
+		const QString& stepId = call.stepId;
+		const auto target = k->m_intents.find(call.name);
+		if (!stepId.isEmpty() && !isReviewStep(call.name, call.metadata, &target)) {
 			QJsonObject stepResult = result.toJson();
 			stepResult.insert(QStringLiteral("content"), result.content);
 			k->m_generationRunner->m_generationScope.steps.insert(stepId, stepResult);

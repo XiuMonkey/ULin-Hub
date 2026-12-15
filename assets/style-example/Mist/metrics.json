@@ -1,0 +1,43 @@
+{
+  "radius": {
+    "panel": 15,
+    "card": 12,
+    "control": 9,
+    "chip": 8,
+    "input": 10,
+    "composer": 20,
+    "popup": 13,
+    "menu": 13
+  },
+  "font": {
+    "markdown": 13,
+    "body": 13,
+    "title": 14,
+    "caption": 12,
+    "small": 11
+  },
+  "spacing": {
+    "windowMargin": 12,
+    "columnClearance": 16,
+    "contentSideInset": 16,
+    "panelGap": 5,
+    "editorPadTop": 8,
+    "sectionGap": 14
+  },
+  "size": {
+    "sessionBarWidth": 242,
+    "editorMinHeight": 42,
+    "titleBarHeight": 38,
+    "windowButtonTopMargin": 3,
+    "logoHeight": 18
+  },
+  "shadow": {
+    "topBarGap": 3,
+    "inputRadius": 20
+  },
+  "motion": {
+    "fast": 110,
+    "normal": 175,
+    "slow": 260
+  }
+}

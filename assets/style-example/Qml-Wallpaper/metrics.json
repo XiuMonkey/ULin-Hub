@@ -1,0 +1,8 @@
+{
+  "spacing": {
+    "sessionBarGap": 2
+  },
+  "size": {
+    "maxConversationWidth": 760
+  }
+}

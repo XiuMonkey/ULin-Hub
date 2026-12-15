@@ -1,12 +1,13 @@
 {
-  "packVersion": "1.1.0",
+  "packVersion": "1.2.0",
   "uiAbi": 3,
   "readme": [
     "霜玻 Frost —— ULin Hub 风格包（不带壁纸，只改形状/描边/图案/颜色）。",
-    "装法：把本目录里的文件按相对路径合并进 <exe>/ui/（包内没有的文件保持内置），重启客户端。",
-    "覆盖件：Backdrop 画三团环境光斑+细颗粒；Card 是半透明玻璃面（上亮下暗渐变）；ActionButton 是胶囊玻璃；UserBubble 是胶囊气泡；SessionRow 是胶囊行；TitleBar 是透明浮层+圆形窗口键。",
+    "装法：把本目录里的文件按相对路径合并进 <exe>/resources/ui/（包内没有的文件保持内置），重启客户端。",
+    "覆盖件：Backdrop 画三团环境光斑+细颗粒；Card 是半透明玻璃面（上亮下暗渐变，阴影走共享九宫格）；ActionButton 是胶囊玻璃；SessionRow 是胶囊行；TitleBar 是透明浮层+圆形窗口键。",
     "注意：玻璃面必须靠色板里的 alpha 才能透出背景光斑，theme-*.json 中 panelBg / cardBg / sessionBarBg 都是 rgba(...)。",
-    "恢复默认：设置 → 外观 → 重置界面包，或删掉 <exe>/ui 后重启。",
-    "2026-11 更新：安装路径修正为 assets/style-example/Frost → <exe>/ui/；packVersion 1.1.0。"
+    "恢复默认：设置 → 外观 → 重置界面包，或删掉 <exe>/resources/ui 后重启。",
+    "1.2.0：删除 skin/chat/UserBubble 覆盖件（旧版拷贝，图片加载有绑定死循环，且缺 attachments/browsers 卡片）；与 Fluent 1.4.1 对齐。Card 阴影改为共享九宫格，与内置 widgets/Card 同步。",
+    "2026-11 更新：安装路径修正为 assets/style-example/Frost → <exe>/resources/ui/；packVersion 1.1.0。"
   ]
 }

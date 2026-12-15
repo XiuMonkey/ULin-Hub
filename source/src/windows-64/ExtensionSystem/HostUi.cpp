@@ -1,6 +1,7 @@
 #include "ExtensionSystem/HostUi.h"
 
 #include "common/shell/PanelBarDockModel.h"
+#include "common/util/UiShellHook.h"
 
 #include <QDebug>
 #include <QFileInfo>
@@ -231,6 +232,35 @@ int HostUi::unmountAll()
 	return total;
 }
 
+// 界面重载前收窗口：CloseWindow 走 visibleChanged(false) 回收，和正常关窗同一条路。
+int HostUi::closeAllWindows()
+{
+	const QStringList owners = m_windows.keys();   // 先快照：CloseWindow 会改表
+	int closed = 0;
+	for (const QString& owner : owners)
+		closed += CloseWindow(owner.toUtf8().constData());
+	if (closed > 0)
+		qInfo().noquote() << QStringLiteral("[HostUi] 界面重载：关闭扩展窗口 %1 个").arg(closed);
+	return closed;
+}
+
+namespace
+{
+	// 实函数（R-3.3）：界面重载挂钩的宿主内实现。
+	// 本文件编进宿主 exe，取到的 ReloadHook 与 main.cpp 设置的是同一份；扩展 DLL 里的
+	// header-only static 是另一份空对象，所以重载必须由宿主转发到这一处。
+	bool reloadShellInterface()
+	{
+		return UiShell::ReloadHook::instance().reload();
+	}
+}
+
+// 虚接口方法只转发实函数，不承载逻辑（R-3.3）。
+bool HostUi::ReloadInterface()
+{
+	return reloadShellInterface();
+}
+
 // 诊断快照：每项给出 id / owner / 宿主名 / 对象名，供调试面板直接展示。
 QVariantList HostUi::mounted() const
 {
@@ -315,6 +345,33 @@ void HostUi::RegisterLauncher(const char* kind, const char* label, const char* h
 void HostUi::UnregisterLauncher(const char* kind)
 {
 	PanelBarDockModel::instance().unregisterLauncher(QString::fromUtf8(kind ? kind : ""));
+}
+
+// 块视图登记：扩展自带外观与整块 QML，宿主只存表（见 PanelBarDockModel::registerBlockView）。
+// qmlUrl 必须是绝对 URL —— 相对路径在这里没有可解释的基准，直接拒绝。
+bool HostUi::RegisterBlockView(const char* kind, const char* label, const char* icon,
+							   const char* qmlUrl, QObject* context, bool blockScoped,
+							   const char* detail)
+{
+	const QString url = QString::fromUtf8(qmlUrl ? qmlUrl : "");
+	if (!url.isEmpty() && !url.startsWith(QLatin1String("file:"), Qt::CaseInsensitive)
+		&& !url.startsWith(QLatin1String("qrc:"), Qt::CaseInsensitive)) {
+		qWarning().noquote() << QStringLiteral("[HostUi] RegisterBlockView(%1): qmlUrl 必须是 file:/qrc: 绝对 URL，收到 %2")
+			.arg(QString::fromUtf8(kind ? kind : ""), url);
+		return false;
+	}
+
+	const QString viewLabel = QString::fromUtf8(label ? label : "");
+	const QString viewIcon = QString::fromUtf8(icon ? icon : "");
+	const QString viewDetail = QString::fromUtf8(detail ? detail : "");
+	return PanelBarDockModel::instance().registerBlockView(QString::fromUtf8(kind ? kind : ""),
+														   viewLabel, viewIcon, url,
+														   context, blockScoped, viewDetail);
+}
+
+void HostUi::UnregisterBlockView(const char* kind)
+{
+	PanelBarDockModel::instance().unregisterBlockView(QString::fromUtf8(kind ? kind : ""));
 }
 
 void HostUi::OpenBlock(const char* kind)

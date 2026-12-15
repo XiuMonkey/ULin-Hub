@@ -9,6 +9,7 @@ SettingsBridge::SettingsBridge(SettingsController* controller, QObject* parent)
 	connect(m_controller, &SettingsController::busyChanged, this, &SettingsBridge::busyChanged);
 	connect(m_controller, &SettingsController::viewChanged, this, &SettingsBridge::viewChanged);
 	connect(m_controller, &SettingsController::statusChanged, this, &SettingsBridge::statusChanged);
+	connect(m_controller, &SettingsController::statusTextChanged, this, &SettingsBridge::statusTextChanged);
 	connect(m_controller, &SettingsController::noticeChanged, this, &SettingsBridge::noticeChanged);
 	connect(m_controller, &SettingsController::formFeedbackChanged, this, &SettingsBridge::formFeedbackChanged);
 	connect(m_controller, &SettingsController::candidatesChanged, this, &SettingsBridge::candidatesChanged);

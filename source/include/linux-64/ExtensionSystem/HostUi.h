@@ -65,6 +65,10 @@ public:
 	QString OpenBlockUrl(const QString& url, const QString& title) override;
 	void RegisterLauncher(const char* kind, const char* label, const char* hint) override;
 	void UnregisterLauncher(const char* kind) override;
+	bool RegisterBlockView(const char* kind, const char* label, const char* icon,
+						   const char* qmlUrl, QObject* context, bool blockScoped,
+						   const char* detail) override;
+	void UnregisterBlockView(const char* kind) override;
 	int AttachFilesToComposer(const char* const* paths, int count) override;
 	void OpenBlock(const char* kind) override;
 	bool CloseBlock(const QString& blockId) override;

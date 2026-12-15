@@ -25,8 +25,9 @@ public:
 	Q_INVOKABLE void attachWindow(QObject* window);
 	Q_INVOKABLE void attachAuxWindow(QObject* window) { attachWindow(window); }
 
-	// 空实现（markAppWindow / aux* / setCaptionItem / addWindowControl 等）是契约占位：Windows 版要
-	// 处理原生辅助窗口与标题栏控件，Qt6 自绘壳没有这些概念，留空体只为让同一份 QML 原样跑通（参数名省掉，避免未使用告警）。
+	// TODO(ulinhub, 2026-12-14): 空实现（markAppWindow / aux* / setCaptionItem / addWindowControl 等）是 ABI 契约占位。
+	// Windows 版要处理原生辅助窗口与标题栏控件，Linux 自绘壳没有这些概念；删除条件：QML 按平台分支不再共用这一份。
+	// 留空体只为让同一份 QML 原样跑通（参数名省掉，避免未使用告警）。
 	Q_INVOKABLE void markAppWindow(QObject*) {}
 	Q_INVOKABLE void startWindowMove(QObject* window);
 	Q_INVOKABLE void startWindowResize(QObject* window, int edges);

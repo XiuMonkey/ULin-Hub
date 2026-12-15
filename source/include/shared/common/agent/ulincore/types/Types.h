@@ -30,6 +30,10 @@ struct IntentCall
 	QString name;
 	QJsonObject arguments;
 	QJsonObject metadata;   // tags / Intent；由 ULin 自有工具协议携带
+	QString stepId;         // 生成链的步骤名；id 用于配对模型工具回包
+
+	// 兼容旧调用与历史中的 metadata.stepId。
+	bool readStepId(const QJsonValue& value, QString* error);
 
 	QJsonObject toJson() const;
 	static IntentCall fromJson(const QJsonObject& json);

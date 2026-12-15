@@ -43,7 +43,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/zoom-out.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "缩小"
+            tooltip: qsTrId("browser_zoom_out")
             onClicked: bar.zoomOut()
         }
         Item {   // 百分比：点一下回到 100%
@@ -64,7 +64,7 @@ Rectangle {
                 onClicked: bar.resetZoom()
             }
             AppToolTip {
-                text: "点击回到 100%"
+                text: qsTrId("image_reset_zoom")
                 visible: percentMouse.containsMouse
             }
         }
@@ -74,7 +74,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/zoom-in.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "放大"
+            tooltip: qsTrId("browser_zoom_in")
             onClicked: bar.zoomIn()
         }
         Rectangle {
@@ -89,7 +89,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/rotate-left.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "向左旋转 90°"
+            tooltip: qsTrId("image_rotate_left")
             onClicked: bar.rotateLeft()
         }
         IconButton {
@@ -98,7 +98,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/rotate-right.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "向右旋转 90°"
+            tooltip: qsTrId("image_rotate_right")
             onClicked: bar.rotateRight()
         }
         Rectangle {
@@ -113,7 +113,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/flip-horizontal.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "水平翻转"
+            tooltip: qsTrId("image_flip_h")
             onClicked: bar.flipHorizontal()
         }
         IconButton {
@@ -122,7 +122,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/flip-vertical.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "垂直翻转"
+            tooltip: qsTrId("image_flip_v")
             onClicked: bar.flipVertical()
         }
         Rectangle {
@@ -137,7 +137,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/fit-window.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "适应窗口（双击图片同效）"
+            tooltip: qsTrId("image_fit_window")
             onClicked: bar.fitWindow()
         }
         IconButton {
@@ -146,7 +146,7 @@ Rectangle {
             iconSource: "qrc:/ULinHub/icons/ui/refresh.svg"
             iconColor: Theme.color.iconButtonText
             hoverBackground: bar.hoverBg
-            tooltip: "还原旋转、翻转与缩放"
+            tooltip: qsTrId("image_reset_all")
             onClicked: bar.reset()
         }
     }

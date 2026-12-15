@@ -266,6 +266,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\shared\common\agent\dsh\pluginmarket\PluginMarketClient.cpp" />
     <ClCompile Include="src\shared\common\agent\dsh\pluginmarket\PluginMarketModel.cpp" />
     <ClCompile Include="src\shared\common\agent\dsh\pluginmarket\PluginMarketInstaller.cpp" />
+    <ClCompile Include="src\shared\common\agent\dsh\pluginmarket\PnpmStore.cpp" />
     <ClCompile Include="src\shared\common\agent\ModelSelectionService.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\model\EchoModel.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\core\Journal.cpp" />
@@ -293,6 +294,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\shared\common\agent\ulincore\model\OpenAiModel.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\model\protocol\ModelProtocol.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\settings\Settings.cpp" />
+    <ClCompile Include="src\shared\common\agent\ulincore\settings\ModelSettings.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\Binding.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\IntentPlanner.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\Intent.cpp" />
@@ -361,6 +363,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClInclude Include="include\shared\common\util\Json.h" />
     <ClInclude Include="include\shared\common\util\ColorText.h" />
     <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\BuiltinMarker.h" />
+    <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PnpmStore.h" />
     <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PluginMarketProgress.h" />
     <ClInclude Include="include\shared\common\session\EventRecord.h" />
     <ClInclude Include="include\shared\common\util\Logger.h" />
@@ -416,6 +419,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <QtMoc Include="include\shared\common\agent\ulincore\core\MasterAgent.h" />
     <QtMoc Include="include\shared\common\agent\ulincore\model\OpenAiModel.h" />
     <QtMoc Include="include\shared\common\agent\ulincore\settings\Settings.h" />
+    <QtMoc Include="include\shared\common\agent\ulincore\settings\ModelSettings.h" />
     <QtMoc Include="include\shared\common\settings\SettingsController.h" />
     <QtMoc Include="include\shared\common\agent\dsh\pluginmarket\PluginMarketController.h" />
     <QtMoc Include="include\shared\common\agent\dsh\CommandController.h" />

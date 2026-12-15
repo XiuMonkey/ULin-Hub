@@ -24,6 +24,10 @@ ListView {
     // contentY ↔ maxContentY/builtBottom 的递归绑定把主线程卡死。
     property bool widthResizing: false
 
+    // 会话栏收起让出的宽度（Shell 注入）：ListView 仍铺满容器，让滚动条贴住右缘；
+    // 只让每行气泡扣掉这段宽度并居中，气泡宽度与收起前完全一致（与输入框同宽同位置）。
+    property real contentInset: 0
+
     // 首屏/换会话先隐藏，首次贴底完成后显示；用 opacity 而非 visible，避免 ListView 停止布局。
     property bool awaitingFirstPin: false
 
@@ -66,6 +70,14 @@ ListView {
     opacity: awaitingFirstPin ? 0 : 1
 
     model: Hub.messages
+    function jumpToTurn(row) {
+        if (row < 0 || row >= count)
+            return
+        stopWheelAnim()
+        followBottom = false
+        pinTargetY = -1
+        positionViewAtIndex(row, ListView.Beginning)
+    }
     spacing: Theme.spacing.sectionGap
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -753,6 +765,9 @@ ListView {
         width: (widthAnimating && offscreen && frozenWidth > 0)
             ? frozenWidth
             : Math.max(120, list.width - list.leftMargin - list.rightMargin)
+
+        // 气泡列宽：行铺满容器（滚动条贴壁），气泡扣掉会话栏让出的宽度后水平居中。
+        readonly property real bubbleWidth: Math.max(120, width - list.contentInset)
         implicitHeight: (rowRoot.kind === "user")
             ? userBubble.implicitHeight
             : ((rowRoot.kind === "system") ? systemNotice.contentHeight : agentBubble.implicitHeight)
@@ -767,8 +782,8 @@ ListView {
         UserBubble {
             id: userBubble
             visible: rowRoot.kind === "user"
-            anchors.left: parent.left
-            anchors.right: parent.right
+            width: rowRoot.bubbleWidth
+            anchors.horizontalCenter: parent.horizontalCenter
             text: rowRoot.text
             images: rowRoot.images
             selectionHub: list
@@ -776,16 +791,16 @@ ListView {
         SystemNotice {
             id: systemNotice
             visible: rowRoot.kind === "system"
-            anchors.left: parent.left
-            anchors.right: parent.right
+            width: rowRoot.bubbleWidth
+            anchors.horizontalCenter: parent.horizontalCenter
             text: rowRoot.text
             selectionHub: list
         }
         AgentBubble {
             id: agentBubble
             visible: rowRoot.kind === "agent"
-            anchors.left: parent.left
-            anchors.right: parent.right
+            width: rowRoot.bubbleWidth
+            anchors.horizontalCenter: parent.horizontalCenter
             segments: rowRoot.segments
             replyTail: rowRoot.replyTail
             replyTailParts: rowRoot.replyTailParts

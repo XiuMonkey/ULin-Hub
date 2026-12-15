@@ -1,5 +1,7 @@
 #pragma once
 
+#include "common/agent/ulincore/types/Types.h"
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
@@ -14,14 +16,13 @@ inline constexpr char kMetadataKey[] = "__ulincore_meta";
 QString wireName(const QString& intentName);
 QString intentNameFromWire(const QString& wireName);
 
-// 给每个 function tool 的 parameters 注入可选的 __ulincore_meta。
+// 给每个 function tool 注入可选的 stepId 和 __ulincore_meta。
 QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata = true);
 
-// 把 IntentCall.metadata 合入 arguments，供模型请求/历史消息使用。
-QJsonObject encodeToolArguments(const QJsonObject& arguments, const QJsonObject& metadata);
+QJsonObject encodeToolArguments(const IntentCall& call);
 
-// 从模型返回的 arguments 中取出 metadata，并从参数里删除保留键。
-QJsonObject decodeToolArguments(const QJsonObject& arguments, QJsonObject* metadata);
+// 用注入协议字段前的工具声明识别同名业务参数。
+bool decodeToolArguments(IntentCall& call, const QJsonArray& tools, QString* error);
 
-QJsonObject metadataSchema(bool full = true);
+QJsonObject metadataSchema(bool full = true, bool allowConstraints = true);
 } // namespace UlinCore::Protocol

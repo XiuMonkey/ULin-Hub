@@ -2,12 +2,23 @@
 
 // QML 暴露面：组合 common 服务，不继承、不持有 Hub。
 #include "qmlbridge/BridgeCommon.h"
+#include "common/agent/ulincore/settings/ModelSettings.h"
 
 // UlinCore 后端设置的 QML 面：provider / model / 读写开关，全部转发给 UlinCore::UlinCoreSettings。
 class UlinCoreSettingsBridge : public QObject
 {
 	Q_OBJECT
-	Q_PROPERTY(QVariantList providers READ providers NOTIFY changed)
+	Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+	Q_PROPERTY(bool writable READ writable NOTIFY changed)
+	Q_PROPERTY(QVariantList providers READ providers NOTIFY providersChanged)
+	Q_PROPERTY(QVariantList configuredProviders READ configuredProviders NOTIFY providersChanged)
+	Q_PROPERTY(QVariantList models READ models NOTIFY modelsChanged)
+	Q_PROPERTY(QVariantList failures READ failures NOTIFY modelsChanged)
+	Q_PROPERTY(QVariantList candidates READ candidates NOTIFY modelsChanged)
+	Q_PROPERTY(int groupCount READ groupCount NOTIFY modelsChanged)
+	Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
+	Q_PROPERTY(QString formFeedback READ formFeedback NOTIFY formFeedbackChanged)
+	Q_PROPERTY(QString notice READ notice NOTIFY statusChanged)
 	Q_PROPERTY(QString selectedProvider READ selectedProvider NOTIFY changed)
 	Q_PROPERTY(QString selectedModel READ selectedModel NOTIFY changed)
 	Q_PROPERTY(bool selectedProviderHasKey READ selectedProviderHasKey NOTIFY changed)
@@ -23,7 +34,17 @@ class UlinCoreSettingsBridge : public QObject
 public:
 	explicit UlinCoreSettingsBridge(QObject* parent = nullptr);
 
-	QVariantList providers() const { return UlinCore::UlinCoreSettings::instance().providers(); }
+	bool busy() const { return m_models->busy(); }
+	bool writable() const { return m_models->writable(); }
+	QVariantList providers() const { return m_models->providers(); }
+	QVariantList configuredProviders() const { return UlinCore::UlinCoreSettings::instance().providers(); }
+	QVariantList models() const { return m_models->models(); }
+	QVariantList failures() const { return m_models->failures(); }
+	QVariantList candidates() const { return m_models->candidates(); }
+	int groupCount() const { return m_models->groupCount(); }
+	QString statusText() const { return m_models->statusText(); }
+	QString formFeedback() const { return m_models->formFeedback(); }
+	QString notice() const { return m_models->notice(); }
 	QString selectedProvider() const { return UlinCore::UlinCoreSettings::instance().selectedProvider(); }
 	QString selectedModel() const { return UlinCore::UlinCoreSettings::instance().selectedModel(); }
 	bool selectedProviderHasKey() const { return UlinCore::UlinCoreSettings::instance().selectedProviderHasKey(); }
@@ -68,7 +89,7 @@ public:
 	}
 	Q_INVOKABLE void removeModel(const QString& providerId, const QString& modelId)
 	{
-		UlinCore::UlinCoreSettings::instance().removeModel(providerId, modelId);
+		m_models->removeModel(providerId, modelId);
 	}
 	Q_INVOKABLE void selectModel(const QString& providerId, const QString& modelId)
 	{
@@ -78,6 +99,30 @@ public:
 	{
 		UlinCore::UlinCoreSettings::instance().fetchModels(providerId);
 	}
+	Q_INVOKABLE void submitModelForm(const QString& provider, const QString& id, const QString& name, const QString& contextWindow, const QString& maxTokens, const QString& efforts, const QString& apiKey)
+	{
+		m_models->submitModelForm(provider, id, name, contextWindow, maxTokens, efforts, apiKey);
+	}
+	Q_INVOKABLE void saveApiKey(const QString& provider, const QString& apiKey)
+	{
+		m_models->saveApiKey(provider, apiKey);
+	}
+	Q_INVOKABLE void discover(const QString& provider, const QString& apiKey)
+	{
+		m_models->discover(provider, apiKey);
+	}
+	Q_INVOKABLE void createCustomProvider(const QString& route, const QString& displayName, const QString& baseUrl, const QString& api, const QString& modelId, const QString& modelName, const QString& apiKey)
+	{
+		m_models->createCustomProvider(route, displayName, baseUrl, api, modelId, modelName, apiKey);
+	}
+	Q_INVOKABLE QString routeHint(const QString& provider) const
+	{
+		return m_models->routeHint(provider);
+	}
+	Q_INVOKABLE bool supportsThinkingLevels(const QString& provider) const
+	{
+		return m_models->supportsThinkingLevels(provider);
+	}
 	Q_INVOKABLE void save() { UlinCore::UlinCoreSettings::instance().save(); }
 	Q_INVOKABLE void reload() { UlinCore::UlinCoreSettings::instance().reload(); }
 	Q_INVOKABLE void resetToDefaults() { UlinCore::UlinCoreSettings::instance().resetToDefaults(); }
@@ -86,4 +131,12 @@ public:
 signals:
 	void changed();
 	void statusChanged();
+	void providersChanged();
+	void modelsChanged();
+	void busyChanged();
+	void formFeedbackChanged();
+	void statusTextChanged();
+
+private:
+	UlinCore::UlinCoreModelSettings* m_models = nullptr;
 };

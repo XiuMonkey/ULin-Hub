@@ -164,7 +164,6 @@ Item {
         }
 
         function onSizeChanged() { root.reloadAll() }
-        function onTitleChanged() { /* 标题由状态行显示，见下 */ }
     }
 
     onGridColsChanged: { gridPushTimer.restart(); reloadAll() }   // 网格尺寸变化（面板拉伸/字体变化）：先告诉模型，再整屏重取
@@ -294,7 +293,7 @@ Item {
         Text {
             id: readOnlyLabel
             anchors.centerIn: parent
-            text: "只读"
+            text: qsTrId("terminal_readonly")
             color: root.darkTheme ? "#CE7A7A" : "#8A3B3B"
             font.family: Theme.font.uiFamily
             font.pixelSize: 10

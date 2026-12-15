@@ -8,6 +8,8 @@
 #include "common/agent/ulincore/intent/runner/TurnInvoker.h"
 
 #include <QEventLoop>
+#include <QHash>
+#include <QSet>
 #include <QMetaObject>
 #include <QPointer>
 #include <QThread>
@@ -68,10 +70,9 @@ void UlinCoreGenerationRunner::runGeneration(const IntentInvocation& invocation)
 	m_generationParameters = generated.parameters;
 	m_generationInputs = invocation.args;
 	m_generationScope = UlinCoreScope();
+	m_pendingConstants = QJsonObject();
 	m_generationScope.inputs = invocation.args;
 	m_generationWorkSteps = 0;
-	m_generationStepIds.clear();
-	m_generationUsedStepIds.clear();
 	m_generationStepCounter = 0;
 	m_generationCalls.clear();
 	QString prompt;
@@ -395,10 +396,10 @@ void UlinCoreGenerationRunner::finishGeneratedTurn(const QString& rawText, const
 	m_kernel->m_turnInvoker->finishTurn(m_kernel->m_turnInvoker->m_generation, true, QString(), text, false);
 }
 
-void UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
+QString UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 {
 	if (!m_generationPending)
-		return;
+		return {};
 	m_generationPending = false;
 	const bool save = m_generationSave;
 	const QString name = m_generationName;
@@ -418,12 +419,13 @@ void UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 	m_generationParameters.clear();
 	m_generationInputs = QJsonObject();
 	m_generationScope = UlinCoreScope();
+	m_pendingConstants = QJsonObject();
 	m_generationWorkSteps = 0;
 	m_generationCalls.clear();
 
 	// 只有整轮成功才把命中的工具调用固化成 chain.steps。
 	if (!ok || name.trimmed().isEmpty())
-		return;
+		return {};
 
 	Intent generated;
 	generated.name = name;
@@ -436,19 +438,15 @@ void UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 	QJsonObject constants;
 	int constantIndex = 0;
 	QHash<QString, int> stepIndexById;
-	for (int i = 0; i < calls.size(); ++i) {
-		const IntentCall& call = calls.at(i);
+	for (const IntentCall& call : calls) {
 		if (call.name.trimmed().isEmpty())
 			continue;
 		ChainStep step;
-		const QString requestedStepId = m_generationStepIds.value(QString::number(i),
-			call.metadata.value(QStringLiteral("stepId")).toString().trimmed());
-		step.id = requestedStepId.isEmpty() ? QStringLiteral("step_%1").arg(i + 1) : requestedStepId;
+		step.id = call.stepId;
 
 		// 允许 null 定义步骤复用生产步骤的 stepId：折叠进生产步骤，而不是产生重复 id。
-		if (call.name == QStringLiteral("null") && !requestedStepId.isEmpty()
-			&& stepIndexById.contains(requestedStepId)) {
-			ChainStep& target = generated.chain.steps[stepIndexById.value(requestedStepId)];
+		if (call.name == QStringLiteral("null") && stepIndexById.contains(step.id)) {
+			ChainStep& target = generated.chain.steps[stepIndexById.value(step.id)];
 			for (const QString& key : { QStringLiteral("defConst"), QStringLiteral("defVar") }) {
 				QJsonArray merged = target.metadata.value(key).toArray();
 				for (const QJsonValue& value : call.metadata.value(key).toArray())
@@ -460,7 +458,6 @@ void UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 		}
 		step.intent = call.name;
 		step.metadata = call.metadata;
-		step.metadata.remove(QStringLiteral("stepId"));
 		step.metadata.insert(QStringLiteral("caller"), QStringLiteral("chain"));
 		if (resolvedMode == QStringLiteral("snapshot")) {
 			step.arguments = call.arguments;
@@ -499,21 +496,14 @@ void UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 		const QString message = !hasOutput
 			? QStringLiteral("generated intent has no output step")
 			: QStringLiteral("generated output must reference steps.* or variables.*");
-		emit m_kernel->errorOccurred(QStringLiteral("generated intent rejected: %1").arg(message));
-		return;
+		return QStringLiteral("generated intent rejected: %1").arg(message);
 	}
 	QString referenceError;
-	if (!validateIntentReferences(generated, &referenceError)) {
-		qWarning().noquote() << "[UlinCore] generated intent reference error:" << referenceError;
-		emit m_kernel->errorOccurred(QStringLiteral("generated intent rejected: %1").arg(referenceError));
-		return;
-	}
-	if (!validateRuleDependent(generated, generationRules, &referenceError)) {
-		qWarning().noquote() << "[UlinCore] generated intent classification error:" << referenceError;
-		emit m_kernel->errorOccurred(QStringLiteral("generated intent rejected: %1").arg(referenceError));
-		return;
-	}
+	if (!validateIntentReferences(generated, &referenceError)
+		|| !validateRuleDependent(generated, generationRules, &referenceError))
+		return QStringLiteral("generated intent rejected: %1").arg(referenceError);
 	m_kernel->addIntent(generated, save);
+	return {};
 }
 
 } // namespace UlinCore

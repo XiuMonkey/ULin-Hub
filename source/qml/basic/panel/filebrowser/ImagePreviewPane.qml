@@ -234,7 +234,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: !preview.isGif && stillImage.status === Image.Loading
-            text: "正在解码…"
+            text: qsTrId("image_decoding")
             color: Theme.color.textTertiary
             font.family: preview.uiFont
             font.pixelSize: Theme.font.caption
@@ -243,7 +243,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - 32
             visible: !preview.isGif && stillImage.status === Image.Error
-            text: "无法解码这张图片，可能是格式不受支持或文件已损坏"
+            text: qsTrId("image_decode_failed")
             color: Theme.color.danger
             font.family: preview.uiFont
             font.pixelSize: Theme.font.small

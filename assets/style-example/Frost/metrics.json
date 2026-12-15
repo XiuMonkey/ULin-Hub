@@ -1,5 +1,5 @@
 {
-  "_readme": "霜玻的几何档位：大圆角 + 更松的留白 + 更柔的投影。只列与内置不同的键（其余键自动回退内置默认值）。",
+  "_readme": "霜玻的几何档位：大圆角 + 更松的留白 + 更柔的投影。只列与内置不同的键（其余键自动回退内置默认值）。阴影：Card 已走共享九宫格图，cardBlur/cardDy/cardRadius 仅为属性契约保留、不再影响外观，浓淡由 theme-*.json 的 shadow alpha 决定。",
   "radius": {
     "window": 16,
     "panel": 18,
@@ -16,6 +16,17 @@
     "menu": 16,
     "float": 22,
     "composer": 26
+  },
+  "font": {
+    "title": 14,
+    "body": 13,
+    "caption": 12,
+    "small": 11,
+    "glyph": 12,
+    "lead": 16,
+    "display": 18,
+    "weightBold": 600,
+    "weightMedium": 500
   },
   "spacing": {
     "cardPadding": 18,
@@ -45,7 +56,8 @@
     "inputRadius": 26,
     "floatBlur": 32,
     "floatDy": 10,
-    "floatRadius": 22
+    "floatRadius": 22,
+    "topBarGap": 8
   },
   "motion": {
     "fast": 120,

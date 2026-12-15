@@ -1,6 +1,7 @@
 #include "common/agent/ulincore/types/Types.h"
 
 #include <QDateTime>
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonValue>
@@ -34,14 +35,35 @@ Role roleFromName(const QString& name)
 	return Role::User;
 }
 
+bool IntentCall::readStepId(const QJsonValue& value, QString* error)
+{
+	const QJsonValue legacy = metadata.take(QStringLiteral("stepId"));
+	if ((!value.isUndefined() && !value.isString()) || (!legacy.isUndefined() && !legacy.isString())) {
+		*error = QStringLiteral("stepId must be a string");
+		return false;
+	}
+	stepId = value.toString().trimmed();
+	const QString oldId = legacy.toString().trimmed();
+	if (stepId.isEmpty())
+		stepId = oldId;
+	else if (!oldId.isEmpty() && oldId != stepId) {
+		*error = QStringLiteral("conflicting stepId and metadata.stepId");
+		return false;
+	}
+	return true;
+}
+
 QJsonObject IntentCall::toJson() const
 {
-	return QJsonObject{
+	QJsonObject object{
 		{ QStringLiteral("id"), id },
 		{ QStringLiteral("name"), name },
 		{ QStringLiteral("arguments"), arguments },
 		{ QStringLiteral("metadata"), metadata }
 	};
+	if (!stepId.isEmpty())
+		object.insert(QStringLiteral("stepId"), stepId);
+	return object;
 }
 
 IntentCall IntentCall::fromJson(const QJsonObject& json)
@@ -51,6 +73,9 @@ IntentCall IntentCall::fromJson(const QJsonObject& json)
 	call.name = json.value(QStringLiteral("name")).toString();
 	call.arguments = json.value(QStringLiteral("arguments")).toObject();
 	call.metadata = json.value(QStringLiteral("metadata")).toObject();
+	QString error;
+	if (!call.readStepId(json.value(QStringLiteral("stepId")), &error))
+		qWarning().noquote() << "[UlinCore] invalid historical call" << call.id << error;
 	return call;
 }
 

@@ -44,7 +44,6 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcess>
-#include <QStandardPaths>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
 #include <QTextBlock>
@@ -55,6 +54,7 @@
 #include <QTextFrame>
 #include <QTextLayout>
 #include <QUuid>
+#include <QtGlobal>
 #include <algorithm>
 #include <QTextLine>
 #include <QTextTable>
@@ -280,6 +280,8 @@ void QmlBridge::wireRuntime()
 	// 状态机（值是 core 里的，去重也在那边；这里只转发）
 	connect(m_runtime, &ClientRuntime::statusChanged, this, [this](const QString&) { emit statusTextChanged(); });
 	connect(m_runtime, &ClientRuntime::serverStateChanged, this, [this](const QString& state) {
+		if (m_settings)
+			m_settings->setServerState(state);
 		emit serverStateChanged();
 		if (m_masterSwitching && m_masterSwitchTarget == QLatin1String("dsh")
 			&& state == QLatin1String("connected")) {
@@ -290,6 +292,8 @@ void QmlBridge::wireRuntime()
 			});
 		}
 	});
+	if (m_settings)
+		m_settings->setServerState(m_runtime->serverState());
 	connect(m_runtime, &ClientRuntime::initializingChanged, this, [this](bool) { emit initializingChanged(); });
 
 	// 目录变了 → 列表模型整份重建；列表空时给一句引导
@@ -674,7 +678,7 @@ void QmlBridge::beginMasterSwitchVisual(const QString& backendId)
 	clearConversationView();
 	m_masterSwitchTimeout->start(15000);
 	if (m_runtime)
-		m_runtime->setStatus(QStringLiteral("正在切换 Agent 后端…"));
+		m_runtime->setStatus(qtTrId("status_switching_backend"));
 	emit statusTextChanged();
 }
 
@@ -1012,8 +1016,11 @@ void QmlBridge::captureScreenArea(int x, int y, int width, int height)
 	if (shot.isNull())
 		return;
 
-	const QString dirPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
-		+ QStringLiteral("/ULinHub/screenshots");
+	// 截图是进程私有临时文件：落 ULINHUB_TEMP_RUN，退出时随 run-<uuid> 一并清掉
+	const QString runDir = qEnvironmentVariable("ULINHUB_TEMP_RUN").trimmed();
+	const QString dirPath = (runDir.isEmpty()
+		? QGuiApplication::applicationDirPath() + QStringLiteral("/temp")
+		: runDir) + QStringLiteral("/screenshots");
 	QDir().mkpath(dirPath);
 	const QString path = dirPath + QStringLiteral("/shot-")
 		+ QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral(".png");

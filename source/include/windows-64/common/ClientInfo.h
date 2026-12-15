@@ -9,7 +9,7 @@ namespace ClientInfo
 {
 	// 版本号与发布包名（如 "ULin-Hub-Alpha-0.1.4a"）一致；main.cpp 用它设置
 	// QCoreApplication::applicationVersion，日志、关于页与 helpdesk 统一从这里取。
-	inline constexpr auto kVersion = "alpha-0.1.4a";
+	inline constexpr auto kVersion = "alpha-0.1.5a";
 	inline constexpr auto kPlatform = "Windows-64";
 	// 界面契约版本：风格包与扩展 ui/ 的门控；不一致时风格包整包拒载、扩展只落 DLL。
 	inline constexpr int kUiAbi  = 3;

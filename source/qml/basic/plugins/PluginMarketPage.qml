@@ -431,7 +431,7 @@ Item {
             Text {
                 width: parent.width
                 visible: Hub.plugins.installTasks.length > 0
-                text: "安装任务" + (Hub.plugins.activeTaskCount > 0 ? " · " + Hub.plugins.activeTaskCount + " 个进行中" : "")
+                text: qsTrId("plugin_install_tasks") + (Hub.plugins.activeTaskCount > 0 ? " · " + Hub.plugins.activeTaskCount + " 个进行中" : "")
                     + (Hub.plugins.progressActive && Hub.plugins.progressPercent >= 0
                         ? " · " + Math.round(Hub.plugins.progressPercent) + "%" : "")
                 color: Theme.color.textSecondary

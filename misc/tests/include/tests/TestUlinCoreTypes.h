@@ -16,6 +16,10 @@ class TestUlinCoreTypes : public QObject
 private slots:
 	void roleNameRoundTrip();
 	void intentCallJsonRoundTrip();
+	void stepIdProtocolRoundTrip();
+	void stepIdLegacyAndConflicts();
+	void stepIdBusinessParameter();
+	void constraintProtocolRoundTrip();
 	void messageJsonRoundTrip();
 	void messageFactories();
 

@@ -125,6 +125,7 @@ set(ULINHUB_PRODUCTION_SOURCES
 # 只列测试真正用到的编译单元；这些文件都只依赖 Qt，不牵 Kernel。
 list(APPEND ULINHUB_PRODUCTION_SOURCES
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/types/Types.cpp"
+	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/model/protocol/ModelProtocol.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/Intent.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/IntentStore.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/resolve/InvocationParser.cpp"

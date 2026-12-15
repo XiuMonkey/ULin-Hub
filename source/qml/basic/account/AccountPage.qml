@@ -38,7 +38,7 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: "账户管理"
+                text: qsTrId("account_manage")
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: 15
@@ -112,7 +112,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "官方 DeepSeek 账户"
+                text: qsTrId("account_official_ds")
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.body
@@ -123,7 +123,7 @@ Item {
             Text {
                 width: parent.width
                 visible: Hub.settings.account.balanceText.length > 0
-                text: "充值余额  " + Hub.settings.account.balanceText
+                text: qsTrId("account_balance_fmt").arg(Hub.settings.account.balanceText)
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.body
@@ -132,7 +132,7 @@ Item {
             Text {
                 width: parent.width
                 visible: Hub.settings.account.bonusText.length > 0
-                text: "赠送余额  " + Hub.settings.account.bonusText
+                text: qsTrId("account_bonus_fmt").arg(Hub.settings.account.bonusText)
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -142,7 +142,7 @@ Item {
                 width: parent.width
                 visible: Hub.settings.account.signedIn && Hub.settings.account.balanceText.length === 0
                     && !Hub.settings.account.busy
-                text: "暂时拿不到余额，请稍后刷新"
+                text: qsTrId("account_balance_unavailable")
                 color: Theme.color.textTertiary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -150,7 +150,7 @@ Item {
             Text {
                 width: parent.width
                 visible: !Hub.settings.account.signedIn
-                text: "当前未登录。点击下方按钮会打开 DeepSeek 官方登录页。"
+                text: qsTrId("account_not_logged_in")
                 color: Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -175,7 +175,7 @@ Item {
                 ActionButton {
                     width: 72
                     height: 32
-                    text: "刷新"
+                    text: qsTrId("common_refresh")
                     variant: "ghost"
                     visible: !Hub.settings.account.busy
                     onClicked: Hub.settings.refreshAccount()
@@ -183,7 +183,7 @@ Item {
                 ActionButton {
                     width: 96
                     height: 32
-                    text: "取消登录"
+                    text: qsTrId("account_cancel_login")
                     variant: "ghost"
                     visible: Hub.settings.account.attemptPhase.length > 0
                         && Hub.settings.account.attemptPhase !== "succeeded"
@@ -199,14 +199,14 @@ Item {
                 ActionButton {
                     width: 104
                     height: 30
-                    text: "查看用量"
+                    text: qsTrId("account_view_usage")
                     variant: "ghost"
                     onClicked: Hub.settings.openAccountUsage()
                 }
                 ActionButton {
                     width: 88
                     height: 30
-                    text: "充值"
+                    text: qsTrId("account_top_up")
                     variant: "ghost"
                     onClicked: Hub.settings.openAccountTopUp()
                 }

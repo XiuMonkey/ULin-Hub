@@ -20,7 +20,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
-#include <QTemporaryFile>
 #include <QUuid>
 #include <QUrl>
 #include <QJsonDocument>

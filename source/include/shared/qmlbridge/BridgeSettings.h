@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 // QML 暴露面：组合 common 服务，不继承、不持有 Hub。
 #include "qmlbridge/BridgeCommon.h"
@@ -11,6 +11,7 @@ class SettingsBridge : public QObject
 	Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 	Q_PROPERTY(bool writable READ writable NOTIFY viewChanged)
 	Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+	Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
 	Q_PROPERTY(QVariantList providers READ providers NOTIFY viewChanged)
 	Q_PROPERTY(QVariantList models READ models NOTIFY viewChanged)
 	Q_PROPERTY(QVariantList failures READ failures NOTIFY viewChanged)
@@ -43,6 +44,7 @@ public:
 	bool busy() const { return m_controller->busy(); }
 	bool writable() const { return m_controller->writable(); }
 	QString status() const { return m_controller->status(); }
+	QString statusText() const { return m_controller->statusText(); }
 	QVariantList providers() const { return m_controller->providers(); }
 	QVariantList models() const { return m_controller->models(); }
 	QVariantList failures() const { return m_controller->failures(); }
@@ -101,7 +103,7 @@ public:
 		return m_controller->routeIsPiAi(provider);
 	}
 	// UI 语义：该 provider 的模型表单是否显示思考档位（当前与 pi-ai 路由一致）。
-	Q_INVOKABLE bool providerSupportsThinkingLevels(const QString& provider) const
+	Q_INVOKABLE bool supportsThinkingLevels(const QString& provider) const
 	{
 		return m_controller->routeIsPiAi(provider);
 	}
@@ -137,6 +139,7 @@ signals:
 	void busyChanged();
 	void viewChanged();
 	void statusChanged();
+	void statusTextChanged();
 	void noticeChanged();
 	void formFeedbackChanged();
 	void candidatesChanged();

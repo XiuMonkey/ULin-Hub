@@ -18,6 +18,7 @@ class MessageListModel : public QAbstractListModel
 {
 	Q_OBJECT
 		Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+		Q_PROPERTY(QVariantList turnMarkers READ turnMarkers NOTIFY countChanged)
 
 public:
 	enum Role
@@ -42,6 +43,8 @@ public:
 	};
 
 	explicit MessageListModel(QObject* parent = nullptr);
+	QVariantList turnMarkers() const;
+	Q_INVOKABLE QString turnReplyPreview(int userRow) const;
 
 	// 会话切换：整表清空（换了会话，必须重置）
 	void clear();

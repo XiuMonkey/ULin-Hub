@@ -11,7 +11,7 @@ import QtQuick
 import QtQuick.Controls.Basic   // ScrollBar.vertical（启动器条目多了要能滚动；与其它列表同一套）
 import QtQuick.Window
 import ULinHub 1.0
-import "../widgets"
+import "../../widgets"
 
 Item {
     id: dock
@@ -68,7 +68,7 @@ Item {
                 boxSize: 26
                 glyph: "⌂"
                 glyphSize: Theme.font.body
-                tooltip: "主界面"
+                tooltip: qsTrId("panel_home")
                 selected: dock.homeVisible
                 onClicked: PanelBarDock.showHome()   // ⌂ 只切显示，块保留
             }
@@ -82,7 +82,7 @@ Item {
                 iconSize: 14
                 iconSource: "qrc:/ULinHub/icons/ui/plus.svg"
                 iconColor: Theme.color.iconButtonText
-                tooltip: "打开面板"
+                tooltip: qsTrId("panel_open")
                 onClicked: PanelBarDock.showHome()
             }
 
@@ -119,6 +119,7 @@ Item {
                     required property string title
                     required property string kind
                     required property string blockId
+                    required property string icon
                     required property int index
 
                     readonly property real closeZone: 22   // 页签右缘这 22px 是关闭热区（命中即走关闭分支）
@@ -134,7 +135,7 @@ Item {
                     property real lastReorderX: 0
 
                     function beginGhost(pos) {
-                        dragGhostWindow.blockKind = block.kind
+                        dragGhostWindow.blockIcon = block.icon
                         dragGhostWindow.blockTitle = block.title
                         dragGhostWindow.width = block.width
                         dragGhostWindow.height = Math.max(24, block.height - 6)
@@ -194,8 +195,8 @@ Item {
                         anchors.left: parent.left
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        name: block.kind === "terminal" ? "terminal"
-                            : block.kind === "browser" ? "browser" : "file"
+                        // 图标来自注册表（C++ 的 IconRole）；扩展块没给图标时用通用图标
+                        name: block.icon.length > 0 ? block.icon : "extensions"
                         size: 12
                         color: block.current ? Theme.color.accent : Theme.color.textTertiary
                     }
@@ -326,7 +327,7 @@ Item {
 
             Rectangle {
                 id: dragGhost
-                property string blockKind: ""
+                property string blockIcon: ""
                 property string blockTitle: ""
                 visible: false
                 width: 0
@@ -344,8 +345,7 @@ Item {
 
                     LineIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        name: dragGhost.blockKind === "terminal" ? "terminal"
-                            : dragGhost.blockKind === "browser" ? "browser" : "file"
+                        name: dragGhost.blockIcon.length > 0 ? dragGhost.blockIcon : "extensions"
                         size: 12
                         color: Theme.color.accent
                     }
@@ -402,7 +402,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: "打开一个面板"
+                        text: qsTrId("panel_open_one")
                         color: Theme.color.textTertiary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.small
@@ -420,10 +420,9 @@ Item {
                             id: launcherRow
                             required property var modelData
 
-                            // kind 决定图标：与块页签同一套映射，末位兜底给"扩展"（扩展登记的行）
-                            readonly property string iconName: modelData.kind === "terminal" ? "terminal"
-                                : modelData.kind === "browser" ? "browser"
-                                : (modelData.kind === "files" ? "folder" : "extensions")
+                            // 图标由注册表给（与块页签同源）；扩展行没给图标时兜底成"扩展"
+                            readonly property string iconName: modelData.icon
+                                && modelData.icon.length > 0 ? modelData.icon : "extensions"
 
                             width: launcherColumn.width
                             height: 52
@@ -509,7 +508,7 @@ Item {
                         width: parent.width
                         topPadding: 6
                         leftPadding: 2
-                        text: "面板会保留在面板栏，可随时切换；关闭面板栏不会结束终端会话。"
+                        text: qsTrId("panel_persist_hint")
                         wrapMode: Text.WordWrap
                         color: Theme.color.textCaption
                         font.family: Theme.font.uiFamily
@@ -540,7 +539,11 @@ Item {
                 id: plainComp
                 Loader {
                     anchors.fill: parent
-                    source: Style.url(PanelBarDock.activeViewPath)
+                    // 内置视图是逻辑路径，过 Style.url() 让 <exe>/ui/ 同名文件遮蔽；
+                    // 扩展注册的是绝对 URL，直接给 Loader —— 不能进遮蔽链，否则旧副本会盖掉第三方视图。
+                    source: PanelBarDock.activeViewExternal
+                        ? PanelBarDock.activeViewPath
+                        : Style.url(PanelBarDock.activeViewPath)
 
                     // 扩展面板（kPanelBarDock 的 openUrl 写进块记录）的地址存在块记录里，这里**活绑**给面板
                     // 的 startUrl —— 与 blockScopedComp 把 blockId 绑给终端同一个手法：切到另一块同类
@@ -555,6 +558,9 @@ Item {
                                 item.blockId = Qt.binding(function () { return PanelBarDock.activeBlockId })
                             if (typeof item.openExternal === "function")
                                 item.startUrl = Qt.binding(function () { return PanelBarDock.activeViewUrl })
+                            // 扩展的整块视图：根对象声明了 context 才注入（扩展自己的 C++ 句柄）
+                            if (item.context !== undefined && PanelBarDock.activeViewContext)
+                                item.context = Qt.binding(function () { return PanelBarDock.activeViewContext })
                         }
                     }
                 }
@@ -568,7 +574,11 @@ Item {
                 id: blockScopedComp
                 Loader {
                     anchors.fill: parent
-                    source: Style.url(PanelBarDock.activeViewPath)
+                    // 内置视图是逻辑路径，过 Style.url() 让 <exe>/ui/ 同名文件遮蔽；
+                    // 扩展注册的是绝对 URL，直接给 Loader —— 不能进遮蔽链，否则旧副本会盖掉第三方视图。
+                    source: PanelBarDock.activeViewExternal
+                        ? PanelBarDock.activeViewPath
+                        : Style.url(PanelBarDock.activeViewPath)
 
                     onLoaded: {
                         if (item)
@@ -598,7 +608,7 @@ Item {
         visible: false
         width: 0
         height: 34
-        property string blockKind: ""
+        property string blockIcon: ""
         property string blockTitle: ""
 
         Rectangle {
@@ -615,8 +625,7 @@ Item {
 
                 LineIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: dragGhostWindow.blockKind === "terminal" ? "terminal"
-                        : dragGhostWindow.blockKind === "browser" ? "browser" : "file"
+                    name: dragGhostWindow.blockIcon.length > 0 ? dragGhostWindow.blockIcon : "extensions"
                     size: 12
                     color: Theme.color.accent
                 }

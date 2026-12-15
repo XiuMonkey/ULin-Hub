@@ -148,6 +148,10 @@ bool StyleResolver::reset()
 void StyleResolver::reload()
 {
 	inspectPack();
+	// 换包清理可能移除了旧包覆盖的公共组件。磁盘 QML 的相对 import 不经 url()，
+	// 必须在新壳装载前补齐内置副本。拒载的包保持原样。
+	if (m_packAccepted && m_packPresent)
+		ThemeManager::instance().ensureStylePack(ThemeManager::PackSync::MissingOnly);
 	m_urlCache.clear();
 	emit packChanged();
 }

@@ -150,7 +150,7 @@ void FileBrowserService::navigate(const QString& path)
 {
 	const QFileInfo info(path.trimmed());
 	if (!info.exists() || !info.isDir()) {
-		setError(QStringLiteral("目录不存在"));
+		setError(qtTrId("file_dir_missing"));
 		return;
 	}
 	// 地址栏允许访问本机任意目录；rootPath 只用作初始工作区，不是访问边界。
@@ -175,7 +175,7 @@ void FileBrowserService::refresh()
 {
 	QDir dir(m_currentPath);
 	if (!dir.exists()) {
-		setError(QStringLiteral("目录不存在"));
+		setError(qtTrId("file_dir_missing"));
 		return;
 	}
 	const QFileInfoList files = dir.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDir::DirsFirst | QDir::Name);
@@ -201,7 +201,7 @@ bool FileBrowserService::buildLineIndex(const QString& path)
 	m_lineOffsets.clear();
 	QFile file(path);
 	if (!file.open(QIODevice::ReadOnly)) {
-		setError(QStringLiteral("无法读取文件"));
+		setError(qtTrId("file_read_failed"));
 		return false;
 	}
 
@@ -211,14 +211,14 @@ bool FileBrowserService::buildLineIndex(const QString& path)
 	for (char c : sample) {
 		const unsigned char u = static_cast<unsigned char>(c);
 		if (u == 0) {
-			setError(QStringLiteral("这是二进制文件，暂不支持预览"));
+			setError(qtTrId("file_binary_no_preview"));
 			return false;
 		}
 		if (u < 0x09 || (u > 0x0D && u < 0x20))
 			++control;
 	}
 	if (!sample.isEmpty() && control * 100 / sample.size() > 5) {
-		setError(QStringLiteral("这是二进制文件，暂不支持预览"));
+		setError(qtTrId("file_binary_no_preview"));
 		return false;
 	}
 
@@ -274,11 +274,11 @@ void FileBrowserService::loadPage(int index)
 	} else {
 		QFile file(m_filePath);
 		if (!file.open(QIODevice::ReadOnly)) {
-			setError(QStringLiteral("无法读取文件"));
+			setError(qtTrId("file_read_failed"));
 			return;
 		}
 		if (!file.seek(start)) {
-			setError(QStringLiteral("无法定位文件分页"));
+			setError(qtTrId("file_seek_failed"));
 			return;
 		}
 		data = file.read(qMax<qint64>(0, end - start));
@@ -294,7 +294,7 @@ void FileBrowserService::openFile(const QString& path)
 {
 	const QFileInfo info(path);
 	if (!info.exists() || !info.isFile()) {
-		setError(QStringLiteral("文件不存在"));
+		setError(qtTrId("file_missing"));
 		return;
 	}
 
@@ -303,7 +303,7 @@ void FileBrowserService::openFile(const QString& path)
 
 	if (isImagePath(path)) {
 		if (info.size() > kMaxImageBytes) {
-			setError(QStringLiteral("图片超过 128 MB，暂不支持预览"));
+			setError(qtTrId("file_image_too_large"));
 			return;
 		}
 		m_fileName = info.fileName();
@@ -380,11 +380,11 @@ void FileBrowserService::openFile(const QString& path)
 		return;
 	}
 	if (info.size() > kMaxFileBytes) {
-		setError(QStringLiteral("文件超过 64 MB，暂不支持预览"));
+		setError(qtTrId("file_text_too_large"));
 		return;
 	}
 	if (info.size() == 0) {
-		setError(QStringLiteral("空文件"));
+		setError(qtTrId("file_empty"));
 		return;
 	}
 

@@ -161,6 +161,7 @@
     <ClCompile Include="..\..\source\src\shared\common\util\MarkdownSegmenter.cpp" />
     <ClCompile Include="..\..\source\src\shared\common\terminal\TerminalVt.cpp" />
     <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\types\Types.cpp" />
+    <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\model\protocol\ModelProtocol.cpp" />
     <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\Intent.cpp" />
     <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\IntentStore.cpp" />
     <ClCompile Include="..\..\source\src\shared\common\agent\ulincore\intent\resolve\InvocationParser.cpp" />

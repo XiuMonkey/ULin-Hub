@@ -110,7 +110,7 @@ Item {
         return Qt.formatDate(new Date(ms), "yyyy-MM-dd")
     }
 
-    function openRowContext(id, isWorkspace, y) {   // 右键/⋯ 删除：交给下面那套"贴行小按钮 + 确认卡"（原版形态，不遮罩）
+    function openRowContext(id, isWorkspace, y) {   // 右键/⋯ 删除：交给下面那套"贴行小按钮"（会话=直接归档，工作区=再进确认卡；原版形态，不遮罩）
         sessionBar.pendingId = id
         sessionBar.pendingIsWorkspace = isWorkspace
         sessionBar.pendingY = y
@@ -423,7 +423,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: 12
             anchors.rightMargin: 10
-            text: "登录完成后点这里返回账户"
+            text: qsTrId("session_return_account")
             color: Theme.color.textPrimary
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.caption
@@ -480,7 +480,7 @@ Item {
                     anchors.left: parent.left
                     anchors.leftMargin: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "已归档会话"
+                    text: qsTrId("sessionBar_archived")
                     color: Theme.color.textPrimary
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.body
@@ -588,7 +588,7 @@ Item {
                         visible: archivedPopup.confirmDeleteId !== modelData.sessionId
 
                         Text {
-                            text: "还原"
+                            text: qsTrId("session_restore")
                             color: restoreMouse.containsMouse ? Theme.color.accent : Theme.color.textSecondary
                             font.family: Theme.font.uiFamily
                             font.pixelSize: Theme.font.small
@@ -607,7 +607,7 @@ Item {
                         }
 
                         Text {
-                            text: "彻底删除"
+                            text: qsTrId("session_delete_forever")
                             color: deleteMouse.containsMouse ? Theme.color.danger : Theme.color.textTertiary
                             font.family: Theme.font.uiFamily
                             font.pixelSize: Theme.font.small
@@ -635,7 +635,7 @@ Item {
                             anchors.left: parent.left
                             anchors.leftMargin: 14
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "彻底删除后无法恢复，确定？"
+                            text: qsTrId("session_delete_confirm")
                             color: Theme.color.textSecondary
                             font.family: Theme.font.uiFamily
                             font.pixelSize: Theme.font.small
@@ -648,7 +648,7 @@ Item {
                             spacing: 10
 
                             Text {
-                                text: "取消"
+                                text: qsTrId("common_cancel")
                                 color: cancelDeleteMouse.containsMouse
                                     ? Theme.color.textPrimary : Theme.color.textSecondary
                                 font.family: Theme.font.uiFamily
@@ -664,7 +664,7 @@ Item {
                             }
 
                             Text {
-                                text: "删除"
+                                text: qsTrId("common_delete")
                                 color: Theme.color.danger
                                 font.family: Theme.font.uiFamily
                                 font.pixelSize: Theme.font.small
@@ -687,7 +687,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: archivedList.count === 0
-                    text: "没有已归档会话"
+                    text: qsTrId("session_no_archived")
                     color: Theme.color.textCaption
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.caption
@@ -706,7 +706,9 @@ Item {
         onArchivedSessionsRequested: sessionBar.openArchivedSessions()
     }
 
-    // 行内删除的两步状态：pendingId 非空 = 弹出「删除」小按钮；confirmOpen = 换成确认卡。
+    // 行内删除的入口态：pendingId 非空 = 贴着该行弹出小按钮。
+    // 会话：点一下直接「归档」（服务端只是打归档标记，可在「已归档会话」里还原），不再弹确认卡；
+    // 工作区：仍进确认卡 —— 删工作区会把它下面的会话一并归档（见 ClientRuntime::deleteWorkspace）。
     property string pendingId: ""
     property bool pendingIsWorkspace: false
     property real pendingY: 0
@@ -727,10 +729,13 @@ Item {
 
         z: 41
         visible: sessionBar.pendingId.length > 0 && !sessionBar.confirmOpen
-        width: Math.min(168, sessionBar.width - 16)
-        height: 38
+        // 会话这一档多一行说明（"归档 ≠ 删除"），所以比工作区那张高一点、也宽一点
+        width: Math.min(sessionBar.pendingIsWorkspace ? 168 : 232, sessionBar.width - 16)
+        height: sessionBar.pendingIsWorkspace ? 38 : 52
         radius: 8
-        color: deleteHover.containsMouse ? Theme.color.dangerBg : Theme.color.menuBg
+        color: deleteHover.containsMouse
+            ? (sessionBar.pendingIsWorkspace ? Theme.color.dangerBg : Theme.color.activeBg)
+            : Theme.color.menuBg   // 归档不是破坏性动作：会话这一档悬停用 activeBg，只有工作区仍是 dangerBg
         border.width: 1
         border.color: Theme.color.menuBorder
         x: sessionBar.width - width - 8
@@ -738,14 +743,35 @@ Item {
         y: Math.max(8, Math.min(sessionBar.height - height - 8,
             rowBottom + height <= sessionBar.height - 8 ? rowBottom : rowBottom - height - 49))
 
-        Text {
+        Column {
             anchors.left: parent.left
             anchors.leftMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            text: sessionBar.pendingIsWorkspace ? qsTrId("workdir_delete_label") : qsTrId("session_delete_label")
-            color: deleteHover.containsMouse ? Theme.color.danger : Theme.color.textPrimary
-            font.family: Theme.font.uiFamily
-            font.pixelSize: Theme.font.body
+            spacing: 2
+
+            Text {
+                width: parent.width
+                text: sessionBar.pendingIsWorkspace
+                    ? qsTrId("workdir_delete_label")
+                    : qsTrId("session_archive_label")
+                color: deleteHover.containsMouse
+                    ? (sessionBar.pendingIsWorkspace ? Theme.color.danger : Theme.color.accent)
+                    : Theme.color.textPrimary
+                font.family: Theme.font.uiFamily
+                font.pixelSize: Theme.font.body
+            }
+
+            Text {   // 没有确认卡了，得在入口处说清"这一步只是归档、还能还原"
+                visible: !sessionBar.pendingIsWorkspace
+                width: parent.width
+                text: qsTrId("session_archive_hint")
+                color: Theme.color.textCaption
+                font.family: Theme.font.uiFamily
+                font.pixelSize: Theme.font.caption
+                elide: Text.ElideRight
+            }
         }
 
         MouseArea {
@@ -753,11 +779,18 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: sessionBar.confirmOpen = true    // 第二步：确认（原版是原生 QMessageBox，同样不遮罩）
+            onClicked: {
+                if (sessionBar.pendingIsWorkspace) {
+                    sessionBar.confirmOpen = true    // 工作区仍要确认：组内会话会跟着一起归档
+                    return
+                }
+                Hub.deleteSession(sessionBar.pendingId)   // 只是归档（不是删数据）：直接做，不再弹确认
+                sessionBar.pendingId = ""
+            }
         }
     }
 
-    Rectangle {   // 确认：一张居中的小卡片，**不压暗背景**（原版 QMessageBox 也不压暗）
+    Rectangle {   // 确认卡：只有"删除工作区"会走到这里；**不压暗背景**（原版 QMessageBox 也不压暗）
         id: confirmCard
 
         z: 42
@@ -785,9 +818,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: sessionBar.pendingIsWorkspace
-                    ? qsTrId("workdir_delete_confirm")
-                    : qsTrId("session_delete_confirm")
+                text: qsTrId("workdir_delete_confirm")
                 wrapMode: Text.WordWrap
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
@@ -818,10 +849,7 @@ Item {
                         text: qsTrId("common_delete")
                         variant: "danger"
                         onClicked: {
-                            if (sessionBar.pendingIsWorkspace)
-                                Hub.deleteWorkspace(sessionBar.pendingId)
-                            else
-                                Hub.deleteSession(sessionBar.pendingId)
+                            Hub.deleteWorkspace(sessionBar.pendingId)
                             sessionBar.confirmOpen = false
                             sessionBar.pendingId = ""
                         }

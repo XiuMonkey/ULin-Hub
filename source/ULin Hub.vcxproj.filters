@@ -321,6 +321,9 @@
     <ClCompile Include="src\shared\common\agent\ulincore\settings\Settings.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\settings\ModelSettings.cpp">
+      <Filter>src\shared\common\agent</Filter>
+    </ClCompile>
     <ClCompile Include="src\shared\common\agent\MasterCoreHub.cpp">
       <Filter>src\shared\common\agent</Filter>
     </ClCompile>
@@ -697,6 +700,9 @@
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
     <QtMoc Include="include\shared\common\agent\ulincore\settings\Settings.h">
+      <Filter>include\shared\common\agent</Filter>
+    </QtMoc>
+    <QtMoc Include="include\shared\common\agent\ulincore\settings\ModelSettings.h">
       <Filter>include\shared\common\agent</Filter>
     </QtMoc>
     <QtMoc Include="include\shared\common\settings\SettingsController.h">

@@ -47,4 +47,9 @@ private slots:
 	void validateIntentReferencesRejectsDuplicateStepId();
 	void validateIntentReferencesRejectsDefVarWithoutDescription();
 	void validateIntentReferencesRejectsSkippedStepRef();
+	void constraintsPairReasonsAndShortCircuit();
+	void constraintsValidateBeforeEvaluation();
+	void constraintsCheckReferenceOrder();
+	void constraintsMigrateLegacy();
+	void constraintsRejectMisplacedArguments();
 };
