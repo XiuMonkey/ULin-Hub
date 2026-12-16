@@ -237,6 +237,8 @@ Item {
             // `ReferenceError: model is not defined`），role 只有声明成 required property 才读得到。
             // 数值约定：0 = 时间未知（行内不显示时间）。
             required property var updatedAtMs
+            required property color workspaceColor
+            required property string timeText
 
             width: list.width
             implicitHeight: {
