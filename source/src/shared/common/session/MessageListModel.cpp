@@ -220,6 +220,7 @@ void MessageListModel::clear()
 {
 	beginResetModel();
 	m_rows.clear();
+	m_capturedTail.clear();
 	endResetModel();
 	emit countChanged();
 }
@@ -237,6 +238,47 @@ void MessageListModel::removeFirstRows(int count)
 	m_rows.remove(0, count);
 	endRemoveRows();
 	emit countChanged();
+}
+
+int MessageListModel::captureTailRows(int firstRow)
+{
+	m_capturedTail.clear();
+	if (firstRow < 0 || firstRow >= m_rows.size())
+		return 0;
+	m_capturedTail = m_rows.mid(firstRow);
+	return m_capturedTail.size();
+}
+
+int MessageListModel::appendCapturedTailRows()
+{
+	if (m_capturedTail.isEmpty())
+		return -1;
+	const int first = m_rows.size();
+	if (m_batchRebuild) {
+		m_rows += m_capturedTail;
+		m_capturedTail.clear();
+		return first;
+	}
+	beginInsertRows(QModelIndex(), first, first + m_capturedTail.size() - 1);
+	m_rows += m_capturedTail;
+	m_capturedTail.clear();
+	endInsertRows();
+	emit countChanged();
+	return first;
+}
+
+void MessageListModel::clearCapturedTailRows()
+{
+	m_capturedTail.clear();
+}
+
+int MessageListModel::lastUserRow() const
+{
+	for (int row = m_rows.size() - 1; row >= 0; --row) {
+		if (m_rows.at(row).kind == User)
+			return row;
+	}
+	return -1;
 }
 
 bool MessageListModel::lastRowIsUser(const QString& text, const QVector<ImageRef>& images) const

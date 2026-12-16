@@ -216,6 +216,7 @@ void ChatController::sendRawPrompt(const QString& sessionId, const QString& text
 	beginTurn();
 	if (m_messages)
 		m_messages->appendUserWithImages(promptText, imageRefs);
+	m_turnAnchorRow = m_messages ? m_messages->lastRow() : -1;
 
 	// 运行期唯一一次收束判断：用户发消息时检查，行数 >60 就收到 60。
 	// 不再跟随流式事件/新增行频繁触发，避免收束和高频事件互相打架。
@@ -366,6 +367,7 @@ void ChatController::setSession(const QString& sessionId)
 	m_streaming = false;
 	m_turnActive = false;
 	m_turnRow = -1;   // 行号属于旧会话，必须作废
+	m_turnAnchorRow = -1;
 	m_goalRoundId.clear();
 	m_goalRunRow = -1;
 	m_turnIsGoalRound = false;
@@ -447,4 +449,3 @@ void ChatController::connectApi()
 				applyProjections(asOfSeq, values);
 		});
 }
-

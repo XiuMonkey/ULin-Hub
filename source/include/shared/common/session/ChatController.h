@@ -355,6 +355,10 @@ private:
 	// 不能只靠 lastAgentRow：它只看"最后一行是不是 agent"，中间插进系统提示（command/done）就会断。
 	int m_turnRow = -1;
 
+	// 本轮用户消息所在行（-1 = 未记录）：加载更早历史时从这里把当前正在输出的尾部整段暂存，
+	// 重建完再按原行号接回，避免用户消息与 Agent 输出错位。
+	int m_turnAnchorRow = -1;
+
 	// goal 连续自动轮落到同一个气泡：goal id + 该气泡行号；普通用户消息会断开组。
 	QString m_goalRoundId;
 	int m_goalRunRow = -1;

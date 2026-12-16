@@ -154,8 +154,72 @@ void ChatController::loadOlder()
 					<< m_historyRecords.size();
 			}
 
+			// 历史页可能来自当前轮开始之前的缓存；直接重建会把正在输出的尾部清掉，之后的新 chunk
+			// 还会落回旧历史的最后一条 Agent 行，表现为用户输入与 Agent 回复逆位。
+			// 先把流式缓冲落盘，再把从本轮用户行起的整段尾部原样暂存，重建后接回。
+			flushPending();
+			int tailAnchor = m_turnAnchorRow;
+			if (m_messages && (tailAnchor < 0 || tailAnchor >= m_messages->rowCount()))
+				tailAnchor = m_messages->lastUserRow();
+			if (m_messages && (tailAnchor < 0 || tailAnchor >= m_messages->rowCount()))
+				tailAnchor = m_turnRow;
+			int capturedRows = 0;
+			if ((m_turnActive || m_streaming) && m_messages
+				&& tailAnchor >= 0 && tailAnchor < m_messages->rowCount())
+				capturedRows = m_messages->captureTailRows(tailAnchor);
+			const bool hasTail = capturedRows > 0;
+			QString savedPendingText;
+			QVector<MessageListModel::ImageRef> savedPendingImages;
+			const int savedTurnRow = m_turnRow;
+			const int savedGoalRunRow = m_goalRunRow;
+			const bool savedStreaming = m_streaming;
+			const bool savedTurnActive = m_turnActive;
+			const bool savedTurnHadOutput = m_turnHadOutput;
+			const bool savedTurnIsGoalRound = m_turnIsGoalRound;
+			const QString savedGoalRoundId = m_goalRoundId;
+			const qint64 savedTurnStartedAtMs = m_turnStartedAtMs;
+			const qint64 savedTurnElapsedMs = m_turnElapsedMs;
+			const QString savedTurnElapsedText = m_turnElapsedText;
+			if (hasTail) {
+				savedPendingText = m_pendingUserText;
+				savedPendingImages = m_pendingUserImages;
+				// 重建期间不补 pending 用户行：它已经在暂存的尾部里，补了会重复。
+				m_pendingUserText.clear();
+				m_pendingUserImages.clear();
+			}
+
 			emit olderPrepended();  // 先通知 QML 记下"插入前的内容高"，再重建（重建会换掉所有行）
 			rebuildFromRecords(m_historyRecords, false);
+			if (hasTail) {
+				const int restoredFirst = m_messages->appendCapturedTailRows();
+				m_pendingUserText = savedPendingText;
+				m_pendingUserImages = savedPendingImages;
+				m_turnAnchorRow = restoredFirst;
+				if (restoredFirst >= 0 && savedTurnRow >= tailAnchor
+					&& savedTurnRow < tailAnchor + capturedRows)
+					m_turnRow = restoredFirst + (savedTurnRow - tailAnchor);
+				else
+					m_turnRow = -1;
+				if (restoredFirst >= 0 && savedGoalRunRow >= tailAnchor
+					&& savedGoalRunRow < tailAnchor + capturedRows)
+					m_goalRunRow = restoredFirst + (savedGoalRunRow - tailAnchor);
+				else
+					m_goalRunRow = -1;
+				m_turnActive = savedTurnActive;
+				m_streaming = savedStreaming;
+				m_turnHadOutput = savedTurnHadOutput;
+				m_turnIsGoalRound = savedTurnIsGoalRound;
+				m_goalRoundId = savedGoalRoundId;
+				m_turnStartedAtMs = savedTurnStartedAtMs;
+				m_turnElapsedMs = savedTurnElapsedMs;
+				m_turnElapsedText = savedTurnElapsedText;
+				if (m_turnStartedAtMs > 0)
+					m_turnElapsedTimer->start();
+				else
+					m_turnElapsedTimer->stop();
+				emit turnElapsedChanged();
+				emit streamingChanged();
+			}
 			emit olderChanged();
 		},
 		[this](const DshApiClient::RpcError& error) {
@@ -186,6 +250,12 @@ int ChatController::trimRowsToKeep()
 			m_turnRow = -1;
 		else
 			m_turnRow -= remove;
+	}
+	if (m_turnAnchorRow >= 0) {
+		if (m_turnAnchorRow < remove)
+			m_turnAnchorRow = -1;
+		else
+			m_turnAnchorRow -= remove;
 	}
 	if (m_pendingDeliverablesRow >= 0) {
 		if (m_pendingDeliverablesRow < remove)
@@ -277,14 +347,21 @@ void ChatController::rebuildFromRecords(const QJsonArray& records, bool enforceC
 	m_messages->endBatchRebuild();
 
 	// 服务端记录里还没有这条刚发的用户消息（压缩/快照时序）时，别让它从界面上消失。
+	int pendingUserRow = -1;
 	if (!m_pendingUserText.trimmed().isEmpty()) {
 		if (m_messages->containsUser(m_pendingUserText)) {
 			m_pendingUserText.clear();
 			m_pendingUserImages.clear();
 		} else {
-			m_messages->appendUserWithImages(m_pendingUserText, m_pendingUserImages);
+			pendingUserRow = m_messages->appendUserWithImages(m_pendingUserText, m_pendingUserImages);
 		}
 	}
+	if (pendingUserRow >= 0)
+		m_turnAnchorRow = pendingUserRow;
+	else if (m_turnActive)
+		m_turnAnchorRow = m_messages->lastUserRow();
+	else
+		m_turnAnchorRow = -1;
 	// pending 用户消息可能让行数回到 70：补一次非批量的收束。
 	if (enforceCap)
 		enforceRowCap();

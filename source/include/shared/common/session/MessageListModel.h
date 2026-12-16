@@ -64,6 +64,13 @@ public:
 	// 批量重建期间不触发 insert/remove 信号，直接改内部数组，最后由 endBatchRebuild 统一 reset。
 	void removeFirstRows(int count);
 
+	// 加载更早历史时暂存 / 接回当前正在流式输出的尾部行（原样复制 Row，包括 replyTail / streaming）。
+	// 返回暂存/接回的行数；firstRow 越界时 capture 返回 0、append 返回 -1。
+	int captureTailRows(int firstRow);
+	int appendCapturedTailRows();
+	void clearCapturedTailRows();
+	int lastUserRow() const;
+
 	// 批量重建：只在 begin/end 之间发一次 reset，避免历史重建时逐条 insert/dataChanged
 	// 把 QML 的 ListView 拖死（加载更多一页 1500+ 条时尤其明显）。
 	void beginBatchRebuild();
@@ -189,5 +196,6 @@ private:
 	bool commitReplyTail(int row, bool notify = true);
 
 	QVector<Row> m_rows;
+	QVector<Row> m_capturedTail;   // captureTailRows 的暂存区（跨一次批量重建）
 	bool m_batchRebuild = false;
 };
