@@ -117,6 +117,7 @@ Item {
         modal: false
         focus: false
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onOpened: Hub.refreshModelCatalog()
 
         // 背景由两层阴影 + 1px 描边交代边界：底色 menuBg = 纯白，与背后白输入卡同色，
         // 靠明度差区分走不通（比白暗就成了"凹进去"）。近层收紧边缘给"压感"，远层弥散交代"浮多高"；
