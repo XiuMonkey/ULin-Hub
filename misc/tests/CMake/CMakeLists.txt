@@ -108,6 +108,7 @@ set(ULINHUB_PRODUCTION_SOURCES
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/DshApiClient.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/DshMasterAgent.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PluginMarketModel.cpp"
+	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PnpmStore.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/appearance/TranslationManager.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/session/SessionCatalog.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/settings/SettingsStore.cpp"
