@@ -16,7 +16,6 @@ Item {
 
     implicitHeight: card.height
 
-
     Rectangle {
         id: card
         width: root.width

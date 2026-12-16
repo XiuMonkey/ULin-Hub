@@ -19,8 +19,9 @@ QString scheduleDurationText(qint64 seconds)
 {
 	if (seconds >= 3600) {
 		const double hours = seconds / 3600.0;
-		return qtTrId("schedule_duration_hours_fmt").arg(
-			hours < 10.0 ? QString::number(hours, 'g', 2) : QString::number(qRound64(hours)));
+		const QString hoursText = hours < 10.0 ? QString::number(hours, 'g', 2)
+			: QString::number(qRound64(hours));
+		return qtTrId("schedule_duration_hours_fmt").arg(hoursText);
 	}
 	if (seconds >= 60)
 		return qtTrId("schedule_duration_minutes_fmt").arg(qRound64(seconds / 60.0));
@@ -158,8 +159,8 @@ void ScheduleController::refresh()
 				row.insert(QStringLiteral("nextRelative"),
 					active ? scheduleRelativeText(local) : qtTrId("schedule_status_inactive"));
 				const QJsonObject last = item.value(QStringLiteral("lastDelivery")).toObject();
-				const QDateTime delivered = QDateTime::fromString(
-					last.value(QStringLiteral("deliveredAt")).toString(), Qt::ISODate);
+				const QString deliveredAt = last.value(QStringLiteral("deliveredAt")).toString();
+				const QDateTime delivered = QDateTime::fromString(deliveredAt, Qt::ISODate);
 				row.insert(QStringLiteral("lastDeliveryText"),
 					delivered.isValid() ? delivered.toLocalTime().toString(dateFormat) : QString());
 				list.append(row);

@@ -543,8 +543,8 @@ void QmlBridge::refreshPermissionPreset()
 		[this, sessionId](const QJsonObject& value) {
 			if (sessionId != m_currentSessionId)
 				return;
-			const QString preset = SessionPermissions::presetFromProjection(
-				value.value(QStringLiteral("values")).toObject());
+			const QJsonObject values = value.value(QStringLiteral("values")).toObject();
+			const QString preset = SessionPermissions::presetFromProjection(values);
 			if (preset == m_permissionPreset)
 				return;
 			m_permissionPreset = preset;

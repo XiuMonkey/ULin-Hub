@@ -383,6 +383,7 @@ Item {
                                 visible: part.partData.kind !== "code"
                                 width: parent.width
                                 text: visible ? part.partData.text : ""
+                                onOpenLinkRequested: (url) => root.linkOpenRequested(url)
                             }
 
                             CodeBlock {
@@ -394,7 +395,6 @@ Item {
                                 language: visible ? part.partData.language : ""
                                 code: visible ? part.partData.text : ""
                                 html: visible ? part.partData.html : ""
-                                onOpenLinkRequested: (url) => root.linkOpenRequested(url)
                             }
                         }
                     }

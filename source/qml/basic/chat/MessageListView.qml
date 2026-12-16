@@ -775,27 +775,22 @@ ListView {
         // 挂在委托根上供气泡按 parent 读取；旧风格包没有该属性时视为 false，不会报 TypeError。
         property bool widthAnimating: list.widthAnimating
 
-        // 宽度动画期间只冻结视口外的行，动画结束后统一恢复，展开/收回共用。
+        // 动画开始时一次性记录屏外行的宽度和留白，避免重排中行高变化反复切换冻结状态。
         property real frozenWidth: 0
+        property real frozenInset: 0
         readonly property bool offscreen: rowRoot.y + rowRoot.height <= list.contentY
             || rowRoot.y >= list.contentY + list.height
         onWidthAnimatingChanged: {
-            if (widthAnimating)
-                frozenWidth = offscreen
-                    ? Math.max(120, list.width - list.leftMargin - list.rightMargin)
-                    : 0
-            else
+            if (widthAnimating && offscreen) {
+                frozenInset = list.contentInset
+                frozenWidth = Math.max(120, list.width - list.leftMargin - list.rightMargin)
+            } else {
                 frozenWidth = 0
+            }
         }
-        // 宽度动画期间只冻结视口外的行，动画结束后统一恢复；展开和收回用同一套，
-        // 这样滚动条长度与视口锚定在两种动画里表现一致。
-        // 首帧 list.width 可能为 0，120 下限避免 Text 逐字换行把行高撑爆。
-        width: (widthAnimating && offscreen && frozenWidth > 0)
-            ? frozenWidth
-            : Math.max(120, list.width - list.leftMargin - list.rightMargin)
-
-        // 气泡列宽：行铺满容器（滚动条贴壁），气泡扣掉会话栏让出的宽度后水平居中。
-        readonly property real bubbleWidth: Math.max(120, width - list.contentInset)
+        readonly property bool widthFrozen: widthAnimating && frozenWidth > 0
+        width: widthFrozen ? frozenWidth : Math.max(120, list.width - list.leftMargin - list.rightMargin)
+        readonly property real bubbleWidth: Math.max(120, width - (widthFrozen ? frozenInset : list.contentInset))
         implicitHeight: (rowRoot.kind === "user")
             ? userBubble.implicitHeight
             : ((rowRoot.kind === "system") ? systemNotice.contentHeight : agentBubble.implicitHeight)
@@ -821,8 +816,6 @@ ListView {
             attachmentSource: list.attachmentSource
             selectionHub: list
             onQuoteRequested: (text) => list.quoteMessage(text)
-            onLinkOpenRequested: (url) => list.openMarkdownLink(url)
-            onDeliverableOpenRequested: (path) => Hub.openSkillPath(path)
             onBrowserRequested: (url, title) => list.openBrowserContext(url, title)
         }
         SystemNotice {
@@ -854,6 +847,8 @@ ListView {
             liveElapsedText: (rowRoot.streaming || (Hub.streaming && rowRoot.index === list.count - 1))
                 ? Hub.turnElapsedText : ""
             onQuoteRequested: (text) => list.quoteMessage(text)
+            onLinkOpenRequested: (url) => list.openMarkdownLink(url)
+            onDeliverableOpenRequested: (path) => Hub.openSkillPath(path)
 
             // 行级标志优先；控制器仍在跑且这是最后一条 agent 时也视为流式。
             streaming: rowRoot.streaming
