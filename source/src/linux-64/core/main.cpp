@@ -22,6 +22,7 @@
 #include "common/session/SessionListModel.h"
 #include "common/settings/SettingsController.h"
 #include "common/shell/PanelBarDockModel.h"
+#include "qmlbridge/BrowserBridge.h"
 #include "qmlbridge/FileBrowserBridge.h"
 #include "qmlbridge/UrlInputBridge.h"
 #include "common/agent/ToolsFilter.h"
@@ -124,6 +125,7 @@ int main(int argc, char* argv[])
 	qmlRegisterSingletonInstance("ULinHub", 1, 0, "HostConnections", &HostConnectionsBridge::instance());
 	qmlRegisterSingletonInstance("ULinHub", 1, 0, "HostUi", &HostUiBridge::instance());
 	qmlRegisterSingletonInstance("ULinHub", 1, 0, "UrlInput", &UrlInputBridge::instance());
+	qmlRegisterSingletonInstance("ULinHub", 1, 0, "WebBrowser", &BrowserBridge::instance());
 	qmlRegisterSingletonInstance("ULinHub", 1, 0, "PanelBarDock", &PanelBarDockBridge::instance());
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kPanelBarDock, &PanelBarDockModel::instance());
 
@@ -148,6 +150,8 @@ int main(int argc, char* argv[])
 		QStringLiteral("由 Hub.commands 提供，不要在 QML 里创建"));
 	qmlRegisterUncreatableType<ExtensionsBridge>("ULinHub", 1, 0, "ExtensionsBridge",
 		QStringLiteral("由 Hub.extensions 提供，不要在 QML 里创建"));
+	qmlRegisterUncreatableType<SessionFooterBridge>("ULinHub", 1, 0, "SessionFooterBridge",
+		QStringLiteral("由 Hub.sessionFooter 提供，不要在 QML 里创建"));
 
 	const QString mainQml = StyleResolver::instance().url(QStringLiteral("Main.qml"));
 	QQmlApplicationEngine engine;

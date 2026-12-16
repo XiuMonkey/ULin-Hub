@@ -1647,5 +1647,212 @@
     <message id="model_custom_provider_save_failed_fmt">
         <translation>保存提供商失败：%1 %2</translation>
     </message>
+    <message id="user_bubble_quote_meta">
+        <translation>选中文本 · Markdown 引用</translation>
+    </message>
+    <message id="chat_file_type_fallback">
+        <translation>FILE</translation>
+    </message>
+    <message id="chat_usage_summary_fmt">
+        <translation>↑%1  ↓%2</translation>
+    </message>
+    <message id="chat_usage_input">
+        <translation>输入</translation>
+    </message>
+    <message id="chat_usage_output">
+        <translation>输出</translation>
+    </message>
+    <message id="chat_usage_cache_read">
+        <translation>缓存读取</translation>
+    </message>
+    <message id="chat_usage_cache_write">
+        <translation>缓存写入</translation>
+    </message>
+    <message id="chat_usage_reasoning">
+        <translation>推理</translation>
+    </message>
+    <message id="chat_usage_total">
+        <translation>合计</translation>
+    </message>
+    <message id="chat_copy_reply">
+        <translation>复制正文</translation>
+    </message>
+    <message id="ulincore_nav_runtime">
+        <translation>运行时</translation>
+    </message>
+    <message id="account_login_title">
+        <translation>DeepSeek 登录</translation>
+    </message>
+    <message id="browser_reload">
+        <translation>刷新</translation>
+    </message>
+    <message id="browser_paste">
+        <translation>粘贴</translation>
+    </message>
+    <message id="browser_select_all">
+        <translation>全选</translation>
+    </message>
+    <message id="browser_copy_link">
+        <translation>复制链接</translation>
+    </message>
+    <message id="browser_view_source">
+        <translation>查看源代码</translation>
+    </message>
+    <message id="browser_ask_agent">
+        <translation>询问 Agent</translation>
+    </message>
+    <message id="sessionBar_switched_backend_fmt">
+        <translation>已切换到 %1</translation>
+    </message>
+    <message id="sessionBar_archived_time">
+        <translation>已归档</translation>
+    </message>
+    <message id="plugin_task_approve">
+        <translation>允许构建</translation>
+    </message>
+    <message id="plugin_task_state_running">
+        <translation>进行中</translation>
+    </message>
+    <message id="plugin_task_state_blocked">
+        <translation>等待批准</translation>
+    </message>
+    <message id="plugin_task_state_ok">
+        <translation>已完成</translation>
+    </message>
+    <message id="plugin_task_state_failed">
+        <translation>失败</translation>
+    </message>
+    <message id="plugin_active_tasks_fmt">
+        <translation>%1 个进行中</translation>
+    </message>
+    <message id="browser_stop">
+        <translation>停止</translation>
+    </message>
+    <message id="browser_page_dark_tip">
+        <translation>网页深色（点击切到浅色）</translation>
+    </message>
+    <message id="browser_page_light_tip">
+        <translation>网页浅色（点击切到深色）</translation>
+    </message>
+    <message id="plugin_processing">
+        <translation>正在处理…</translation>
+    </message>
+    <message id="plugin_retry_waiting">
+        <translation>网络波动，自动重试中</translation>
+    </message>
+    <message id="plugin_task_target_server">
+        <translation>内置服务端</translation>
+    </message>
+    <message id="plugin_task_target_allow_builds">
+        <translation>允许构建脚本</translation>
+    </message>
+    <message id="account_not_signed_in">
+        <translation>未登录 DeepSeek 官方账号</translation>
+    </message>
+    <message id="account_connected">
+        <translation>已连接</translation>
+    </message>
+    <message id="account_login_usage_hint">
+        <translation>登录后可查看官方余额和用量</translation>
+    </message>
+    <message id="account_sign_out">
+        <translation>退出登录</translation>
+    </message>
+    <message id="account_sign_in">
+        <translation>登录 DeepSeek</translation>
+    </message>
+    <message id="model_select_placeholder">
+        <translation>选择模型</translation>
+    </message>
+    <message id="composer_browser_capture_prompt">
+        <translation>读取浏览器内容</translation>
+    </message>
+    <message id="screenshot_selection_move_hint">
+        <translation>拖动选区移动 · 拖四角调整 · 点完成截图</translation>
+    </message>
+    <message id="screenshot_selection_draw_hint">
+        <translation>拖动选择截图区域 · Esc 取消</translation>
+    </message>
+    <message id="status_switch_timeout">
+        <translation>切换 Agent 后端超时，请重试</translation>
+    </message>
+    <message id="status_switch_failed_fmt">
+        <translation>切换 Agent 后端失败：%1</translation>
+    </message>
+    <message id="master_backend_not_registered">
+        <translation>后端未注册</translation>
+    </message>
+    <message id="master_backend_activate_failed">
+        <translation>激活失败</translation>
+    </message>
+    <message id="schedule_duration_hours_fmt">
+        <translation>%1 小时</translation>
+    </message>
+    <message id="schedule_duration_minutes_fmt">
+        <translation>%1 分钟</translation>
+    </message>
+    <message id="schedule_duration_seconds_fmt">
+        <translation>%1 秒</translation>
+    </message>
+    <message id="schedule_rule_after_fmt">
+        <translation>%1 后</translation>
+    </message>
+    <message id="schedule_rule_at">
+        <translation>指定时间</translation>
+    </message>
+    <message id="schedule_rule_every_fmt">
+        <translation>每 %1</translation>
+    </message>
+    <message id="schedule_rule_daily_fmt">
+        <translation>每天 %1</translation>
+    </message>
+    <message id="schedule_rule_weekly_fmt">
+        <translation>每%1 %2</translation>
+    </message>
+    <message id="schedule_rule_cron_fmt">
+        <translation>cron：%1 (%2)</translation>
+    </message>
+    <message id="schedule_weekdays_separator">
+        <translation>、</translation>
+    </message>
+    <message id="schedule_weekday_monday">
+        <translation>周一</translation>
+    </message>
+    <message id="schedule_weekday_tuesday">
+        <translation>周二</translation>
+    </message>
+    <message id="schedule_weekday_wednesday">
+        <translation>周三</translation>
+    </message>
+    <message id="schedule_weekday_thursday">
+        <translation>周四</translation>
+    </message>
+    <message id="schedule_weekday_friday">
+        <translation>周五</translation>
+    </message>
+    <message id="schedule_weekday_saturday">
+        <translation>周六</translation>
+    </message>
+    <message id="schedule_weekday_sunday">
+        <translation>周日</translation>
+    </message>
+    <message id="schedule_relative_expired">
+        <translation>已过期</translation>
+    </message>
+    <message id="schedule_relative_seconds_fmt">
+        <translation>%1 秒后</translation>
+    </message>
+    <message id="schedule_relative_minutes_fmt">
+        <translation>%1 分钟后</translation>
+    </message>
+    <message id="schedule_relative_hours_fmt">
+        <translation>%1 小时后</translation>
+    </message>
+    <message id="schedule_relative_days_fmt">
+        <translation>%1 天后</translation>
+    </message>
+    <message id="schedule_datetime_fmt">
+        <translation>M月d日 HH:mm</translation>
+    </message>
 </context>
 </TS>

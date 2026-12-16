@@ -43,6 +43,63 @@ CodeHighlighter& CodeHighlighter::instance()
 	return highlighter;
 }
 
+QString CodeHighlighter::languageForFileName(const QString& fileName)
+{
+	const int dot = fileName.lastIndexOf(QLatin1Char('.'));
+	if (dot < 0)
+		return QString();
+	const QString extension = fileName.mid(dot + 1).toLower();
+	if (extension == QLatin1String("js") || extension == QLatin1String("jsx")
+		|| extension == QLatin1String("mjs") || extension == QLatin1String("cjs"))
+		return QStringLiteral("javascript");
+	if (extension == QLatin1String("ts") || extension == QLatin1String("tsx"))
+		return QStringLiteral("typescript");
+	if (extension == QLatin1String("py"))
+		return QStringLiteral("python");
+	if (extension == QLatin1String("c") || extension == QLatin1String("h"))
+		return QStringLiteral("c");
+	if (extension == QLatin1String("cpp") || extension == QLatin1String("cc")
+		|| extension == QLatin1String("cxx") || extension == QLatin1String("hpp")
+		|| extension == QLatin1String("hh"))
+		return QStringLiteral("cpp");
+	if (extension == QLatin1String("cs"))
+		return QStringLiteral("csharp");
+	if (extension == QLatin1String("rs"))
+		return QStringLiteral("rust");
+	if (extension == QLatin1String("go"))
+		return QStringLiteral("go");
+	if (extension == QLatin1String("java"))
+		return QStringLiteral("java");
+	if (extension == QLatin1String("kt") || extension == QLatin1String("kts"))
+		return QStringLiteral("kotlin");
+	if (extension == QLatin1String("swift"))
+		return QStringLiteral("swift");
+	if (extension == QLatin1String("json") || extension == QLatin1String("json5"))
+		return QStringLiteral("json");
+	if (extension == QLatin1String("yaml") || extension == QLatin1String("yml"))
+		return QStringLiteral("yaml");
+	if (extension == QLatin1String("toml"))
+		return QStringLiteral("toml");
+	if (extension == QLatin1String("xml") || extension == QLatin1String("qrc")
+		|| extension == QLatin1String("ui"))
+		return QStringLiteral("xml");
+	if (extension == QLatin1String("html") || extension == QLatin1String("htm"))
+		return QStringLiteral("html");
+	if (extension == QLatin1String("css") || extension == QLatin1String("scss")
+		|| extension == QLatin1String("less"))
+		return QStringLiteral("css");
+	if (extension == QLatin1String("qml"))
+		return QStringLiteral("qml");
+	if (extension == QLatin1String("sh") || extension == QLatin1String("bash")
+		|| extension == QLatin1String("zsh") || extension == QLatin1String("ps1"))
+		return QStringLiteral("bash");
+	if (extension == QLatin1String("md") || extension == QLatin1String("markdown"))
+		return QStringLiteral("markdown");
+	if (extension == QLatin1String("sql"))
+		return QStringLiteral("sql");
+	return extension;
+}
+
 bool CodeHighlighter::loadFromFile(const QString& filePath)
 {
 	QFile file(filePath);

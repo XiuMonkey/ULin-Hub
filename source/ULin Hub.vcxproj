@@ -145,6 +145,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\shared\common\session\SessionListModel.cpp" />
     <ClCompile Include="src\shared\qmlbridge\QmlBridge.cpp" />
     <ClCompile Include="src\shared\qmlbridge\BridgeSettings.cpp" />
+    <ClCompile Include="src\shared\qmlbridge\SessionFooterBridge.cpp" />
     <ClCompile Include="src\shared\qmlbridge\BridgeUlinCoreSettings.cpp" />
     <ClCompile Include="src\shared\qmlbridge\BridgePluginMarket.cpp" />
     <ClCompile Include="src\shared\qmlbridge\BridgeCommand.cpp" />
@@ -316,6 +317,11 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\windows-64\ExtensionSystem\ExtensionRegistry.cpp" />
     <ClCompile Include="src\windows-64\ExtensionSystem\ExtensionInstallTask.cpp" />
     <ClCompile Include="src\windows-64\ExtensionSystem\ExtensionToolHost.cpp" />
+    <ClCompile Include="src\shared\qmlbridge\BrowserBridge.cpp" />
+    <ClCompile Include="src\shared\common\agent\dsh\ScheduleController.cpp" />
+    <ClCompile Include="src\shared\common\agent\dsh\SessionPermissions.cpp" />
+    <ClCompile Include="src\shared\common\agent\dsh\SkillCatalog.cpp" />
+    <ClCompile Include="src\shared\common\settings\MasterBackendSwitcher.cpp" />
     <None Include="..\assets\resources\config\highlight-rules.json" />
     <None Include="..\assets\resources\icons\ulin-hub-logo-tiny@2x.png" />
     <None Include="..\assets\resources\icons\ulin-hub-logo-tiny-dark@2x.png" />
@@ -363,7 +369,8 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClInclude Include="include\shared\common\util\Json.h" />
     <ClInclude Include="include\shared\common\util\ColorText.h" />
     <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\BuiltinMarker.h" />
-    <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PnpmStore.h" />
+<ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PnpmStore.h" />
+<ClInclude Include="include\shared\common\agent\dsh\SessionPermissions.h" />
     <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PluginMarketProgress.h" />
     <ClInclude Include="include\shared\common\session\EventRecord.h" />
     <ClInclude Include="include\shared\common\util\Logger.h" />
@@ -397,6 +404,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <QtMoc Include="include\shared\common\session\SessionListModel.h" />
     <QtMoc Include="include\shared\qmlbridge\QmlBridge.h" />
     <QtMoc Include="include\shared\qmlbridge\BridgeSettings.h" />
+    <QtMoc Include="include\shared\qmlbridge\SessionFooterBridge.h" />
     <QtMoc Include="include\shared\qmlbridge\BridgeUlinCoreSettings.h" />
     <QtMoc Include="include\shared\qmlbridge\BridgePluginMarket.h" />
     <QtMoc Include="include\shared\qmlbridge\BridgeCommand.h" />
@@ -432,6 +440,10 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <QtMoc Include="include\shared\qmlbridge\UrlInputBridge.h" />
     <QtMoc Include="include\shared\qmlbridge\TerminalBridge.h" />
     <QtMoc Include="include\shared\qmlbridge\TerminalVtModel.h" />
+    <QtMoc Include="include\shared\qmlbridge\BrowserBridge.h" />
+    <QtMoc Include="include\shared\common\agent\dsh\ScheduleController.h" />
+    <QtMoc Include="include\shared\common\agent\dsh\SkillCatalog.h" />
+    <QtMoc Include="include\shared\common\settings\MasterBackendSwitcher.h" />
     <ClInclude Include="include\shared\common\util\UrlInput.h" />
     <ClInclude Include="include\windows-64\common\platform\win\NativeWindowFilter.h" />
     <ClInclude Include="include\shared\common\util\MarkdownSegmenter.h" />

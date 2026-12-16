@@ -334,6 +334,24 @@ Item {
         }
     }
 
+    Loader {
+        id: turnStrip
+        x: sessionBarCard.x + sessionBarCard.width
+        width: Theme.spacing.panelGap + Theme.spacing.columnClearance
+        z: 2
+        anchors.top: sessionBarCard.top
+        anchors.bottom: sessionBarCard.bottom
+        active: width >= 14 && typeof Hub.messages.turnMarkers !== "undefined"
+        visible: active && shell.sessionBarT > 0.001
+        enabled: !shell.sessionBarAnimating
+        opacity: shell.sessionBarT
+        source: Style.url("basic/chat/TurnStrip.qml")
+        onLoaded: {
+            if (item)
+                item.messageList = Qt.binding(function () { return messageLoader.item })
+        }
+    }
+
     property bool agentSettingsInstant: false
     property bool agentSwitchClosing: false
     Timer {

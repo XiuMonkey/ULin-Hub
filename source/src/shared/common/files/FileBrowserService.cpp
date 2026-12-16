@@ -2,6 +2,7 @@
 #include "common/files/OfficeTextExtractor.h"
 #include "common/files/OfficeConverter.h"
 #include "common/util/Format.h"
+#include "common/util/CodeHighlighter.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -9,6 +10,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QSet>
+#include <QStringList>
 #include <QUrl>
 #include <QUuid>
 
@@ -430,6 +432,46 @@ int FileBrowserService::pageLineCountAt(int index) const
 		return 0;
 	const int startLine = index * kPageLines;
 	return qMin(kPageLines, totalLines() - startLine);
+}
+
+QString FileBrowserService::textLanguage() const
+{
+	return CodeHighlighter::languageForFileName(m_fileName);
+}
+
+QVariantMap FileBrowserService::pageChunk(int index) const
+{
+	QVariantMap chunk;
+	if (index < 0 || index >= m_pageCount)
+		return chunk;
+
+	const QString text = readPage(index);
+	QString html;
+	if (!text.isEmpty()) {
+		html = CodeHighlighter::instance().highlight(textLanguage(), text);
+		if (html.isEmpty())
+			html = text;
+	}
+
+	int cols = 0;
+	const QStringList lines = text.split(QLatin1Char('\n'));
+	for (const QString& line : lines) {
+		int width = 0;
+		for (const QChar character : line) {
+			const ushort code = character.unicode();
+			width += (code > 0x2E7F && code < 0xFF61) ? 2 : 1;
+		}
+		cols = qMax(cols, width);
+	}
+
+	chunk.insert(QStringLiteral("index"), index);
+	chunk.insert(QStringLiteral("startLine"), pageStartLineAt(index));
+	chunk.insert(QStringLiteral("lineCount"), pageLineCountAt(index));
+	chunk.insert(QStringLiteral("cols"), cols);
+	chunk.insert(QStringLiteral("text"), text);
+	chunk.insert(QStringLiteral("html"), html);
+	chunk.insert(QStringLiteral("rich"), html.contains(QStringLiteral("<pre")));
+	return chunk;
 }
 
 void FileBrowserService::nextPage()

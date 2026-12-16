@@ -11,7 +11,6 @@
 #include <QByteArray>
 #include <QObject>
 #include <QString>
-#include <QStringList>
 #include <QVariantList>
 
 class TerminalVtModel : public QObject
@@ -51,27 +50,30 @@ public:
 
 	Q_INVOKABLE QString rowsJson(int first, int last) const;
 
-	Q_INVOKABLE void typeText(const QString& text);
+	void typeText(const QString& text);
 
 	// 特殊键：name 见 TerminalVt::SpecialKey 的 kebab 名（enter/tab/backspace/escape/up/down/left/right/
 	// insert/delete/home/end/pageup/pagedown），modifiers = Shift 1 / Alt 2 / Ctrl 4 的或值
-	Q_INVOKABLE void sendKey(const QString& name, int modifiers);
+	void sendKey(const QString& name, int modifiers);
 
 	// F1..F24（index 从 1 起）
-	Q_INVOKABLE void sendFunction(int index, int modifiers);
+	void sendFunction(int index, int modifiers);
 
 	// Qt::Key_* 里映射不到名字键的那批（Backspace/Tab/Return/Enter/Escape + 方向/编辑/翻页/功能键）
-	Q_INVOKABLE void sendQtKey(int qtKey, int modifiers);
+	void sendQtKey(int qtKey, int modifiers);
+
+	// QML 键盘入口：qtKey / text / Qt::KeyboardModifiers 一次性翻译成 PTY 字节。
+	Q_INVOKABLE void handleKey(int qtKey, const QString& text, int qtModifiers);
 
 	Q_INVOKABLE void scrollBy(int lines);        // 滚轮：正数 = 往历史里滚
-	Q_INVOKABLE void scrollToBottom();
+	void scrollToBottom();
 	Q_INVOKABLE void reset();
 
 	// 面板量出来的网格尺寸。**真变了才动 VT**（改尺寸会整屏重排 + 整屏重画，别每帧调）。
 	Q_INVOKABLE void resizeGrid(int rows, int cols);
 
-	// 16 个 0xRRGGBB（QML 传 "RRGGBB" 或 "#RRGGBB"；空串 = 该索引用库内置默认）
-	Q_INVOKABLE void setAnsiPalette(const QStringList& colors);
+	// 切换内置 ANSI 16 色表（dark/light 两套都在 C++；QML 不再保留色表数组）。
+	Q_INVOKABLE void setAnsiTheme(bool dark);
 
 	int rows() const { return m_vt.rows(); }
 	int cols() const { return m_vt.cols(); }

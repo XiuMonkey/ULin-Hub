@@ -9,7 +9,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import ULinHub 1.0
 import "../../widgets"
-import "../../skin/session"
+import "../../skin/session" as Skin
 
 Item {
     id: sessionBar
@@ -55,7 +55,7 @@ Item {
 
         function onMasterSwitchFinished(name) {
             if (name)
-                sessionBar.notify("已切换到 " + name)
+                sessionBar.notify(name)
         }
     }
 
@@ -75,39 +75,6 @@ Item {
     function openArchivedSessions() {
         archivedModel = Hub.archivedSessions()
         archivedPopup.open()
-    }
-
-    // 工作区识别色：从 id/title 稳定散列出一个受控色相（蓝/绿/橙/紫），
-    // 只偏移 accent 的色相，不新增语义色 token（深浅主题都跟着 accent 走）。
-    function workspaceColorFor(key) {
-        if (!key || key.length === 0)
-            return Theme.color.accent
-        var hash = 0
-        for (var i = 0; i < key.length; ++i)
-            hash = (hash * 31 + key.charCodeAt(i)) % 997
-        var hueOffsets = [0.0, 0.72, 0.47, 0.17]
-        var hue = (Theme.color.accent.hsvHue + hueOffsets[hash % hueOffsets.length] + 1) % 1
-        return Qt.hsla(hue, 0.62, 0.64, 1.0)
-    }
-
-    // 会话行时间：updatedAtMs → 现在 / N 分钟前 / N 小时前 / N 天前 / 日期（7 天前改日期）。
-    // 调用方已按"ms > 0 才算已知"过滤，这里只管格式化。
-    function relativeTimeText(ms) {
-        var diff = Date.now() - ms
-        if (diff < 0)
-            diff = 0
-        var minute = 60 * 1000
-        var hour = 60 * minute
-        var day = 24 * hour
-        if (diff < minute)
-            return qsTrId("sessionBar_time_now")
-        if (diff < hour)
-            return qsTrId("sessionBar_time_minutes_fmt").arg(Math.floor(diff / minute))
-        if (diff < day)
-            return qsTrId("sessionBar_time_hours_fmt").arg(Math.floor(diff / hour))
-        if (diff < 7 * day)
-            return qsTrId("sessionBar_time_days_fmt").arg(Math.floor(diff / day))
-        return Qt.formatDate(new Date(ms), "yyyy-MM-dd")
     }
 
     function openRowContext(id, isWorkspace, y) {   // 右键/⋯ 删除：交给下面那套"贴行小按钮"（会话=直接归档，工作区=再进确认卡；原版形态，不遮罩）
@@ -192,7 +159,7 @@ Item {
             anchors.right: newChatKeycap.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: qsTr("新建工作区")
+            text: qsTrId("sessionBar_new_workspace")
             color: Theme.color.primaryButtonText
             font.family: Theme.font.uiFamily
             font.pixelSize: Theme.font.body
@@ -226,7 +193,7 @@ Item {
         onActivated: Hub.createWorkspace()
     }
 
-    SessionSearchBox {
+    Skin.SessionSearchBox {
         id: searchBox
         anchors.left: parent.left
         anchors.right: parent.right
@@ -280,7 +247,7 @@ Item {
                 return sessionRow.implicitHeight
             }
 
-            WorkspaceHeader {
+            Skin.WorkspaceHeader {
                 id: workspaceHeader
                 visible: rowRoot.kind === "workspace"
                 anchors.left: parent.left
@@ -289,7 +256,7 @@ Item {
                 title: rowRoot.workspaceTitle
                 expanded: rowRoot.expanded
                 sessionCount: rowRoot.sessionCount
-                workspaceColor: sessionBar.workspaceColorFor(rowRoot.workspaceId.length > 0 ? rowRoot.workspaceId : rowRoot.workspaceTitle)
+                workspaceColor: rowRoot.workspaceColor
                 onToggleRequested: Hub.sessions.toggleWorkspace(rowRoot.workspaceId)
                 onAddSessionRequested: Hub.createSession(rowRoot.workspaceId)
                 onMenuRequested: sessionBar.openRowContext(rowRoot.workspaceId, true, rowRoot.y)
@@ -338,7 +305,7 @@ Item {
                 }
             }
 
-            SessionRow {
+                Skin.SessionRow {
                 id: sessionRow
                 visible: rowRoot.kind === "session"
                 anchors.left: parent.left
@@ -346,9 +313,7 @@ Item {
                 title: rowRoot.title
                 running: rowRoot.running
                 selected: rowRoot.selected
-                timeText: rowRoot.updatedAtMs > 0   // 0 = 时间未知，与上面 updatedAtMs 的约定一致
-                    ? sessionBar.relativeTimeText(rowRoot.updatedAtMs)
-                    : ""
+                timeText: rowRoot.timeText
                 onSelectRequested: Hub.selectSession(rowRoot.sessionId)
                 onMenuRequested: sessionBar.openRowContext(rowRoot.sessionId, false, rowRoot.y)
                 onDeleteRequested: sessionBar.openRowContext(rowRoot.sessionId, false, rowRoot.y)
@@ -396,10 +361,7 @@ Item {
             if ((HostUi.accountEntryOwner || "").length === 0)
                 Hub.settings.openAccountPage()
         }
-        onMoreRequested: {
-            overflowMenu.extensionEntries = footer.overflowEntries
-            overflowMenu.open()
-        }
+        onMoreRequested: overflowMenu.open()
     }
 
     Rectangle {
@@ -555,7 +517,7 @@ Item {
                         Text {
                             width: parent.width
                             text: modelData.title && String(modelData.title).length > 0
-                                ? String(modelData.title) : "未命名会话"
+                                ? String(modelData.title) : qsTrId("session_untitled")
                             color: Theme.color.textPrimary
                             font.family: Theme.font.uiFamily
                             font.pixelSize: Theme.font.caption
@@ -565,7 +527,7 @@ Item {
                         Text {
                             width: parent.width
                             text: modelData.updatedAt > 0
-                                ? sessionBar.relativeTimeText(modelData.updatedAt) : "已归档"
+                                ? modelData.timeText : qsTrId("sessionBar_archived_time")
                             color: Theme.color.textCaption
                             font.family: Theme.font.uiFamily
                             font.pixelSize: Theme.font.small
@@ -696,14 +658,16 @@ Item {
         }
     }
 
-    SessionOverflowMenu {   // 溢出菜单：危险动作（清空会话）与低频动作（新建工作区）收在这里，不再常驻首屏
+    Skin.SessionOverflowMenu {   // 溢出菜单：危险动作（清空会话）与低频动作（新建工作区）收在这里，不再常驻首屏
         id: overflowMenu
         parent: sessionBar
+        extensionEntries: footer.overflowEntries
         x: Math.round(sessionBar.width - width - 9)
         y: Math.round(sessionBar.height - footer.height - height - 4)
         onClearSessionsRequested: sessionBar.clearSessionsRequested()
         onNewWorkspaceRequested: Hub.createWorkspace()
         onArchivedSessionsRequested: sessionBar.openArchivedSessions()
+        onExtensionActivated: (index) => Hub.sessionFooter.invokeEntry(index)
     }
 
     // 行内删除的入口态：pendingId 非空 = 贴着该行弹出小按钮。

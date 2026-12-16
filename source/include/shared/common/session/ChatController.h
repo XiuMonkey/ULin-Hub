@@ -139,6 +139,8 @@ public:
 	int jobCount() const { return m_jobs.size(); }
 	QVariantList todos() const { return m_todos; }
 	QVariantMap goal() const { return m_goal; }
+	QVariantMap todoSummary() const;
+	QString goalPhaseText() const;
 
 	// QML 目标条：pause / resume / edit / clear（edit 需要 objective）
 	void actOnGoal(const QString& action, const QString& objective = QString());
@@ -199,6 +201,7 @@ public:
 	// QML 调用：提交提问答案，发 { sessionId, answer: { answers: [ {id, selected, custom?} ] } }。
 	void submitAnswers(const QVariantList& answers);
 	QVariantList answerSelections() const { return m_answerSelections; }
+	bool answerOptionSelected(int questionIndex, const QString& label) const;
 	void resetAnswerSelections();
 	void toggleAnswerOption(int questionIndex, const QString& label);
 	void setAnswerCustom(int questionIndex, const QString& text);

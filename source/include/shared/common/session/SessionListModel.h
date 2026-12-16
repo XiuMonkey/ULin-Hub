@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // 会话栏列表的行模型（QML 侧经 Hub.sessions 读）：把 SessionCatalog 的"工作区分组 + 会话"摊平成行。
 // 它不 import 任何 QML 概念（只用 QtCore），可脱离 QML 引擎单测；QML 面（Hub.sessions、类型注册）在
@@ -38,7 +38,9 @@ public:
 		TitleRole,
 		RunningRole,
 		SelectedRole,
-		UpdatedAtRole    // qint64：会话最近活动时间（epoch ms），0 = 未知（QML 里读 model.updatedAtMs）
+		UpdatedAtRole,   // qint64：会话最近活动时间（epoch ms），0 = 未知（QML 里读 model.updatedAtMs）
+		TimeTextRole,    // 已格式化的相对时间；0 = 未知时为空串
+		WorkspaceColorRole   // 工作区识别色；按当前主题 accent 计算
 	};
 
 	explicit SessionListModel(SessionCatalog* catalog, QObject* parent = nullptr);
@@ -71,6 +73,10 @@ public:
 	// 折叠/展开某个工作区（只影响显示，不写配置）
 	void toggleWorkspace(const QString& workspaceId);
 	bool isWorkspaceExpanded(const QString& workspaceId) const;
+
+	// 会话时间展示：ms → 现在 / N 分钟前 / N 小时前 / N 天前 / 日期。
+	// 归档列表等复用入口也走同一份格式化，避免 QML 再写一遍。
+	static QString relativeTimeText(qint64 ms);
 
 	// 输入框上下文带的工作区切换菜单：只返回"工作区表头"行（不含置顶/会话），
 	// 每项 { workspaceId, title, count, ungrouped }，供 QML Repeater 直接使用。

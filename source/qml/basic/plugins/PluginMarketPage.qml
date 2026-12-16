@@ -13,41 +13,6 @@ Item {
     implicitWidth: 820
     implicitHeight: 600
 
-    property double nowMs: Date.now()   // 时间基准：算运行中任务的已耗时（Timer 每秒刷新）
-
-    // 任务动作 → 文案（C++ 只给机器值）
-    function taskActionLabel(action) {
-        if (action === "install") return qsTrId("plugin_install_action")
-        if (action === "update") return qsTrId("plugin_update_action")
-        if (action === "uninstall") return qsTrId("plugin_uninstall_action")
-        if (action === "market") return "插件市场"
-        if (action === "approve") return "允许构建"
-        if (action === "restart") return "重启服务端"
-        return action
-    }
-
-    // 任务状态 → 文案（未知状态原样返回）
-    function taskStateLabel(task) {
-        if (task.state === "running") return "进行中"
-        if (task.state === "blocked") return "等待批准"
-        if (task.state === "ok") return "已完成"
-        if (task.state === "failed") return "失败"
-        return task.state
-    }
-
-    function taskElapsed(task) {
-        if (task.state !== "running")
-            return ""
-        return Math.max(0, Math.floor((nowMs - task.startedAt) / 1000)) + "s"
-    }
-
-    Timer {   // 有进行中的任务才每秒走一次（没任务就不重算耗时文案）
-        interval: 1000
-        repeat: true
-        running: Hub.plugins.activeTaskCount > 0
-        onTriggered: page.nowMs = Date.now()
-    }
-
     Item {   // 遮罩与圆角面都由 PageOverlay 提供（它还要按 t 动画），这里只留内容
         id: popup
         anchors.fill: parent
@@ -91,7 +56,7 @@ Item {
                 Text {
                     y: Math.round((parent.height - height) / 2)
                     visible: Hub.plugins.busy
-                    text: (Hub.plugins.statusText && Hub.plugins.statusText.length > 0) ? Hub.plugins.statusText : "加载中…"
+                    text: (Hub.plugins.statusText && Hub.plugins.statusText.length > 0) ? Hub.plugins.statusText : qsTrId("plugin_loading")
                     color: Theme.color.textTertiary
                     font.family: Theme.font.uiFamily
                     font.pixelSize: Theme.font.small
@@ -431,7 +396,8 @@ Item {
             Text {
                 width: parent.width
                 visible: Hub.plugins.installTasks.length > 0
-                text: qsTrId("plugin_install_tasks") + (Hub.plugins.activeTaskCount > 0 ? " · " + Hub.plugins.activeTaskCount + " 个进行中" : "")
+                text: qsTrId("plugin_install_tasks") + (Hub.plugins.activeTaskCount > 0
+                    ? " · " + qsTrId("plugin_active_tasks_fmt").arg(Hub.plugins.activeTaskCount) : "")
                     + (Hub.plugins.progressActive && Hub.plugins.progressPercent >= 0
                         ? " · " + Math.round(Hub.plugins.progressPercent) + "%" : "")
                 color: Theme.color.textSecondary
@@ -469,7 +435,7 @@ Item {
 
                             Text {
                                 id: taskAction
-                                text: page.taskActionLabel(modelData.action)
+                                text: modelData.actionLabel
                                 color: Theme.color.textPrimary
                                 font.family: Theme.font.uiFamily
                                 font.pixelSize: Theme.font.caption
@@ -477,7 +443,7 @@ Item {
                             }
                             Text {
                                 id: taskState
-                                text: page.taskStateLabel(modelData)
+                                text: modelData.stateLabel
                                 color: modelData.state === "failed" ? Theme.color.danger
                                     : (modelData.state === "ok" ? Theme.color.textSecondary : Theme.color.accent)
                                 font.family: Theme.font.uiFamily
@@ -495,7 +461,7 @@ Item {
                             }
                             Text {
                                 id: taskElapsed
-                                text: page.taskElapsed(modelData)
+                                text: modelData.elapsedText
                                 color: Theme.color.textTertiary
                                 font.family: Theme.font.uiFamily
                                 font.pixelSize: Theme.font.small

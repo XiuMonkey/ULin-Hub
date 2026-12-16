@@ -79,23 +79,12 @@ Item {
                 font.pixelSize: Theme.font.body
             }
 
-            Component.onCompleted: syncFromSettings()   // 选中项跟随已保存的语言（空串 = 跟随系统）
+            Component.onCompleted: languageCombo.currentIndex = Hub.settings.languageIndex
             Connections {   // 页内同步，不登记（登记等于把 id 暴露成可被接管的目标）
                 target: Hub.settings
                 function onLanguageChanged() {
-                    languageCombo.syncFromSettings()
+                    languageCombo.currentIndex = Hub.settings.languageIndex
                 }
-            }
-
-            function syncFromSettings() {
-                const rows = Hub.settings.languages
-                for (let i = 0; i < rows.length; ++i) {
-                    if (rows[i].code === Hub.settings.languageCode) {
-                        currentIndex = i
-                        return
-                    }
-                }
-                currentIndex = 0
             }
 
             onActivated: (index) => {

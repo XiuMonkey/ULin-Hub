@@ -34,71 +34,6 @@ Item {
     property int lastChunk: -1    // 窗口末块下标（往下滚时变大）
     property bool windowBusy: false   // 补载重入锁：contentY 变化很密，防止同一轮反复补块
 
-    // 扩展名 → 语法高亮语言名（交给 Hub.highlightCode；未知扩展名原样返回）
-    function languageOf(name) {
-        var i = name.lastIndexOf(".")
-        if (i < 0)
-            return ""
-        var ext = name.substring(i + 1).toLowerCase()
-        if (ext === "js" || ext === "jsx" || ext === "mjs" || ext === "cjs") return "javascript"
-        if (ext === "ts" || ext === "tsx") return "typescript"
-        if (ext === "py") return "python"
-        if (ext === "c" || ext === "h") return "c"
-        if (ext === "cpp" || ext === "cc" || ext === "cxx" || ext === "hpp" || ext === "hh") return "cpp"
-        if (ext === "cs") return "csharp"
-        if (ext === "rs") return "rust"
-        if (ext === "go") return "go"
-        if (ext === "java") return "java"
-        if (ext === "kt" || ext === "kts") return "kotlin"
-        if (ext === "swift") return "swift"
-        if (ext === "json" || ext === "json5") return "json"
-        if (ext === "yaml" || ext === "yml") return "yaml"
-        if (ext === "toml") return "toml"
-        if (ext === "xml" || ext === "qrc" || ext === "ui") return "xml"
-        if (ext === "html" || ext === "htm") return "html"
-        if (ext === "css" || ext === "scss" || ext === "less") return "css"
-        if (ext === "qml") return "qml"
-        if (ext === "sh" || ext === "bash" || ext === "zsh" || ext === "ps1") return "bash"
-        if (ext === "md" || ext === "markdown") return "markdown"
-        if (ext === "sql") return "sql"
-        return ext
-    }
-
-    readonly property string language: preview.languageOf(FileBrowser.fileName)
-
-    function htmlFor(text) {
-        if (!text || text.length === 0)
-            return ""
-        var html = Hub.highlightCode(preview.language, text)
-        return html.length > 0 ? html : text
-    }
-
-    // 读一块：文本 + 行号起点 + 最宽列数 + 高亮 HTML；rich 表示高亮结果自带 <pre>（否则按纯文本给 TextEdit）。
-    function makeChunk(index) {
-        var text = FileBrowser.readPage(index)
-        var html = preview.htmlFor(text)
-        var cols = 0
-        var lines = text.split("\n")
-        for (var i = 0; i < lines.length; ++i) {
-            var width = 0
-            for (var j = 0; j < lines[i].length; ++j) {
-                var code = lines[i].charCodeAt(j)
-                width += (code > 0x2E7F && code < 0xFF61) ? 2 : 1
-            }
-            if (width > cols)
-                cols = width
-        }
-        return {
-            "index": index,
-            "startLine": FileBrowser.pageStartLineAt(index),
-            "lineCount": FileBrowser.pageLineCountAt(index),
-            "cols": cols,
-            "text": text,
-            "html": html,
-            "rich": html.indexOf("<pre") >= 0
-        }
-    }
-
     // 从头装窗口：初始只装前 3 块，其余等滚到底再补。
     function rebuild() {
         if (!FileBrowser.textMode || FileBrowser.pageCount <= 0) {
@@ -110,7 +45,7 @@ Item {
         var out = []
         var end = Math.min(2, FileBrowser.pageCount)
         for (var i = 0; i < end; ++i)
-            out.push(makeChunk(i))
+            out.push(FileBrowser.pageChunk(i))
         chunks = out
         firstChunk = 0
         lastChunk = Math.max(0, end - 1)
@@ -127,7 +62,7 @@ Item {
         var out = chunks.slice()
         var end = Math.min(lastChunk + 3, FileBrowser.pageCount - 1)
         for (var i = lastChunk + 1; i <= end; ++i)
-            out.push(makeChunk(i))
+            out.push(FileBrowser.pageChunk(i))
         chunks = out
         lastChunk = end
         windowBusy = false
@@ -142,7 +77,7 @@ Item {
         var out = []
         var start = Math.max(0, firstChunk - 2)
         for (var i = start; i < firstChunk; ++i)
-            out.push(makeChunk(i))
+            out.push(FileBrowser.pageChunk(i))
         out = out.concat(chunks)
         chunks = out
         firstChunk = start
@@ -346,7 +281,7 @@ Item {
                         TextEdit {
                             id: codeText
                             width: Math.max(10, chunkItem.width - gutterText.width - 12)
-                            text: preview.htmlFor(chunkItem.modelData.text)
+                            text: chunkItem.modelData.html
                             textFormat: TextEdit.RichText
                             readOnly: true
                             selectByMouse: true
@@ -376,7 +311,7 @@ Item {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             text: {
-                var lang = preview.language.length > 0 ? preview.language + "  ·  " : ""
+                var lang = FileBrowser.textLanguage.length > 0 ? FileBrowser.textLanguage + "  ·  " : ""
                 return lang + FileBrowser.totalLines + " 行  ·  UTF-8"
             }
             color: Theme.color.textTertiary

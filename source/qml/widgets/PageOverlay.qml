@@ -2,7 +2,7 @@
 // 一个 0→1 的 t 同时驱动卡片 x/y/宽/高/圆角、遮罩透明度与内容透明度。
 // 展开 t 0→1 OutBack（越过终点再回弹 ⇒ 弹出感）；收回 t 1→0 InBack（半途打断也不跳）。
 // 起点 = 最近一次鼠标点击位置（32×32 小方块），拿不到就退化成从窗口中心长出来。
-// 根是 Item，implicitWidth/implicitHeight = 卡片目标尺寸；关闭仍由 Hub.xxx.closePage() 负责。
+// 根是 Item，implicitWidth/implicitHeight = 卡片目标尺寸；关闭与开合由调用方绑定的属性驱动。
 // 可选：页面声明 property bool overlayAnimating: false，并把常驻动画（尤其 BusySpinner）门控上它 ——
 // 展开/收回那两百多毫秒里转圈先停，否则每帧多花 ~10ms 整窗重绘。
 
@@ -12,7 +12,7 @@ import ULinHub 1.0
 Item {
     id: root
 
-    property bool shown: false   // 由壳层绑到 Hub.xxx.open：true = 展开；false = 原路收回，收完（t 回 0）才卸载页面
+    property bool shown: false   // 由壳层绑定：true = 展开；false = 原路收回，收完（t 回 0）才卸载页面
     property url source   // 页面文件（Style.url("basic/...")）
     property real cardRadius: Theme.radius.popup
 
@@ -100,7 +100,7 @@ Item {
     function beginRetract() {
         if (!visible)
             return;
-        if (!animate || closeInstant || Hub.settings.switchingBackend) {
+        if (!animate || closeInstant) {
             t = 0;
             closeInstant = false;
             return;

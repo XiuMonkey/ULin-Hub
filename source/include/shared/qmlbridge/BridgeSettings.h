@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // QML 暴露面：组合 common 服务，不继承、不持有 Hub。
 #include "qmlbridge/BridgeCommon.h"
@@ -32,6 +32,7 @@ class SettingsBridge : public QObject
 	Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY serverUrlChanged)
 	Q_PROPERTY(QVariantList languages READ languages NOTIFY languageChanged)
 	Q_PROPERTY(QString languageCode READ languageCode NOTIFY languageChanged)
+	Q_PROPERTY(int languageIndex READ languageIndex NOTIFY languageChanged)
 	Q_PROPERTY(QString appearanceFeedback READ appearanceFeedback NOTIFY languageChanged)
 	Q_PROPERTY(QVariantMap account READ account NOTIFY accountChanged)
 	Q_PROPERTY(bool accountOpen READ accountOpen NOTIFY accountOpenChanged)
@@ -65,6 +66,7 @@ public:
 	QString serverUrl() const { return m_controller->serverUrl(); }
 	QVariantList languages() const { return m_controller->languages(); }
 	QString languageCode() const { return m_controller->languageCode(); }
+	int languageIndex() const { return m_controller->languageIndex(); }
 	QString appearanceFeedback() const { return m_controller->appearanceFeedback(); }
 	QVariantMap account() const { return m_controller->account(); }
 	bool accountOpen() const { return m_controller->accountOpen(); }

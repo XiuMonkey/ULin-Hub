@@ -19,6 +19,7 @@ class FileBrowserBridge : public QObject, public VirtualFileBrowserHost
 	Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged)
 	Q_PROPERTY(QString text READ text NOTIFY fileChanged)
 	Q_PROPERTY(QString fileName READ fileName NOTIFY fileChanged)
+	Q_PROPERTY(QString textLanguage READ textLanguage NOTIFY fileChanged)
 	Q_PROPERTY(bool textMode READ textMode NOTIFY fileChanged)
 	Q_PROPERTY(bool imageMode READ imageMode NOTIFY fileChanged)
 	Q_PROPERTY(QString imageUrl READ imageUrl NOTIFY fileChanged)
@@ -46,6 +47,7 @@ public:
 	QVariantList entries() const { return m_service.entries(); }
 	QString text() const { return m_service.text(); }
 	QString fileName() const { return m_service.fileName(); }
+	QString textLanguage() const { return m_service.textLanguage(); }
 	bool textMode() const { return m_service.textMode(); }
 	bool imageMode() const { return m_service.imageMode(); }
 	QString imageUrl() const { return m_service.imageUrl(); }
@@ -76,10 +78,7 @@ public:
 	Q_INVOKABLE void closeFile() { m_service.closeFile(); }
 	Q_INVOKABLE void nextPage() { m_service.nextPage(); }
 	Q_INVOKABLE void prevPage() { m_service.prevPage(); }
-	Q_INVOKABLE QString readPage(int index) const { return m_service.readPage(index); }
-	Q_INVOKABLE int pageStartLineAt(int index) const { return m_service.pageStartLineAt(index); }
-	Q_INVOKABLE int pageLineCountAt(int index) const { return m_service.pageLineCountAt(index); }
-	Q_INVOKABLE int pageSpan() const { return m_service.pageSpan(); }
+	Q_INVOKABLE QVariantMap pageChunk(int index) const { return m_service.pageChunk(index); }
 
 	// VirtualFileBrowserHost：只转调真实函数。
 	QString FileBrowserRootPath() const override { return rootPath(); }

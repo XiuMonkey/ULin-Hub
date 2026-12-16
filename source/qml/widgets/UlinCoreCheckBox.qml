@@ -2,7 +2,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import ULinHub 1.0
-import "../../widgets"
 
 CheckBox {
     id: control

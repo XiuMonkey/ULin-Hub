@@ -182,6 +182,15 @@ void ChatController::resetAnswerSelections()
 	emit answerSelectionsChanged();
 }
 
+bool ChatController::answerOptionSelected(int questionIndex, const QString& label) const
+{
+	if (questionIndex < 0 || questionIndex >= m_answerSelections.size())
+		return false;
+	const QVariantList selected = m_answerSelections.at(questionIndex).toMap()
+		.value(QStringLiteral("selected")).toList();
+	return selected.contains(label);
+}
+
 void ChatController::toggleAnswerOption(int questionIndex, const QString& label)
 {
 	if (questionIndex < 0 || questionIndex >= m_questions.size()

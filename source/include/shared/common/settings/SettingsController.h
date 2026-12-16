@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // 分层：本文件在 common/settings/ —— **领域层**（设置页的数据面与视图状态机：
 // provider/凭据/模型写回、Agent 预设、服务端地址、外观项的装配与反馈文案都在这里），
@@ -83,6 +83,7 @@ class SettingsController : public QObject, public VirtualSettingsHost
 		// 标成 CONSTANT 就等于"绑定时为空、之后永远不再读"，语言下拉会一直空白（无任何报错）。
 		Q_PROPERTY(QVariantList languages READ languages NOTIFY languageChanged)
 		Q_PROPERTY(QString languageCode READ languageCode NOTIFY languageChanged)
+		Q_PROPERTY(int languageIndex READ languageIndex NOTIFY languageChanged)
 		Q_PROPERTY(QString appearanceFeedback READ appearanceFeedback NOTIFY languageChanged)
 
 		// DeepSeek 官方账号：getState/getProfile/getBalance，登录跳系统浏览器
@@ -116,6 +117,7 @@ public:
 	QString serverUrl() const { return m_serverUrl; }
 	QVariantList languages() const { return m_languages; }
 	QString languageCode() const { return m_languageCode; }
+	int languageIndex() const;
 	QString appearanceFeedback() const { return m_appearanceFeedback; }
 	QVariantMap account() const { return m_account; }
 	bool accountOpen() const { return m_accountOpen; }

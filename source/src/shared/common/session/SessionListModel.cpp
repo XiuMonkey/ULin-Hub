@@ -2,7 +2,14 @@
 
 #include "common/session/SessionListModel.h"
 
+#include "common/appearance/ThemeManager.h"
+#include "common/appearance/TranslationManager.h"
+
+#include <QColor>
+#include <QDateTime>
 #include <QVariantMap>
+
+#include <cmath>
 
 namespace
 {
@@ -15,6 +22,11 @@ SessionListModel::SessionListModel(SessionCatalog* catalog, QObject* parent)
 	: QAbstractListModel(parent)
 	, m_catalog(catalog)
 {
+	connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this, [this]() {
+		if (!m_rows.isEmpty())
+			emit dataChanged(index(0, 0), index(m_rows.size() - 1, 0), { WorkspaceColorRole });
+	});
+	connect(&TranslationNotifier::instance(), &TranslationNotifier::languageChanged, this, &SessionListModel::rebuild);
 }
 
 QString SessionListModel::ungroupedWorkspaceKey()
@@ -25,6 +37,25 @@ QString SessionListModel::ungroupedWorkspaceKey()
 QString SessionListModel::pinnedWorkspaceKey()
 {
 	return QStringLiteral("#pinned");
+}
+
+QString SessionListModel::relativeTimeText(qint64 ms)
+{
+	qint64 diff = QDateTime::currentMSecsSinceEpoch() - ms;
+	if (diff < 0)
+		diff = 0;
+	constexpr qint64 minute = 60 * 1000;
+	constexpr qint64 hour = 60 * minute;
+	constexpr qint64 day = 24 * hour;
+	if (diff < minute)
+		return qtTrId("sessionBar_time_now");
+	if (diff < hour)
+		return qtTrId("sessionBar_time_minutes_fmt").arg(diff / minute);
+	if (diff < day)
+		return qtTrId("sessionBar_time_hours_fmt").arg(diff / hour);
+	if (diff < 7 * day)
+		return qtTrId("sessionBar_time_days_fmt").arg(diff / day);
+	return QDateTime::fromMSecsSinceEpoch(ms).date().toString(QStringLiteral("yyyy-MM-dd"));
 }
 
 // 整份重建：行数只有几十，全量重建比增量补丁简单也不会错（取舍见头文件）。
@@ -257,6 +288,22 @@ QVariant SessionListModel::data(const QModelIndex& index, int role) const
 		return row.selected;
 	case UpdatedAtRole:
 		return row.updatedAtMs;
+	case TimeTextRole:
+		return row.updatedAtMs > 0 ? relativeTimeText(row.updatedAtMs) : QString();
+	case WorkspaceColorRole:
+	{
+		const QString key = row.workspaceId.isEmpty() ? row.workspaceTitle : row.workspaceId;
+		const QColor accent(ThemeManager::instance().accent());
+		if (key.isEmpty())
+			return accent;
+		int hash = 0;
+		for (const QChar character : key)
+			hash = (hash * 31 + character.unicode()) % 997;
+		static const qreal hueOffsets[] = { 0.0, 0.72, 0.47, 0.17 };
+		double hue = accent.hsvHueF() + hueOffsets[hash % 4] + 1.0;
+		hue -= std::floor(hue);
+		return QColor::fromHslF(static_cast<float>(hue), 0.62f, 0.64f, 1.0f);
+	}
 	default:
 		return QVariant();
 	}
@@ -275,5 +322,7 @@ QHash<int, QByteArray> SessionListModel::roleNames() const
 	names.insert(RunningRole, "running");
 	names.insert(SelectedRole, "selected");
 	names.insert(UpdatedAtRole, "updatedAtMs");   // QML（SessionBar）按 model.updatedAtMs 读
+	names.insert(TimeTextRole, "timeText");
+	names.insert(WorkspaceColorRole, "workspaceColor");
 	return names;
 }

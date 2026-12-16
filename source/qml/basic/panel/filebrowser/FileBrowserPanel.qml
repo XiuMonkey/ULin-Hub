@@ -15,8 +15,8 @@ Item {
     readonly property bool officePdfReady: officeMode && FileBrowser.officePdfBase64.length > 0
 
     // 面板内排版常量：UI 文案与代码两套字族，子件按属性接收——只在这里写死一次
-    readonly property string uiFont: "Microsoft YaHei UI"
-    readonly property string monoFont: "JetBrains Mono"
+    readonly property string uiFont: Theme.font.uiFamily
+    readonly property string monoFont: Theme.font.monoFamily
     readonly property int monoSize: 12
 
     // 文件树根目录跟着当前工作区走；工作区还没就绪时由下面的 Timer 定时重试。

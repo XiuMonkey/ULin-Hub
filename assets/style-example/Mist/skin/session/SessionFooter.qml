@@ -1,4 +1,4 @@
-// Mist · 插件与扩展和计划任务共用原生溢出菜单。
+// Mist · 插件与扩展和计划任务共用原生溢出菜单（只保留视觉与入口标记，溢出由宿主桥计算）。
 import QtQuick
 import ULinHub 1.0
 import "../../widgets"
@@ -20,98 +20,12 @@ Item {
 
     // 底栏动作按钮总数上限（不含「更多」按钮）：官方入口 + 扩展入口一起计数。
     // 官方入口带 officialAction 记号：它们占名额、但永远内联；真正溢出时只把扩展入口放进「更多」。
-    Component.onCompleted: syncExtensionOverflow()
     property int totalInlineLimit: 2
-    property var overflowEntries: []
-
-    function extMetaSource(item) {
-        // 宿主 mountInto 会在扩展根外面套一层 Item；元数据要从最内层根上取。
-        var current = item
-        for (var depth = 0; depth < 4 && current; ++depth) {
-            if (current.iconSource !== undefined || current.tooltip !== undefined
-                    || current.label !== undefined || current.description !== undefined)
-                return current
-            var kids = current.children
-            if (!kids || kids.length === 0)
-                break
-            current = kids[0]
-        }
-        return item
-    }
-
-    function extString(item, keys) {
-        var source = extMetaSource(item)
-        for (var i = 0; i < keys.length; ++i) {
-            var value = source ? source[keys[i]] : undefined
-            if (typeof value === "string" && value.length > 0)
-                return value
-        }
-        return ""
-    }
-
-    function extDescription(item) {
-        var source = extMetaSource(item)
-        if (!source)
-            return ""
-        var value = source.description !== undefined ? source.description : source.subtitle
-        return typeof value === "string" ? value : ""
-    }
-
-    function syncExtensionOverflow() {
-        if (!extDockRow || !actionRow)
-            return
-
-        // 官方按钮参与计数，但绝不进溢出菜单；扩展入口按剩余名额内联。
-        var officialCount = 0
-        var rowChildren = actionRow.children
-        for (var r = 0; r < rowChildren.length; ++r) {
-            if (rowChildren[r] && rowChildren[r].officialAction === true)
-                ++officialCount
-        }
-        var inlineExtLimit = Math.max(0, totalInlineLimit - officialCount)
-
-        var overflow = []
-        var fixedOverflow = []   // 固定放在「更多」里的内置入口（alwaysOverflow），排在扩展入口之后
-        var children = extDockRow.children
-        var extensionIndex = 0
-        for (var i = 0; i < children.length; ++i) {
-            var child = children[i]
-            if (!child)
-                continue
-            if (child.alwaysOverflow === true) {   // 固定溢出：不进首屏，也不占扩展名额
-                child.visible = false
-                fixedOverflow.push({
-                    item: child,
-                    iconSource: extString(child, ["iconSource", "icon", "source"]),
-                    label: extString(child, ["tooltip", "label", "text", "title"]),
-                    description: extDescription(child)
-                })
-                continue
-            }
-            if (child.officialAction === true) {   // 官方入口：不参与扩展溢出
-                child.visible = true
-                continue
-            }
-            if (extensionIndex++ < inlineExtLimit) {
-                child.visible = true
-                continue
-            }
-            child.visible = false
-            overflow.push({
-                item: child,
-                iconSource: extString(child, ["iconSource", "icon", "source"]),
-                label: extString(child, ["tooltip", "label", "text", "title"]),
-                description: extDescription(child)
-            })
-        }
-
-        // 溢出菜单 = 被挤出的扩展入口 + 固定溢出的内置入口（顺序：扩展在前、内置在后）。
-        overflowEntries = overflow.concat(fixedOverflow)
-    }
 
     // 扩展停靠位：宿主（SessionBar）在 Component.onCompleted 里登记为 "sessionBar.extDock"。
     // 仍是一个 Row（位置器）⇒ 扩展注入的按钮自动排在末尾，扩展不用写 x/y。
     property alias extDock: extDockRow
+    property alias actionRow: actionRow
 
     implicitHeight: 44
 
@@ -174,7 +88,6 @@ Item {
         Row {   // 扩展入口：没有扩展注入时宽度为 0（见 EXTENSION_DEV.zh-CN.md §11.3）
             id: extDockRow
             spacing: 0
-            onChildrenChanged: root.syncExtensionOverflow()
 
             FooterIconButton {
                 alwaysOverflow: true

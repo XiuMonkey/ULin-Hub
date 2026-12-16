@@ -23,7 +23,7 @@ Item {
     property var fontFallbacks: ["Consolas", "Courier New", "Microsoft YaHei UI"]
     property int fontSize: 13
     property int lineHeight: Math.round(fontSize * 1.35)
-    property bool darkTheme: true   // 主题：终端默认前景/背景 + ANSI 16 色（"dark"/"light" 各一套）
+    property bool darkTheme: true   // 主题：默认前景/背景由视图选；ANSI 16 色表由 TerminalVtModel 按同一主题切换
     property bool cursorBlink: true   // 光标闪烁
 
     // 面板尺寸算出来的网格。
@@ -43,9 +43,6 @@ Item {
         text: "M"
     }
 
-    // ANSI 16 色默认表（索引语义固定；宿主主题的现行值在 TerminalPanel，两份是有意的）
-    readonly property var ansiDark: ["#000000", "#CD3131", "#0DBC79", "#E5E510", "#2472C8", "#BC3FBC", "#11A8CD", "#E5E5E5", "#666666", "#F14C4C", "#23D18B", "#F5F543", "#3B8EEA", "#D670D6", "#29B8DB", "#FFFFFF"]
-    readonly property var ansiLight: ["#000000", "#CD3131", "#00BC00", "#949800", "#0451A5", "#BC05BC", "#0598BC", "#555555", "#666666", "#CD3131", "#14CE14", "#B5BA00", "#0451A5", "#BC05BC", "#0598BC", "#A5A5A5"]
     readonly property color defaultFg: darkTheme ? "#E5E5E5" : "#333333"
     readonly property color defaultBg: darkTheme ? "#000000" : "#F7F7F7"
     readonly property color selectionBg: darkTheme ? "#264F78" : "#ADD6FF"
@@ -85,12 +82,6 @@ Item {
 
     function rgbOf(value) {
         return "#" + ("000000" + (value >>> 0).toString(16)).slice(-6)   // 0xRRGGBB → "#rrggbb"
-    }
-
-    // 索引色查表；越界回退到默认前景色
-    function paletteColor(index) {
-        var table = darkTheme ? ansiDark : ansiLight
-        return (index >= 0 && index < table.length) ? table[index] : root.defaultFg
     }
 
     function reloadRows(first, last) {   // 重新取一段行（含越界钳制）。整屏重画时 first=0/last=rows-1
@@ -200,35 +191,6 @@ Item {
         onTriggered: root.cursorOn = !root.cursorOn
     }
 
-    // 键盘编码：可打印 ASCII 按 text 发，特殊键/组合键走 Qt 键盘表，最后统一把字节交给桥
-    function handleKey(key, text, modifiers) {
-        if (!root.model)
-            return
-
-        root.model.scrollToBottom()
-
-        var mods = 0
-        if (modifiers & Qt.ShiftModifier) mods |= 1
-        if (modifiers & Qt.AltModifier) mods |= 2
-        if (modifiers & Qt.ControlModifier) mods |= 4
-
-        var isPlainText = (modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) === 0
-        var first = text.length > 0 ? text.charCodeAt(0) : -1
-        var isAsciiPrintable = isPlainText && text.length === 1 && first >= 0x20 && first <= 0x7e
-
-        if (isAsciiPrintable) {
-            // ⚠️ 可打印 ASCII **必须按 text 发**，不能按 key：Qt 的 QKeyEvent::key 对字母永远是
-            // 大写码点（Qt::Key_A = 'A'），小写/大小写与符号全靠 text。按 key 发的话敲 a 会得到 A。
-            root.model.typeText(text)
-        } else {
-            root.model.sendQtKey(key, mods)   // 特殊键（方向/编辑/翻页/功能键）、Ctrl 组合、以及非 ASCII 之外的兜底都走键盘表
-            if (isPlainText && text.length > 0 && first > 0x7f)   // 非 ASCII 文本（中文/IME 提交的串）：sendQtKey 刻意只认 ASCII，这里补发一次
-                root.model.typeText(text)
-        }
-
-        Terminal.flushInput(root.blockId)   // 把模型攒好的字节交给桥（→ TerminalSession::writeBytes → terminal/write 或扩展后端）
-    }
-
     // 键盘入口：本视图独占焦点，事件才会到这里；**必须 accepted = true**，
     // 否则未处理的按键会继续往父链走（宿主快捷键/页面导航会把它吞掉，表现为"敲了没反应"）。
     Keys.onPressed: (event) => {
@@ -244,7 +206,8 @@ Item {
             return
         }
         event.accepted = true
-        root.handleKey(event.key, event.text, event.modifiers)
+        root.model.handleKey(event.key, event.text, event.modifiers)   // 键盘编码全在 TerminalVtModel::handleKey
+        Terminal.flushInput(root.blockId)   // 把模型攒好的字节交给桥（→ TerminalSession::writeBytes → terminal/write 或扩展后端）
     }
 
     // 失焦只记一条日志：Keys 只在有焦点时投递，真正的手段是 grabFocus()，别静默（用户报障时第一眼就能看出来）。

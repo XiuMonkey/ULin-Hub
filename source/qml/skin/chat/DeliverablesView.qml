@@ -7,6 +7,7 @@ Item {
     id: root
 
     property var items: []
+    signal openRequested(string path)
     readonly property int columns: root.width >= 460 ? 2 : 1
 
     visible: items.length > 0
@@ -98,7 +99,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Hub.openSkillPath(modelData.path)
+                    onClicked: root.openRequested(modelData.path)
                 }
             }
         }

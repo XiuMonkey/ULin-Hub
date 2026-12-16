@@ -1,5 +1,5 @@
-// 会话目标条（goal 投影）：DSH Web 的 GoalBar 同款位置——输入框上方一条 36px 的紧凑条。
-// 状态来自持久化 goal 投影；暂停/恢复、编辑目标、删除目标都走 goals/* API，投影回来后再刷新。
+// 会话目标条视觉件：DSH Web 的 GoalBar 同款位置——输入框上方一条 36px 的紧凑条。
+// 状态由 basic/chat/GoalDock.qml 传入；交互只发信号，不直接执行目标动作。
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -9,20 +9,15 @@ import "../../widgets"
 Item {
     id: root
 
-    readonly property var goal: Hub.goal || ({})
-
-    // DSH 的 GoalBar 不渲染 complete：完成后目标条直接消失。
-    readonly property bool hasGoal: goal.id !== undefined && goal.phase !== "complete"
-    readonly property string phaseText: {
-        switch (goal.phase) {
-        case "active": return qsTrId("chat_goal_phase_active")
-        case "paused": return qsTrId("chat_goal_phase_paused")
-        case "blocked": return qsTrId("chat_goal_phase_blocked")
-        default: return ""
-        }
-    }
+    property var goal: ({})
+    property bool hasGoal: false
+    property string phaseText: ""
 
     property bool editing: false
+
+    signal toggleRequested()
+    signal clearRequested()
+    signal editSubmitted(string text)
 
     implicitHeight: hasGoal ? bar.height : 0
 
@@ -36,7 +31,7 @@ Item {
         if (!root.editing)
             return
         root.editing = false
-        Hub.actOnGoal("edit", editField.text)
+        root.editSubmitted(editField.text)
     }
 
     Rectangle {
@@ -154,7 +149,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Hub.actOnGoal(root.goal.phase === "active" ? "pause" : "resume")
+                    onClicked: root.toggleRequested()
                 }
 
                 ToolTip.visible: pauseMouse.containsMouse
@@ -218,7 +213,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Hub.actOnGoal("clear")
+                    onClicked: root.clearRequested()
                 }
 
                 ToolTip.visible: clearMouse.containsMouse

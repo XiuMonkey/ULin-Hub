@@ -21,12 +21,6 @@ Item {
     // 所以由 Terminal.bindBackend 在每次同步时接上，另有低频轮询兜底（见 syncBackend 的注释）。
     readonly property var backend: HostUi.blockBackend("terminal")
 
-    // ANSI 16 色（索引语义固定）：与 TerminalView 内置的默认表同值（两份是有意的 —— 视图那份是
-    // "没有宿主时的默认"，这份是"宿主主题的现行值"）。
-    // ⚠️ 单行数组：QML 的 JS 对 `[` 换行按语句结束处理（ASI），多行字面量是语法错。
-    readonly property var ansiDark: ["#000000", "#CD3131", "#0DBC79", "#E5E510", "#2472C8", "#BC3FBC", "#11A8CD", "#E5E5E5", "#666666", "#F14C4C", "#23D18B", "#F5F543", "#3B8EEA", "#D670D6", "#29B8DB", "#FFFFFF"]
-    readonly property var ansiLight: ["#000000", "#CD3131", "#00BC00", "#949800", "#0451A5", "#BC05BC", "#0598BC", "#555555", "#666666", "#CD3131", "#14CE12", "#B5BA00", "#0451A5", "#BC05BC", "#0598BC", "#A5A5A5"]
-
     // 后端缝：页面时代是 registerOn(channel, backend)，自绘路径改走 Terminal.bindBackend（幂等，可反复调）。
     // HostUi 没有"后端变了"的信号，而扩展可能晚于面板登记、也可能运行期被卸载 ⇒ 用低频轮询兜底：
     // 一次调用只是两次哈希查找，1 秒一次可以忽略。
@@ -48,6 +42,7 @@ Item {
         }
         root.syncBackend()   // 先接后端缝：接上之后会话只吃后端的帧、不再去引擎建终端
         view.model = Terminal.bindView(root.blockId)
+        root.pushTheme()
 
         // 有扩展后端时，引擎那条路（terminal/environment → create）不该跑：不调 start。
         // ⚠️ 扩展登记可能比本面板晚 ~0.2s，那时这里读到 null，start() 照旧跑一次（内置引擎）；
@@ -69,7 +64,7 @@ Item {
     // 这里只需把 ANSI 调色板重设一次：libvterm 是把"索引色"落成 RGB 存进格子的，换了表要重放。
     function pushTheme() {
         if (view.model !== null)
-            view.model.setAnsiPalette(Theme.isDark ? ansiDark : ansiLight)
+            view.model.setAnsiTheme(Theme.isDark)
     }
 
     onBlockIdChanged: bind()
@@ -188,7 +183,6 @@ Item {
 
                     Component.onCompleted: {
                         root.bind()
-                        root.pushTheme()
                     }
 
                     Component.onDestruction: {

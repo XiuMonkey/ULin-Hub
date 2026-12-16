@@ -430,7 +430,6 @@ Item {
                 peerRootTitle: Hub.peerRootTitle || ""
                 subagentCount: Hub.subagentCount || 0
                 subagentRunning: Hub.subagentRunning === true
-                jobItems: Hub.jobs || []
                 jobCount: Hub.jobCount || 0
                 jobRunning: Hub.jobRunning === true
                 onPeerSelected: (sessionId) => Hub.selectSession(sessionId)
@@ -505,7 +504,7 @@ Item {
                 anchors.bottomMargin: 0
                 height: item ? item.implicitHeight : 0
                 active: Hub.questionActive || Hub.approvalActive
-                source: Style.url("skin/chat/InteractionPanel.qml")
+                source: "../chat/InteractionPanel.qml"
             }
 
             // 任务区与输入框的间距：两块都不显示时不留空，避免消息列表下沿凭空多出间距。
@@ -521,7 +520,7 @@ Item {
                 anchors.bottomMargin: 0
                 height: item ? item.implicitHeight : 0
                 active: Hub.goal.phase !== undefined && Hub.goal.phase !== "complete"
-                source: Style.url("skin/chat/GoalDock.qml")
+                source: "../chat/GoalDock.qml"
             }
 
             // 会话任务清单（todo 投影）：跟 DSH Web 一样贴在输入框上方；有任务时才创建。
@@ -534,7 +533,7 @@ Item {
                 anchors.bottomMargin: conversationCard.taskAreaActive ? 4 : 0
                 height: item ? item.implicitHeight : 0
                 active: Hub.todos.length > 0
-                source: Style.url("skin/chat/TodoDock.qml")
+                source: "../chat/TodoDock.qml"
             }
 
             Loader {

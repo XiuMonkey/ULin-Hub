@@ -1,4 +1,4 @@
-﻿// 顺序：日志 → 外观设置 → 翻译 → 主题（释放风格包 + 读 palette）→ 原生窗口过滤器 →
+// 顺序：日志 → 外观设置 → 翻译 → 主题（释放风格包 + 读 palette）→ 原生窗口过滤器 →
 // 风格包/QML token → 会话数据面 → 注册 QML 单例 → 装载 qrc:/qml/Main.qml。
 
 #include "common/settings/ClientSettings.h"
@@ -21,6 +21,7 @@
 #include "common/session/SessionListModel.h"
 #include "common/settings/SettingsController.h"
 #include "common/shell/PanelBarDockModel.h"
+#include "qmlbridge/BrowserBridge.h"
 #include "qmlbridge/FileBrowserBridge.h"
 #include "qmlbridge/UrlInputBridge.h"
 #include "common/agent/ToolsFilter.h"
@@ -162,6 +163,7 @@ int main(int argc, char* argv[])
 
 	// 地址栏输入规范化（纯字符串规则在 common/util/UrlInput）：QML 侧 UrlInput.normalize(text)
 	qmlRegisterSingletonInstance("ULinHub", 1, 0, "UrlInput", &UrlInputBridge::instance());
+	qmlRegisterSingletonInstance("ULinHub", 1, 0, "WebBrowser", &BrowserBridge::instance());
 
 	// 面板栏的块（页签）列表：QML 侧 PanelBarDock.open/close/activate/showHome + Repeater { model: PanelBarDock }
 	qmlRegisterSingletonInstance("ULinHub", 1, 0, "PanelBarDock", &PanelBarDockBridge::instance());
@@ -197,6 +199,8 @@ int main(int argc, char* argv[])
 		QStringLiteral("由 Hub.commands 提供，不要在 QML 里创建"));
 	qmlRegisterUncreatableType<ExtensionsBridge>("ULinHub", 1, 0, "ExtensionsBridge",
 		QStringLiteral("由 Hub.extensions 提供，不要在 QML 里创建"));
+	qmlRegisterUncreatableType<SessionFooterBridge>("ULinHub", 1, 0, "SessionFooterBridge",
+		QStringLiteral("由 Hub.sessionFooter 提供，不要在 QML 里创建"));
 
 	const QString mainQml = StyleResolver::instance().url(QStringLiteral("Main.qml"));
 

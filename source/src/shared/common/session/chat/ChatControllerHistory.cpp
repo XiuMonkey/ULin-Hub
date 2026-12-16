@@ -497,6 +497,46 @@ void ChatController::actOnGoal(const QString& action, const QString& objective)
 		});
 }
 
+QVariantMap ChatController::todoSummary() const
+{
+	int done = 0;
+	int active = 0;
+	for (const QVariant& value : m_todos) {
+		const QString status = value.toMap().value(QStringLiteral("status")).toString();
+		if (status == QLatin1String("completed"))
+			++done;
+		else if (status == QLatin1String("in_progress"))
+			++active;
+	}
+	const int pending = m_todos.size() - done - active;
+	QStringList parts;
+	if (done > 0)
+		parts.append(qtTrId("chat_todos_done_fmt").arg(done));
+	if (active > 0)
+		parts.append(qtTrId("chat_todos_active_fmt").arg(active));
+	if (pending > 0)
+		parts.append(qtTrId("chat_todos_pending_fmt").arg(pending));
+
+	QVariantMap summary;
+	summary.insert(QStringLiteral("doneCount"), done);
+	summary.insert(QStringLiteral("activeCount"), active);
+	summary.insert(QStringLiteral("pendingCount"), pending);
+	summary.insert(QStringLiteral("progressText"), parts.join(QStringLiteral(" · ")));
+	return summary;
+}
+
+QString ChatController::goalPhaseText() const
+{
+	const QString phase = m_goal.value(QStringLiteral("phase")).toString();
+	if (phase == QLatin1String("active"))
+		return qtTrId("chat_goal_phase_active");
+	if (phase == QLatin1String("paused"))
+		return qtTrId("chat_goal_phase_paused");
+	if (phase == QLatin1String("blocked"))
+		return qtTrId("chat_goal_phase_blocked");
+	return QString();
+}
+
 void ChatController::applyProjections(int asOfSeq, const QJsonObject& values)
 {
 	// higher-seq-wins：seq 更小的帧丢弃

@@ -17,6 +17,9 @@
         <file>basic/trace/TraceView.qml</file>
         <file>basic/chat/ModelSelectorChip.qml</file>
         <file>basic/chat/UlinCoreModelChip.qml</file>
+        <file>basic/chat/InteractionPanel.qml</file>
+        <file>basic/chat/TodoDock.qml</file>
+        <file>basic/chat/GoalDock.qml</file>
         <file>basic/extensions/ExtensionManagerPage.qml</file>
         <file>basic/plugins/PluginMarketPage.qml</file>
         <file>basic/account/AccountPage.qml</file>
@@ -54,6 +57,7 @@
         <file>basic/panel/filebrowser/ImageTransformBar.qml</file>
         <file>basic/panel/filebrowser/OfficePreviewPane.qml</file>
         <file>basic/session/SessionBar.qml</file>
+        <file>basic/session/SessionFooter.qml</file>
         <file>basic/topbar/EntryChip.qml</file>
         <!-- 主智能体 → 子智能体的标题页签行（点标题切会话） -->
         <file>basic/topbar/PeerTabs.qml</file>
@@ -107,9 +111,9 @@
         <file>widgets/Card.qml</file>
         <file>widgets/Collapsible.qml</file>
         <!-- ULin Core 设置页共用的表单控件（输入框 / 下拉 / 勾选） -->
-        <file>skin/settings/UlinCoreField.qml</file>
-        <file>skin/settings/UlinCoreComboBox.qml</file>
-        <file>skin/settings/UlinCoreCheckBox.qml</file>
+        <file>widgets/UlinCoreField.qml</file>
+        <file>widgets/UlinCoreComboBox.qml</file>
+        <file>widgets/UlinCoreCheckBox.qml</file>
         <file>widgets/IconButton.qml</file>
         <!-- 单色 SVG 图标载体（会话栏新图标全部走它；qrc 资源在 assets/resources/ulinhub.qrc） -->
         <file>widgets/LineIcon.qml</file>

@@ -17,19 +17,7 @@ Item {
     id: root
 
     property var segments: []
-    // 最后一段 reply 是最终输出；流式期间它的正文走 replyTail，提交后回落到 segments。
-    readonly property int finalReplyIndex: {
-        var index = -1
-        var segs = root.segments || []
-        for (var i = 0; i < segs.length; ++i) {
-            // ⚠️ 不能按 text 非空过滤：流式期间 C++ 会先补一个**空 reply 占位段**，
-            // 正文写到 replyTail 里。过滤掉空段会让 finalReplyIndex 指向上一段（或 -1），
-            // 于是 replyTail 挂不到这个占位块上 ⇒ 正文整轮都不流式，直到 turn/end 落段才一次性出现。
-            if (segs[i].type === "reply")
-                index = i
-        }
-        return index
-    }
+    property var blocks: []
     // 仅最终 reply 的流式尾文本；thinking/tool 不走这里。
     property string replyTail: ""
 
@@ -45,7 +33,12 @@ Item {
         return bs.length > 0 && bs[bs.length - 1].kind === "process"
     }
     property var deliverables: []
-    property var usage: ({})
+    property string copyText: ""
+    property string replyCopyText: ""
+    property bool hasCopyText: false
+    property string usageSummaryText: ""
+    property bool hasUsage: false
+    property var usageRows: []
 
     // 整轮耗时（turn 结束后由 C++ 写入 model 的 durationText）；空串时操作条只显示复制/用量。
     property string durationText: ""
@@ -54,50 +47,17 @@ Item {
     property string liveElapsedText: ""
     readonly property int actionBarHeight: 26
 
-    readonly property bool hasCopyText: {
-        var segs = root.segments || []
-        for (var i = 0; i < segs.length; ++i) {
-            if (segs[i] && segs[i].type === "reply"
-                && segs[i].text && String(segs[i].text).length > 0)
-                return true
-        }
-        return root.replyTail.length > 0
-    }
-
-    readonly property bool hasUsage: {
-        var u = root.usage || ({})
-        return Number(u.inputTokens || 0) + Number(u.outputTokens || 0)
-            + Number(u.cacheReadTokens || 0) + Number(u.cacheWriteTokens || 0)
-            + Number(u.reasoningTokens || 0) > 0
-    }
-
     readonly property bool actionsVisible: !root.streaming
         && (root.hasCopyText || root.hasUsage || root.durationText.length > 0)
 
-    // 复制全文优先取 reply 段，没有 reply 时退回所有段。
-    // 按需拼一次，不做成绑定：流式期间 replyTail 每 33ms 变一次，绑定会把整段文本反复重建。
-    function collectCopyText() {
-        var replies = []
-        var all = []
-        var segs = root.segments || []
-        for (var i = 0; i < segs.length; ++i) {
-            var text = (i === root.finalReplyIndex && root.replyTail.length > 0)
-                ? root.replyTail
-                : (segs[i] && segs[i].text ? String(segs[i].text) : "")
-            if (text.length === 0)
-                continue
-            all.push(text)
-            if (segs[i].type === "reply")
-                replies.push(text)
-        }
-        return (replies.length > 0 ? replies : all).join("\n\n")
-    }
+    signal quoteRequested(string text)
+    signal linkOpenRequested(string url)
+    signal deliverableOpenRequested(string path)
 
     function copyAll() {
-        var text = root.collectCopyText()
-        if (text.length === 0)
+        if (root.copyText.length === 0)
             return
-        clipboardHelper.text = text
+        clipboardHelper.text = root.copyText
         clipboardHelper.selectAll()
         clipboardHelper.copy()
         clipboardHelper.deselect()
@@ -105,45 +65,12 @@ Item {
 
     // 底部按钮只复制正文（reply 段），不把思考/工具过程带出去。
     function copyReplyOnly() {
-        var replies = []
-        var segs = root.segments || []
-        for (var i = 0; i < segs.length; ++i) {
-            if (!segs[i] || segs[i].type !== "reply")
-                continue
-            var text = (i === root.finalReplyIndex && root.replyTail.length > 0)
-                ? root.replyTail
-                : (segs[i].text ? String(segs[i].text) : "")
-            if (text.length > 0)
-                replies.push(text)
-        }
-        if (replies.length === 0)
+        if (root.replyCopyText.length === 0)
             return
-        clipboardHelper.text = replies.join("\n\n")
+        clipboardHelper.text = root.replyCopyText
         clipboardHelper.selectAll()
         clipboardHelper.copy()
         clipboardHelper.deselect()
-    }
-
-    function usageNumber(key) {
-        var u = root.usage || ({})
-        return Math.max(0, Number(u[key] || 0))
-    }
-
-    function formatCompact(n) {
-        var value = Math.max(0, Math.round(Number(n) || 0))
-        if (value >= 1000000000)
-            return (value / 1000000000).toFixed(1).replace(/\.0$/, "") + "B"
-        if (value >= 1000000)
-            return (value / 1000000).toFixed(1).replace(/\.0$/, "") + "M"
-        if (value >= 1000)
-            return (value / 1000).toFixed(1).replace(/\.0$/, "") + "k"
-        return String(value)
-    }
-
-    function formatFull(n) {
-        // 不用 toLocaleString：部分 Qt QML 环境会把大数渲染成 1e+06。
-        var text = Math.max(0, Math.round(Number(n) || 0)).toFixed(0)
-        return text.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
     }
 
     // 右键菜单「复制」：把拖选中的文字写进剪贴板（与 Ctrl+C 同一份内容）。
@@ -251,40 +178,6 @@ Item {
         root.expandedKeys = next
     }
 
-    // 把 segments 切成正文块 / 过程块，顺序严格保持 segments 的原始顺序
-    readonly property var blocks: {
-        var out = []
-        var segs = root.segments || []
-        var lastReply = root.finalReplyIndex
-        var i = 0
-        while (i < segs.length) {
-            if (segs[i].type === "reply") {
-                // 空 reply 是流式占位/收尾残留，不构成正文，也不能切断过程组。
-                // 唯一的例外：它就是"最终 reply"且正在流式（replyTail 有内容）——这时它就是正文块。
-                if (String(segs[i].text || "").length === 0
-                        && !(i === lastReply && root.replyTail.length > 0)) {
-                    i += 1
-                    continue
-                }
-                // 按真实 segment 顺序排列；最终 reply 不压到底部，否则“正文 → 思考/工具”
-                // 会被重排成“思考/工具 → 正文”，与流式输出顺序不一致。
-                out.push({ kind: "reply", part: segs[i], start: i, count: 1, members: [],
-                           final: i === lastReply })
-                i += 1
-                continue
-            }
-            // 过程组 = 一段连续的非正文段（思考与工具同组，reply 是组与组的分界）。
-            var start = i
-            var members = []
-            while (i < segs.length && segs[i].type !== "reply") {
-                members.push({ seg: segs[i], abs: i })
-                i += 1
-            }
-            out.push({ kind: "process", part: null, start: start, count: members.length, members: members })
-        }
-        return out
-    }
-
     readonly property bool hasProcessBlocks: {
         var bs = root.blocks
         for (var i = 0; i < bs.length; ++i) {
@@ -302,70 +195,6 @@ Item {
     onStreamingChanged: {
         if (!root.streaming && root.hasProcessBlocks)
             root.expandKey("turn")
-    }
-
-    // 组内出现过思考 ⇒ 「已完成分析」（思考与工具同组，标题按分析算）；
-    // 只有工具的组才叫「执行了命令」。
-    function groupActivity(start, count) {
-        var hasTool = false
-        for (var i = start; i < start + count; ++i) {
-            var type = root.segments[i] ? root.segments[i].type : ""
-            if (type === "thinking")
-                return "think"
-            if (type === "toolCall" || type === "toolResult")
-                hasTool = true
-        }
-        return hasTool ? "tool" : "think"
-    }
-
-    // 折叠摘要取正文第一行；流式中改取最近一个已完成段落的首行，并去掉 Markdown 强调符号。
-    function firstLine(text) {
-        if (!text)
-            return ""
-        var newline = text.indexOf("\n")
-        return newline === -1 ? text : text.substring(0, newline)
-    }
-
-    function latestParagraphFirstLine(text) {
-        if (!text)
-            return ""
-        var separator = /\r?\n(?:[\t ]*\r?\n)+/g   // 空行分段
-        var summary = ""
-        var paragraphStart = 0
-        while (true) {
-            var match = separator.exec(text)
-            var paragraphEnd = match ? match.index : text.length
-            var chunk = text.substring(paragraphStart, paragraphEnd)
-            var newline = chunk.indexOf("\n")
-            if (newline !== -1) {   // 段内已有换行 ⇒ 该段首行算"写完"
-                var candidate = chunk.substring(0, newline).trim()
-                if (candidate !== "")
-                    summary = candidate
-            }
-            if (!match)
-                return summary
-            paragraphStart = match.index + match[0].length
-        }
-        return summary
-    }
-
-    function thinkingSummary(text, running) {
-        var line = running ? root.latestParagraphFirstLine(text) : root.firstLine(text)
-        return line.replace(/\*\*/g, "")
-    }
-
-    // 工具调用摘要：取结果分隔符之前的参数，压成单行并去掉最外层花括号。
-    function toolArgsSummary(text) {
-        if (!text)
-            return ""
-        var marker = "\n\n--- 结果 ---\n"
-        var cut = text.indexOf(marker)
-        var args = (cut === -1 ? text : text.substring(0, cut)).trim()
-        if (args.charAt(0) === "{")
-            args = args.substring(1)
-        if (args.length > 0 && args.charAt(args.length - 1) === "}")
-            args = args.substring(0, args.length - 1)
-        return args.replace(/\s+/g, " ").trim()
     }
 
     // 共享九宫格阴影：只采样一张 160×160 的阴影图，不再给每个气泡建 MultiEffect 离屏纹理。
@@ -446,7 +275,7 @@ Item {
 
                         readonly property bool isTail: root.streaming
                             && (block.blockData.start + block.blockData.count) === root.segments.length
-                        readonly property string activity: root.groupActivity(block.blockData.start, block.blockData.count)
+                        readonly property string activity: block.blockData.activity || "think"
                         controlled: true
                         expanded: root.isGroupExpanded(block.index)
                         onToggled: root.toggleGroup(block.index)
@@ -489,18 +318,9 @@ Item {
                                     iconKind: isThinking ? "think" : "tool"
                                     running: isTail
 
-                                    // 没有工具到动作名的映射表，直接用工具名占同一格。
-                                    // ACP 的 tool title 有时是一整条命令（账本里确实存在
-                                    // name="`pwd && ls ...`" 这种），折叠行只有一行高，
-                                    // 不截断就会横向溢出盖住相邻行；正文有内滚，不受影响。
-                                    readonly property string rawTitle: isThinking
-                                        ? qsTrId("chat_thinking_title")
-                                        : (seg.type === "toolCall" ? seg.toolName
-                                                                   : qsTrId("chat_tool_result_label"))
-                                    title: rawTitle.length > 64 ? rawTitle.slice(0, 64) + "…" : rawTitle
-                                    summary: isThinking
-                                        ? root.thinkingSummary(seg.text, isTail)
-                                        : root.toolArgsSummary(seg.text)
+                                    // 标题与折叠摘要由 MessageListModel 预先算好，skin 只绑定。
+                                    title: member.seg ? member.seg.title : ""
+                                    summary: member.seg ? member.seg.summary : ""
                                     keepSummaryWhenExpanded: !isThinking   // 工具行展开后仍保留摘要
                                     maxBodyHeight: isThinking ? 400 : 260   // 限高落在成员正文，过程组不限高
 
@@ -542,7 +362,7 @@ Item {
                     readonly property var replyParts: (blockData.kind === "reply")
                         ? (replyTailActive
                             ? root.replyTailParts
-                            : (blockData.part.parts || []))
+                            : ((root.segments[blockData.start] || {}).parts || []))
                         : []
 
                     Repeater {
@@ -574,6 +394,7 @@ Item {
                                 language: visible ? part.partData.language : ""
                                 code: visible ? part.partData.text : ""
                                 html: visible ? part.partData.html : ""
+                                onOpenLinkRequested: (url) => root.linkOpenRequested(url)
                             }
                         }
                     }
@@ -583,6 +404,7 @@ Item {
                         visible: block.replyTailActive && block.replyParts.length === 0
                         width: block.width
                         text: block.replyTailActive ? root.replyTail : ""
+                        onOpenLinkRequested: (url) => root.linkOpenRequested(url)
                         selectionHub: root.selectionHub
                     }
                 }
@@ -590,7 +412,8 @@ Item {
 
             DeliverablesView {
                 width: inner.width
-                items: root.deliverables
+        items: root.deliverables
+        onOpenRequested: (path) => root.deliverableOpenRequested(path)
 
                 // 产物只在整轮输出结束后出现：present 是在回合中间调用的，事件会先到；
                 // 流式期间先压住，避免卡片抢在正文/流式尾巴前面。
@@ -641,7 +464,7 @@ Item {
                 }
 
                 ToolTip.visible: actionCopyMouse.containsMouse
-                ToolTip.text: "复制正文"
+                ToolTip.text: qsTrId("chat_copy_reply")
             }
 
             Item {
@@ -670,8 +493,7 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "↑" + root.formatCompact(root.usageNumber("inputTokens"))
-                            + "  ↓" + root.formatCompact(root.usageNumber("outputTokens"))
+                        text: root.usageSummaryText
                         color: Theme.color.textTertiary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.small
@@ -731,14 +553,7 @@ Item {
             }
 
             Repeater {
-                model: [
-                    { label: "输入", key: "inputTokens" },
-                    { label: "输出", key: "outputTokens" },
-                    { label: "缓存读取", key: "cacheReadTokens" },
-                    { label: "缓存写入", key: "cacheWriteTokens" },
-                    { label: "推理", key: "reasoningTokens" },
-                    { label: "合计", key: "totalTokens" }
-                ]
+                model: root.usageRows
 
                 delegate: Item {
                     required property var modelData
@@ -757,7 +572,7 @@ Item {
                     Text {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.formatFull(root.usageNumber(modelData.key))
+                        text: modelData.valueText
                         color: Theme.color.textSecondary
                         font.family: Theme.font.monoFamily || Theme.font.uiFamily
                         font.pixelSize: Theme.font.small
@@ -933,7 +748,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        Hub.quoteMessageText(root.capturedSelection)
+                        root.quoteRequested(root.capturedSelection)
                         copyMenu.close()
                     }
                 }

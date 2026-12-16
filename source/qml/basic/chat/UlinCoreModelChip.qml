@@ -38,7 +38,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.cfg.selectedModel.length > 0 ? root.cfg.selectedModel : "选择模型"
+                text: root.cfg.selectedModel.length > 0 ? root.cfg.selectedModel : qsTrId("model_select_placeholder")
                 color: menu.visible ? Theme.color.textPrimary : Theme.color.textSecondary
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption

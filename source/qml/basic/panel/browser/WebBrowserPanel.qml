@@ -17,7 +17,7 @@ Item {
 
     // 应用视图 = 扩展的 harness 页面（打开时 URL 带 chrome=0，见 SupporterPlugin::openHarnessView）。
     // 只判这个标记、不判回环端口/路径：宿主不该知道扩展的服务与文件布局，扩展换服务这里也不用改。
-    property bool appView: false
+    readonly property bool appView: WebBrowser.isAppView(view.url.toString())
 
     // 由 PanelBarDock 注入的稳定块 id：网页块离开/回附后据此把当前地址写回模型。
     property string blockId: ""
@@ -27,26 +27,8 @@ Item {
     property int pageThemeMode: -1
     readonly property bool pageDark: pageThemeMode < 0 ? Theme.isDark : pageThemeMode === 1
 
-    // 缩放档位：Chromium 自身可到 5 倍，这里收窄到面板宽度真正用得上的范围（25%–300%）。
-    readonly property real zoomMin: 0.25
-    readonly property real zoomMax: 3.0
-
     // 地址也可由外部给：PanelBarDock 把 activeViewUrl 活绑到 startUrl，切块/换面板时由这条 handler 真正导航（手输仍走 navigate）。
     onStartUrlChanged: openExternal(startUrl)
-
-    // 按真实页面 URL 判定"要不要画地址栏"；写成函数而非绑定表达式，便于在 onUrlChanged 里显式调用。
-    function syncChrome() {
-        appView = view.url.toString().indexOf("chrome=0") >= 0
-    }
-
-    function persistCurrentUrl() {
-        if (blockId.length === 0)
-            return
-        const current = view.url.toString()
-        if (current.length === 0)
-            return
-        PanelBarDock.setBlockUrl(blockId, current)
-    }
 
     function navigate(text) {
         // 输入规整（判 scheme / 补 https:// / 拼搜索词 / 百分号编码）在 C++ 的 UrlInput 单例（source/src/common/util/UrlInput.cpp）；
@@ -66,16 +48,6 @@ Item {
         view.url = target
     }
 
-    // 所有缩放入口（下栏按钮/拖动、以及日后新增的快捷方式）都经过这里，范围只有一处。
-    function setZoom(factor) {
-        view.zoomFactor = Math.max(zoomMin, Math.min(zoomMax, factor))
-    }
-
-    // 按档位走时先取整到 0.1，避免 1.0000001→0.9 这类浮点累积把百分比显示成 89%。
-    function stepZoom(delta) {
-        setZoom(Math.round((view.zoomFactor + delta) * 10) / 10)
-    }
-
     function togglePageTheme() {
         pageThemeMode = pageDark ? 0 : 1
     }
@@ -88,39 +60,7 @@ Item {
 
     // 右键「询问 Agent」：取光标下的元素 + 选区 + 页面文本，交给宿主推给 ulin-kit 并生成卡片。
     function askAgent(pos) {
-        const script = `(function(){
-            const cap = (value, limit) => (typeof value === "string" && value.length > limit)
-                ? value.slice(0, limit) : (value || "");
-            const el = document.elementFromPoint(${Math.round(pos.x)}, ${Math.round(pos.y)});
-            const sel = window.getSelection() ? window.getSelection().toString() : "";
-            function cssPath(node) {
-                if (!node || node.nodeType !== 1) return "";
-                const parts = [];
-                let cur = node;
-                while (cur && cur.nodeType === 1 && parts.length < 8) {
-                    let part = cur.tagName.toLowerCase();
-                    if (cur.id) { part += "#" + cur.id; parts.unshift(part); break; }
-                    if (cur.classList && cur.classList.length > 0)
-                        part += "." + Array.from(cur.classList).slice(0, 3).join(".");
-                    const parent = cur.parentElement;
-                    if (parent) part += ":nth-child(" + (Array.from(parent.children).indexOf(cur) + 1) + ")";
-                    parts.unshift(part);
-                    cur = parent;
-                }
-                return parts.join(" > ");
-            }
-            return {
-                url: location.href,
-                title: document.title,
-                selector: el ? cssPath(el) : "",
-                selectedText: sel,
-                text: cap(el ? el.innerText : "", 60000),
-                html: cap(el ? el.outerHTML : "", 60000),
-                pageText: cap(document.body ? document.body.innerText : "", 60000),
-                pageHtml: cap(document.documentElement ? document.documentElement.outerHTML : "", 60000)
-            };
-        })()`
-        view.runJavaScript(script, (result) => {
+        view.runJavaScript(WebBrowser.extractionScript(pos.x, pos.y), (result) => {
             if (result && typeof result === "object")
                 Hub.askBrowserContext(result)
         })
@@ -166,11 +106,11 @@ Item {
     Connections {
         target: view
         function onUrlChanged() {
-            root.persistCurrentUrl()
+            WebBrowser.persistBlockUrl(root.blockId, view.url.toString())
         }
         function onLoadingChanged(loadRequest) {
             if (loadRequest.status === WebEngineView.LoadSucceededStatus)
-                root.persistCurrentUrl()
+                WebBrowser.persistBlockUrl(root.blockId, view.url.toString())
         }
     }
 
@@ -209,7 +149,7 @@ Item {
                 IconButton {
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: view.loading ? "✕" : "⟳"
-                    tooltip: view.loading ? "停止" : "刷新"
+                    tooltip: view.loading ? qsTrId("browser_stop") : qsTrId("browser_reload")
                     onClicked: view.loading ? view.stop() : view.reload()
                 }
 
@@ -268,8 +208,6 @@ Item {
                 // forceDarkMode 是 Chromium 的自动暗色，只改渲染层，不改页面自身配色。
                 settings.forceDarkMode: root.pageDark
 
-                onUrlChanged: root.syncChrome()   // 页面地址一变就重判"这是不是应用视图"（扩展打开时带 chrome=0）
-
                 onContextMenuRequested: (request) => {
                     request.accepted = true   // 关掉 Qt 默认菜单，换成宿主自己的（里面加「询问 Agent」）
                     root.ctxPos = request.position
@@ -281,7 +219,6 @@ Item {
                 }
 
                 onLoadingChanged: (request) => {
-                    root.syncChrome()   // 重定向可能改 URL：每次加载状态变化都按真实 URL 重判一次
                     if (request.status !== WebEngineView.LoadSucceededStatus)
                         return
                     if (root.appView) {
@@ -340,9 +277,9 @@ Item {
                     glyph: "−"
                     glyphSize: 14
                     tooltip: qsTrId("browser_zoom_out")
-                    enabled: view.zoomFactor > root.zoomMin + 0.005
+                    enabled: view.zoomFactor > WebBrowser.zoomMin + 0.005
                     opacity: enabled ? 1 : 0.35
-                    onClicked: root.stepZoom(-0.1)
+                    onClicked: view.zoomFactor = WebBrowser.stepZoom(view.zoomFactor, -0.1)
                 }
 
                 // 比例：左右拖动微调（约 150px 走满一档），单击回到 100%。面板窄，按钮之外只有这一处手势位。
@@ -381,11 +318,11 @@ Item {
                             if (!zoomReadout.dragging && Math.abs(dx) < 4)
                                 return
                             zoomReadout.dragging = true
-                            root.setZoom(zoomReadout.pressZoom + dx / 150)
+                            view.zoomFactor = WebBrowser.clampZoom(zoomReadout.pressZoom + dx / 150)
                         }
                         onReleased: {
                             if (!zoomReadout.dragging)
-                                root.setZoom(1.0)
+                                view.zoomFactor = WebBrowser.clampZoom(1.0)
                             zoomReadout.dragging = false
                         }
                         onCanceled: zoomReadout.dragging = false
@@ -403,9 +340,9 @@ Item {
                     glyph: "+"
                     glyphSize: 14
                     tooltip: qsTrId("browser_zoom_in")
-                    enabled: view.zoomFactor < root.zoomMax - 0.005
+                    enabled: view.zoomFactor < WebBrowser.zoomMax - 0.005
                     opacity: enabled ? 1 : 0.35
-                    onClicked: root.stepZoom(0.1)
+                    onClicked: view.zoomFactor = WebBrowser.stepZoom(view.zoomFactor, 0.1)
                 }
             }
 
@@ -424,7 +361,7 @@ Item {
                     iconSource: "qrc:/ULinHub/icons/ui/theme.svg"
                     iconColor: root.pageDark ? Theme.color.accent
                         : (themeButton.hovered ? Theme.color.textPrimary : Theme.color.iconButtonText)
-                    tooltip: root.pageDark ? "网页深色（点击切到浅色）" : "网页浅色（点击切到深色）"
+                    tooltip: root.pageDark ? qsTrId("browser_page_dark_tip") : qsTrId("browser_page_light_tip")
                     onClicked: root.togglePageTheme()
                 }
 
@@ -446,7 +383,6 @@ Item {
     // 创建时带上外部地址，并立即同步一次地址栏可见性：startUrl 可能晚于 urlChanged 才绑上来，不补这一下会闪。
     Component.onCompleted: {
         openExternal(startUrl)
-        syncChrome()
     }
 
     // 右键菜单：宿主自绘（默认菜单已被 request.accepted 关掉），保留常用动作并加「询问 Agent」。
@@ -495,17 +431,17 @@ Item {
 
         // 菜单项：kind 交给 activate() 分发，enabled 由 WebEngine 的 editFlags 与导航状态决定。
         property var menuModel: [
-            { kind: "back", label: "后退", enabled: view.canGoBack },
-            { kind: "forward", label: "前进", enabled: view.canGoForward },
-            { kind: "reload", label: "刷新", enabled: true },
+            { kind: "back", label: qsTrId("browser_back"), enabled: view.canGoBack },
+            { kind: "forward", label: qsTrId("browser_forward"), enabled: view.canGoForward },
+            { kind: "reload", label: qsTrId("browser_reload"), enabled: true },
             { kind: "sep", separator: true },
-            { kind: "copy", label: "复制", enabled: (root.ctxEditFlags & ContextMenuRequest.CanCopy) !== 0 },
-            { kind: "paste", label: "粘贴", enabled: (root.ctxEditFlags & ContextMenuRequest.CanPaste) !== 0 },
-            { kind: "selectAll", label: "全选", enabled: (root.ctxEditFlags & ContextMenuRequest.CanSelectAll) !== 0 },
-            { kind: "copyLink", label: "复制链接", enabled: true, visible: root.ctxLinkUrl.length > 0 },
-            { kind: "viewSource", label: "查看源代码", enabled: true },
+            { kind: "copy", label: qsTrId("common_copy"), enabled: (root.ctxEditFlags & ContextMenuRequest.CanCopy) !== 0 },
+            { kind: "paste", label: qsTrId("browser_paste"), enabled: (root.ctxEditFlags & ContextMenuRequest.CanPaste) !== 0 },
+            { kind: "selectAll", label: qsTrId("browser_select_all"), enabled: (root.ctxEditFlags & ContextMenuRequest.CanSelectAll) !== 0 },
+            { kind: "copyLink", label: qsTrId("browser_copy_link"), enabled: true, visible: root.ctxLinkUrl.length > 0 },
+            { kind: "viewSource", label: qsTrId("browser_view_source"), enabled: true },
             { kind: "sep", separator: true },
-            { kind: "ask", label: "询问 Agent", enabled: true, accent: true }
+            { kind: "ask", label: qsTrId("browser_ask_agent"), enabled: true, accent: true }
         ]
 
         contentItem: Column {

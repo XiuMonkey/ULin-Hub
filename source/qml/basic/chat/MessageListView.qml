@@ -67,6 +67,25 @@ ListView {
             selectionOwner = null
         }
     }
+    function attachmentSource(attachmentId) {
+        return Hub.attachmentSource(attachmentId)
+    }
+    function quoteMessage(text) {
+        Hub.quoteMessageText(text)
+    }
+    function openBrowserContext(url, title) {
+        if (url.length === 0)
+            return
+        PanelBarDock.openUrl(url, title.length > 0 ? title : url)
+        Hub.openPanelBar()
+    }
+    function openMarkdownLink(raw) {
+        const text = String(raw === undefined || raw === null ? "" : raw).trim()
+        if (!/^https?:\/\//i.test(text))
+            return
+        const title = text.replace(/^https?:\/\//i, "").split(/[/?#]/)[0]
+        openBrowserContext(text, title)
+    }
     opacity: awaitingFirstPin ? 0 : 1
 
     model: Hub.messages
@@ -734,12 +753,21 @@ ListView {
         id: rowRoot
         required property string kind
         required property string text
+        required property string displayText
+        required property var files
+        required property var browsers
         required property var segments
         required property var replyTail
         required property var replyTailParts
+        required property var blocks
+        required property string copyText
+        required property string replyCopyText
+        required property bool hasCopyText
+        required property string usageSummaryText
+        required property bool hasUsage
+        required property var usageRows
         required property var images
         required property var deliverables
-        required property var usage
         required property string durationText
         required property bool streaming
         required property int index
@@ -785,8 +813,17 @@ ListView {
             width: rowRoot.bubbleWidth
             anchors.horizontalCenter: parent.horizontalCenter
             text: rowRoot.text
+            displayText: rowRoot.displayText
+            files: rowRoot.files
+            browsers: rowRoot.browsers
             images: rowRoot.images
+            attachmentRevision: Hub.attachmentRevision
+            attachmentSource: list.attachmentSource
             selectionHub: list
+            onQuoteRequested: (text) => list.quoteMessage(text)
+            onLinkOpenRequested: (url) => list.openMarkdownLink(url)
+            onDeliverableOpenRequested: (path) => Hub.openSkillPath(path)
+            onBrowserRequested: (url, title) => list.openBrowserContext(url, title)
         }
         SystemNotice {
             id: systemNotice
@@ -802,14 +839,21 @@ ListView {
             width: rowRoot.bubbleWidth
             anchors.horizontalCenter: parent.horizontalCenter
             segments: rowRoot.segments
+            blocks: rowRoot.blocks
             replyTail: rowRoot.replyTail
             replyTailParts: rowRoot.replyTailParts
+            copyText: rowRoot.copyText
+            replyCopyText: rowRoot.replyCopyText
+            hasCopyText: rowRoot.hasCopyText
+            usageSummaryText: rowRoot.usageSummaryText
+            hasUsage: rowRoot.hasUsage
+            usageRows: rowRoot.usageRows
             deliverables: rowRoot.deliverables
-            usage: rowRoot.usage
             durationText: rowRoot.durationText
             selectionHub: list
             liveElapsedText: (rowRoot.streaming || (Hub.streaming && rowRoot.index === list.count - 1))
                 ? Hub.turnElapsedText : ""
+            onQuoteRequested: (text) => list.quoteMessage(text)
 
             // 行级标志优先；控制器仍在跑且这是最后一条 agent 时也视为流式。
             streaming: rowRoot.streaming

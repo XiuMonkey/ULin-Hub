@@ -580,7 +580,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: modelData.prompt !== undefined ? modelData.prompt : "读取浏览器内容"   // 点击后实际动作的提示语
+                                    text: modelData.prompt !== undefined ? modelData.prompt : qsTrId("composer_browser_capture_prompt")   // 点击后实际动作的提示语
                                     elide: Text.ElideRight
                                     color: Theme.color.accent
                                     font.family: Theme.font.uiFamily
@@ -1535,8 +1535,8 @@ Item {
 
                 // 顶部提示随阶段切换：框选中 → 选区编辑中。
                 text: screenshotWindow.selectionReady
-                    ? "拖动选区移动 · 拖四角调整 · 点完成截图"
-                    : "拖动选择截图区域 · Esc 取消"
+                    ? qsTrId("screenshot_selection_move_hint")
+                    : qsTrId("screenshot_selection_draw_hint")
                 color: "white"
                 font.family: Theme.font.uiFamily
                 font.pixelSize: Theme.font.caption
@@ -2035,17 +2035,16 @@ Item {
         }
         // 文本已恰好等于 "/name"：Enter 直接发送，不再补全。
         function isExact() {
-            const item = current()
-            return item !== null && editor.text === "/" + item.name
+            return Hub.commands.isExact(editor.text, index)
         }
         function complete() {
-            const item = current()
-            if (item === null)
+            const completion = Hub.commands.completionText(editor.text, index)
+            if (completion.length === 0)
                 return
             suppressReopen = true
 
             // 有参数提示的命令补一个空格，否则直接补上名字
-            editor.text = "/" + item.name + (item.hint ? " " : "")
+            editor.text = completion
             editor.cursorPosition = editor.text.length
             suppressReopen = false
             dismissed = true

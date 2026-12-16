@@ -1,4 +1,4 @@
-// 用户消息气泡：右对齐、圆角，颜色取自 userBubble* token。
+// 用户消息气泡视觉件：正文/附件卡片数据由消息模型提供，交互以信号交给 basic 消息列表。
 
 import QtQuick
 import QtQuick.Controls.Basic
@@ -9,103 +9,15 @@ Item {
 
     property string text: ""
     readonly property string copyText: text
+    property string displayText: ""
+    property var files: []
+    property var browsers: []
     property var images: []   // [{ id, mediaType }]，源由 Hub.attachmentSource 取
+    property int attachmentRevision: 0
+    property var attachmentSource: null
 
-    // 非图片附件在发送时拼成 "附件：\n- 名字 (路径)"；气泡只显示正文，文件另出卡片。
-    readonly property var attachmentParse: splitAttachmentText(text)
-    readonly property string displayText: attachmentParse.text
-    readonly property var files: attachmentParse.files
-    readonly property var browsers: attachmentParse.browsers
-
-    function splitBrowserContexts(raw) {
-        var source = String(raw || "")
-        var marker = "[浏览器上下文] "
-        var cards = []
-        var searchFrom = 0
-        while (searchFrom < source.length) {
-            var start = source.indexOf(marker, searchFrom)
-            if (start < 0)
-                break
-            // 只认行首标记，避免普通正文里偶然出现同样字符串。
-            if (start > 0 && source.charAt(start - 1) !== "\n") {
-                searchFrom = start + marker.length
-                continue
-            }
-            var next = source.indexOf("\n" + marker, start + marker.length)
-            var end = next >= 0 ? next : source.length
-            var block = source.slice(start, end)
-            var lines = block.split("\n")
-            var title = String(lines[0] || "").slice(marker.length).trim()
-            var url = ""
-            var selector = ""
-            var ref = ""
-            for (var i = 1; i < lines.length; ++i) {
-                var line = lines[i]
-                if (line.indexOf("URL: ") === 0)
-                    url = line.slice(5).trim()
-                else if (line.indexOf("位置: ") === 0)
-                    selector = line.slice(4).trim()
-                var refMatch = line.match(/ref:\s*([^）。\n]+)/)
-                if (refMatch)
-                    ref = refMatch[1].trim()
-            }
-            if (title.length > 0 || url.length > 0)
-                cards.push({ title: title, url: url, selector: selector, ref: ref })
-            source = source.slice(0, start) + source.slice(end)
-            searchFrom = start
-        }
-        return { text: source.replace(/\s+$/, ""), browsers: cards }
-    }
-
-    // 发送时引用被拼成 Markdown blockquote；回显时再识别成卡片。
-    function splitQuotes(raw) {
-        var source = String(raw || "")
-        var quotes = []
-        var re = /^ {0,3}>[^\n]*(?:\n {0,3}>[^\n]*)*/gm
-        var match
-        while ((match = re.exec(source)) !== null) {
-            var block = match[0]
-            var text = block.replace(/^ {0,3}>[ \t]?/gm, "").replace(/\s+$/, "")
-            if (text.trim().length > 0)
-                quotes.push({ isQuote: true, title: "引用文本", text: text, url: "", selector: "选中文本", ref: "" })
-        }
-        source = source.replace(re, "").replace(/^\s+|\s+$/g, "")
-        return { text: source, quotes: quotes }
-    }
-
-    function splitAttachmentText(raw) {
-        var quoteParse = splitQuotes(raw)
-        var browserParse = splitBrowserContexts(quoteParse.text)
-        var source = browserParse.text
-        var browsers = quoteParse.quotes.concat(browserParse.browsers)
-        var marker = source.lastIndexOf("附件：\n")
-        if (marker < 0)
-            return { text: source, files: [], browsers: browsers }
-        if (marker > 0 && source.slice(Math.max(0, marker - 2), marker) !== "\n\n")
-            return { text: source, files: [], browsers: browsers }
-        var body = source.slice(marker + 4)
-        var lines = body.split("\n")
-        var parsed = []
-        for (var i = 0; i < lines.length; ++i) {
-            var line = lines[i]
-            if (line.length === 0)
-                continue
-            var match = line.match(/^- (.+?) \((.*)\)$/)
-            if (!match)
-                return { text: source, files: [], browsers: browsers }
-            var path = match[2]
-            var dot = path.lastIndexOf(".")
-            var suffix = dot >= 0 ? path.slice(dot + 1).toLowerCase() : ""
-            parsed.push({ name: match[1], path: path, suffix: suffix })
-        }
-        if (parsed.length === 0)
-            return { text: source, files: [], browsers: browsers }
-        return { text: source.slice(0, marker).replace(/\s+$/, ""), files: parsed, browsers: browsers }
-    }
-
-    function fileSuffixLabel(suffix) {
-        return String(suffix || "").length > 0 ? String(suffix).toUpperCase() : "FILE"
-    }
+    signal quoteRequested(string text)
+    signal browserRequested(string url, string title)
 
     function copyAll() {
         if (root.copyText.length === 0)
@@ -197,8 +109,7 @@ Item {
                     onClicked: {
                         if (modelData.url.length === 0)
                             return
-                        PanelBarDock.openUrl(modelData.url, modelData.title.length > 0 ? modelData.title : modelData.url)
-                        Hub.openPanelBar()
+                        root.browserRequested(modelData.url, modelData.displayTitle)
                     }
                 }
 
@@ -228,7 +139,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: modelData.title.length > 0 ? modelData.title : modelData.url
+                        text: modelData.displayTitle
                         color: Theme.color.textPrimary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.caption
@@ -237,7 +148,7 @@ Item {
                     }
                     Text {
                         width: parent.width
-                        text: modelData.isQuote ? modelData.text : modelData.url
+                        text: modelData.subtitle
                         color: Theme.color.textTertiary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.small
@@ -245,8 +156,8 @@ Item {
                     }
                     Text {
                         width: parent.width
-                        visible: modelData.selector.length > 0
-                        text: modelData.isQuote ? "选中文本 · Markdown 引用" : modelData.selector
+                        visible: modelData.selectorText.length > 0
+                        text: modelData.selectorText
                         color: Theme.color.textCaption
                         font.family: Theme.font.monoFamily
                         font.pixelSize: Theme.font.small
@@ -292,7 +203,7 @@ Item {
                         color: Theme.color.tagBg
                         Text {
                             anchors.centerIn: parent
-                            text: root.fileSuffixLabel(modelData.suffix)
+                            text: modelData.suffixLabel
                             color: Theme.color.accent
                             font.family: Theme.font.uiFamily
                             font.pixelSize: 8
@@ -366,11 +277,11 @@ Item {
                     fillMode: imageTile.single ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                     // 本地预览优先，历史图片由 attachmentSource 异步取
                     source: {
-                        var rev = Hub.attachmentRevision
                         var preview = modelData.preview ? String(modelData.preview) : ""
                         if (preview.length > 0)
                             return preview
-                        return rev >= 0 && modelData.id ? Hub.attachmentSource(modelData.id) : ""
+                        return root.attachmentRevision >= 0 && modelData.id && root.attachmentSource
+                            ? root.attachmentSource(modelData.id) : ""
                     }
                 }
             }
@@ -512,7 +423,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        Hub.quoteMessageText(root.capturedSelection)
+                        root.quoteRequested(root.capturedSelection)
                         copyMenu.close()
                     }
                 }

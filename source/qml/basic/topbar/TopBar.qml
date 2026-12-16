@@ -41,7 +41,6 @@ Item {
     property string peerRootTitle: ""
     property int subagentCount: 0
     property bool subagentRunning: false
-    property var jobItems: []
     property int jobCount: 0
     property bool jobRunning: false
     signal subagentRequested()
@@ -92,62 +91,6 @@ Item {
             return
         activeView = view
         viewSelected(view)
-    }
-
-    function subagentModeLabel(mode) {
-        if (mode === "one-shot")
-            return qsTrId("subagent_mode_one_shot")
-        if (mode === "continuable")
-            return qsTrId("subagent_mode_continuable")
-        return qsTrId("subagent_mode_unknown")
-    }
-
-    function jobStatusLabel(status) {
-        switch (status) {
-        case "running": return qsTrId("job_status_running")
-        case "stopping": return qsTrId("job_status_stopping")
-        case "completed": return qsTrId("job_status_completed")
-        case "killed": return qsTrId("job_status_killed")
-        case "failed": return qsTrId("job_status_failed")
-        default: return status
-        }
-    }
-
-    readonly property var subagentRows: {
-        const rows = []
-        const tabs = topBar.peerTabs || []
-        for (let i = 0; i < tabs.length; ++i) {
-            const tab = tabs[i]
-            const activity = tab.running ? qsTrId("subagent_activity_running")
-                                         : qsTrId("subagent_activity_inactive")
-            rows.push({
-                key: tab.id,
-                title: tab.label,
-                subtitle: subagentModeLabel(tab.mode) + " · " + activity,
-                tone: tab.running ? "running" : "muted"
-            })
-        }
-        return rows
-    }
-
-    readonly property var jobRows: {
-        const rows = []
-        const jobs = topBar.jobItems || []
-        for (let i = 0; i < jobs.length; ++i) {
-            const job = jobs[i]
-            const detail = job.progress && job.progress.length > 0 ? job.progress : job.detail
-            let subtitle = (job.kind ? job.kind + " · " : "") + jobStatusLabel(job.status)
-            if (detail && detail.length > 0)
-                subtitle += " · " + detail
-            rows.push({
-                key: job.id,
-                title: job.label && job.label.length > 0 ? job.label : job.id,
-                subtitle: subtitle,
-                tone: job.status === "failed" ? "error"
-                    : (job.live === true ? "running" : "muted")
-            })
-        }
-        return rows
     }
 
     // 标题行：整块顶栏里"上半部分"的坐标原点。
@@ -269,7 +212,7 @@ Item {
             iconSize: 15
             iconSource: "qrc:/ULinHub/icons/ui/tools.svg"
             iconColor: Hub.toolsFilterOpen ? Theme.color.accent : Theme.color.iconButtonText
-            tooltip: Hub.settings.ulincoreMode ? "Intent 管理器" : qsTrId("toolfilter_title")
+            tooltip: Hub.settings.ulincoreMode ? qsTrId("intent_manager") : qsTrId("toolfilter_title")
             selected: Hub.toolsFilterOpen   // 面板开着时高亮这颗按钮（当开关用的手感）
 
             // ⚠️ 只发信号，**不要**在这里同时直调 Hub.openToolsFilter()：Shell 已经接管该信号，
@@ -320,7 +263,7 @@ Item {
             text: qsTrId("topbar_subagent")
             count: topBar.subagentCount
             running: topBar.subagentRunning
-            items: topBar.subagentRows
+            items: Hub.subagentRows || []
             compact: topBar.chipsCompact
             tooltip: qsTrId("topbar_subagent_tip")
             popupTitle: qsTrId("topbar_subagent")
@@ -342,7 +285,7 @@ Item {
             text: qsTrId("topbar_jobs")
             count: topBar.jobCount
             running: topBar.jobRunning
-            items: topBar.jobRows
+            items: Hub.jobRows || []
             compact: topBar.chipsCompact
             tooltip: qsTrId("topbar_jobs_tip")
             popupTitle: qsTrId("topbar_jobs")

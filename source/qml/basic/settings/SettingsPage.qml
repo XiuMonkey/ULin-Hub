@@ -97,12 +97,12 @@ Item {
                         // ulincore 模式下换一套导航：模型列表 / 运行时 / 数据 / Agent / 外观 / 服务
                         model: page.ulincoreMode
                             ? [
-                                { label: "模型列表", icon: "model" },
-                                { label: "运行时", icon: "theme" },
-                                { label: "数据", icon: "server" },
-                                { label: "Agent", icon: "bot" },
-                                { label: "外观", icon: "theme" },
-                                { label: "服务", icon: "server" }
+                                { label: qsTrId("model_list_title"), icon: "model" },
+                                { label: qsTrId("ulincore_nav_runtime"), icon: "theme" },
+                                { label: qsTrId("ulincore_data"), icon: "server" },
+                                { label: qsTrId("settings_agent_preset_tab"), icon: "bot" },
+                                { label: qsTrId("settings_appearance_tab"), icon: "theme" },
+                                { label: qsTrId("settings_server_tab"), icon: "server" }
                               ]
                             : [
                                 { label: qsTrId("model_list_title"), icon: "model" },

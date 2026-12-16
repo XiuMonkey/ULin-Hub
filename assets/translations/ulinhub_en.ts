@@ -1647,5 +1647,212 @@ Click “New chat” above to start</translation>
     <message id="model_custom_provider_save_failed_fmt">
         <translation>Failed to save provider: %1 %2</translation>
     </message>
+    <message id="user_bubble_quote_meta">
+        <translation>Selected text · Markdown quote</translation>
+    </message>
+    <message id="chat_file_type_fallback">
+        <translation>FILE</translation>
+    </message>
+    <message id="chat_usage_summary_fmt">
+        <translation>↑%1  ↓%2</translation>
+    </message>
+    <message id="chat_usage_input">
+        <translation>Input</translation>
+    </message>
+    <message id="chat_usage_output">
+        <translation>Output</translation>
+    </message>
+    <message id="chat_usage_cache_read">
+        <translation>Cache read</translation>
+    </message>
+    <message id="chat_usage_cache_write">
+        <translation>Cache write</translation>
+    </message>
+    <message id="chat_usage_reasoning">
+        <translation>Reasoning</translation>
+    </message>
+    <message id="chat_usage_total">
+        <translation>Total</translation>
+    </message>
+    <message id="chat_copy_reply">
+        <translation>Copy reply</translation>
+    </message>
+    <message id="ulincore_nav_runtime">
+        <translation>Runtime</translation>
+    </message>
+    <message id="account_login_title">
+        <translation>DeepSeek sign-in</translation>
+    </message>
+    <message id="browser_reload">
+        <translation>Reload</translation>
+    </message>
+    <message id="browser_paste">
+        <translation>Paste</translation>
+    </message>
+    <message id="browser_select_all">
+        <translation>Select all</translation>
+    </message>
+    <message id="browser_copy_link">
+        <translation>Copy link</translation>
+    </message>
+    <message id="browser_view_source">
+        <translation>View source</translation>
+    </message>
+    <message id="browser_ask_agent">
+        <translation>Ask Agent</translation>
+    </message>
+    <message id="sessionBar_switched_backend_fmt">
+        <translation>Switched to %1</translation>
+    </message>
+    <message id="sessionBar_archived_time">
+        <translation>Archived</translation>
+    </message>
+    <message id="plugin_task_approve">
+        <translation>Allow build</translation>
+    </message>
+    <message id="plugin_task_state_running">
+        <translation>In progress</translation>
+    </message>
+    <message id="plugin_task_state_blocked">
+        <translation>Awaiting approval</translation>
+    </message>
+    <message id="plugin_task_state_ok">
+        <translation>Completed</translation>
+    </message>
+    <message id="plugin_task_state_failed">
+        <translation>Failed</translation>
+    </message>
+    <message id="plugin_active_tasks_fmt">
+        <translation>%1 active</translation>
+    </message>
+    <message id="browser_stop">
+        <translation>Stop</translation>
+    </message>
+    <message id="browser_page_dark_tip">
+        <translation>Dark page (click for light)</translation>
+    </message>
+    <message id="browser_page_light_tip">
+        <translation>Light page (click for dark)</translation>
+    </message>
+    <message id="plugin_processing">
+        <translation>Processing…</translation>
+    </message>
+    <message id="plugin_retry_waiting">
+        <translation>Network unstable, retrying</translation>
+    </message>
+    <message id="plugin_task_target_server">
+        <translation>Built-in server</translation>
+    </message>
+    <message id="plugin_task_target_allow_builds">
+        <translation>Allow build scripts</translation>
+    </message>
+    <message id="account_not_signed_in">
+        <translation>Not signed in to DeepSeek official account</translation>
+    </message>
+    <message id="account_connected">
+        <translation>Connected</translation>
+    </message>
+    <message id="account_login_usage_hint">
+        <translation>Sign in to view official balance and usage</translation>
+    </message>
+    <message id="account_sign_out">
+        <translation>Sign out</translation>
+    </message>
+    <message id="account_sign_in">
+        <translation>Sign in with DeepSeek</translation>
+    </message>
+    <message id="model_select_placeholder">
+        <translation>Select model</translation>
+    </message>
+    <message id="composer_browser_capture_prompt">
+        <translation>Read browser content</translation>
+    </message>
+    <message id="screenshot_selection_move_hint">
+        <translation>Drag selection to move · drag corners to resize · click Done to capture</translation>
+    </message>
+    <message id="screenshot_selection_draw_hint">
+        <translation>Drag to select a screenshot region · Esc to cancel</translation>
+    </message>
+    <message id="status_switch_timeout">
+        <translation>Switching the Agent backend timed out. Please try again.</translation>
+    </message>
+    <message id="status_switch_failed_fmt">
+        <translation>Failed to switch Agent backend: %1</translation>
+    </message>
+    <message id="master_backend_not_registered">
+        <translation>Backend is not registered</translation>
+    </message>
+    <message id="master_backend_activate_failed">
+        <translation>Activation failed</translation>
+    </message>
+    <message id="schedule_duration_hours_fmt">
+        <translation>%1 hours</translation>
+    </message>
+    <message id="schedule_duration_minutes_fmt">
+        <translation>%1 minutes</translation>
+    </message>
+    <message id="schedule_duration_seconds_fmt">
+        <translation>%1 seconds</translation>
+    </message>
+    <message id="schedule_rule_after_fmt">
+        <translation>%1 later</translation>
+    </message>
+    <message id="schedule_rule_at">
+        <translation>At a specific time</translation>
+    </message>
+    <message id="schedule_rule_every_fmt">
+        <translation>Every %1</translation>
+    </message>
+    <message id="schedule_rule_daily_fmt">
+        <translation>Daily at %1</translation>
+    </message>
+    <message id="schedule_rule_weekly_fmt">
+        <translation>Weekly on %1 at %2</translation>
+    </message>
+    <message id="schedule_rule_cron_fmt">
+        <translation>cron: %1 (%2)</translation>
+    </message>
+    <message id="schedule_weekdays_separator">
+        <translation>, </translation>
+    </message>
+    <message id="schedule_weekday_monday">
+        <translation>Monday</translation>
+    </message>
+    <message id="schedule_weekday_tuesday">
+        <translation>Tuesday</translation>
+    </message>
+    <message id="schedule_weekday_wednesday">
+        <translation>Wednesday</translation>
+    </message>
+    <message id="schedule_weekday_thursday">
+        <translation>Thursday</translation>
+    </message>
+    <message id="schedule_weekday_friday">
+        <translation>Friday</translation>
+    </message>
+    <message id="schedule_weekday_saturday">
+        <translation>Saturday</translation>
+    </message>
+    <message id="schedule_weekday_sunday">
+        <translation>Sunday</translation>
+    </message>
+    <message id="schedule_relative_expired">
+        <translation>Expired</translation>
+    </message>
+    <message id="schedule_relative_seconds_fmt">
+        <translation>%1 seconds later</translation>
+    </message>
+    <message id="schedule_relative_minutes_fmt">
+        <translation>%1 minutes later</translation>
+    </message>
+    <message id="schedule_relative_hours_fmt">
+        <translation>%1 hours later</translation>
+    </message>
+    <message id="schedule_relative_days_fmt">
+        <translation>%1 days later</translation>
+    </message>
+    <message id="schedule_datetime_fmt">
+        <translation>MMM d HH:mm</translation>
+    </message>
 </context>
 </TS>

@@ -20,7 +20,9 @@
 #include "core/ClientRuntime.h"
 #include "core/ServerManager.h"
 #include "common/agent/dsh/DshApiClient.h"
+#include "common/agent/dsh/SessionPermissions.h"
 #include "common/agent/MasterCoreHub.h"
+#include "common/appearance/TranslationManager.h"
 #include "network/SessionCommands.h"
 #include "qmlbridge/TerminalBridge.h"
 #include "qmlbridge/FileBrowserBridge.h"
@@ -97,14 +99,6 @@ QmlBridge& QmlBridge::instance()
 QmlBridge::QmlBridge(QObject* parent)
 	: QObject(parent)
 {
-	m_masterSwitchTimeout = new QTimer(this);
-	m_masterSwitchTimeout->setSingleShot(true);
-	connect(m_masterSwitchTimeout, &QTimer::timeout, this, [this]() {
-		if (!m_masterSwitching)
-			return;
-		emit operationFailed(QStringLiteral("切换 Agent 后端超时，请重试"));
-		finishMasterSwitch(false);
-	});
 }
 
 void QmlBridge::init()
@@ -139,6 +133,7 @@ void QmlBridge::init()
 	// 设置页（模型 / API key），会话栏 ⚙ 打开；必须在 api 之后（它要拿 api 发 RPC）
 	m_settings = new SettingsController(hub, api, this);
 	m_settingsBridge = new SettingsBridge(m_settings, this);
+	m_masterSwitcher = new MasterBackendSwitcher(m_settings, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kSettingsController, m_settings);
 	// 扩展注册 Master Agent 后刷新设置页；如果本地选中的是已注册后端，自动激活它。
 	connect(hub, &MasterCoreHub::registeredChanged, this, [this, hub]() {
@@ -157,6 +152,15 @@ void QmlBridge::init()
 	m_plugins = new PluginMarketController(api, this);
 	m_pluginsBridge = new PluginMarketBridge(m_plugins, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kPluginMarket, m_plugins);
+	connect(&TranslationNotifier::instance(), &TranslationNotifier::languageChanged, this, [this]() {
+		emit peerTabsChanged();
+		emit jobsChanged();
+		emit archivedSessionsChanged();
+	});
+	m_schedule = new ScheduleController(api, m_sessions, this);
+	connect(m_schedule, &ScheduleController::changed, this, &QmlBridge::scheduleChanged);
+	m_skillCatalog = new SkillCatalog(api, this);
+	connect(m_skillCatalog, &SkillCatalog::changed, this, &QmlBridge::skillsChanged);
 
 	// 扩展管理：工具扩展 / 客户端扩展两种来源在 ExtensionManagerPage 里合成
 	m_extensions = new ExtensionManagerPage(m_runtime->server(), m_runtime->toolHost(), this);
@@ -167,6 +171,7 @@ void QmlBridge::init()
 	m_commands = new CommandController(api, this);
 	m_commandsBridge = new CommandBridge(m_commands, this);
 	CommonRegistry::instance().AddToRegistry(DshHostIndex::kCommandController, m_commands);
+	m_sessionFooter = new SessionFooterBridge(this);
 
 	// /permission 切完权限后重读一次投影；命令本身是异步的，等一个小延迟让服务端先落事件。
 	ConnectionManager::instance().RegisterConnection(QStringLiteral("host.commands.executionFinished"),
@@ -187,15 +192,18 @@ void QmlBridge::init()
 		// 在 SettingsController::closePage() 前发出，设置页可据此跳过收回动画。
 		emit agentSwitchStarting();
 	});
-	connect(m_settings, &SettingsController::masterBackendChangeRequested, this,
+	connect(m_masterSwitcher, &MasterBackendSwitcher::switchingChanged, this, &QmlBridge::masterSwitchingChanged);
+	connect(m_masterSwitcher, &MasterBackendSwitcher::switchStarted, this, [this](const QString&) {
+		clearConversationView();
+		if (m_runtime)
+			m_runtime->setStatus(qtTrId("status_switching_backend"));
+		emit statusTextChanged();
+	});
+	connect(m_masterSwitcher, &MasterBackendSwitcher::activateBackendRequested, this,
 		[this](const QString& backendId) {
-			// 从设置页直接调 selectMasterBackend 的旧路径也要有遮罩；
-			// beginMasterSwitch() 已经先亮过遮罩时这里不重复清空。
-			if (!m_masterSwitching)
-				beginMasterSwitchVisual(backendId);
-			ServerManager* server = m_runtime->server();
+			ServerManager* server = m_runtime ? m_runtime->server() : nullptr;
 			if (!server) {
-				finishMasterSwitch(false);
+				m_masterSwitcher->finish(false);
 				return;
 			}
 			if (backendId == QLatin1String("dsh")) {
@@ -206,17 +214,25 @@ void QmlBridge::init()
 				server->stopForTakeover();
 				// 扩展接管是同步完成；留一小段遮罩让切换动作有明确反馈。
 				QTimer::singleShot(850, this, [this]() {
-					if (m_masterSwitching)
-						finishMasterSwitch(true);
+					if (m_masterSwitcher && m_masterSwitcher->switching())
+						m_masterSwitcher->finish(true);
 				});
 			}
 		});
-	connect(m_settings, &SettingsController::masterBackendSwitchFailed, this,
-		[this](const QString&, const QString& reason) {
-			if (!m_masterSwitching)
+	connect(m_masterSwitcher, &MasterBackendSwitcher::failed, this,
+		[this](const QString& message) { emit operationFailed(message); });
+	connect(m_masterSwitcher, &MasterBackendSwitcher::finished, this,
+		[this](bool success, const QString& target) {
+			if (!success)
 				return;
-			emit operationFailed(QStringLiteral("切换 Agent 后端失败：%1").arg(reason));
-			finishMasterSwitch(false);
+			const QString name = m_settings ? m_settings->masterBackendName() : target;
+			emit masterSwitchFinished(qtTrId("sessionBar_switched_backend_fmt").arg(name.isEmpty() ? target : name));
+			// 等新后端扩展开关/接管稳定后，再打开它的设置面板；扩展自己的
+			// “Agent”页切换内核后，设置无需手动关开即可跟到新后端。
+			QTimer::singleShot(150, this, [this]() { emit agentSettingsRequested(); });
+			if (m_runtime)
+				m_runtime->setStatus(QString());
+			emit statusTextChanged();
 		});
 
 	// 风格包重置后热重载 QML 侧 token：SettingsController 在领域层，不许反向 include qmlbridge，
@@ -283,14 +299,8 @@ void QmlBridge::wireRuntime()
 		if (m_settings)
 			m_settings->setServerState(state);
 		emit serverStateChanged();
-		if (m_masterSwitching && m_masterSwitchTarget == QLatin1String("dsh")
-			&& state == QLatin1String("connected")) {
-			QTimer::singleShot(180, this, [this]() {
-				if (m_masterSwitching && m_masterSwitchTarget == QLatin1String("dsh")
-					&& m_runtime->serverState() == QLatin1String("connected"))
-					finishMasterSwitch(true);
-			});
-		}
+		if (m_masterSwitcher)
+			m_masterSwitcher->onServerState(state);
 	});
 	if (m_settings)
 		m_settings->setServerState(m_runtime->serverState());
@@ -326,7 +336,7 @@ void QmlBridge::wireRuntime()
 		m_sessions->rebuild();
 
 		// 后端切换期间不要让目录刷新自动选中旧/新会话，否则遮罩后面消息区又会亮起来。
-		if (m_masterSwitching)
+		if (m_masterSwitcher && m_masterSwitcher->switching())
 			return;
 
 		// 启动/刷新后的目标会话：优先保留当前已选，其次保持会话栏选中，最后用
@@ -487,6 +497,7 @@ QVariantList QmlBridge::archivedSessions() const
 		row.insert(QStringLiteral("sessionId"), record.sessionId);
 		row.insert(QStringLiteral("title"), record.title);
 		row.insert(QStringLiteral("updatedAt"), record.updatedAtMs);
+		row.insert(QStringLiteral("timeText"), SessionListModel::relativeTimeText(record.updatedAtMs));
 		row.insert(QStringLiteral("workspaceId"), record.workspaceId);
 		list.append(row);
 	}
@@ -532,9 +543,8 @@ void QmlBridge::refreshPermissionPreset()
 		[this, sessionId](const QJsonObject& value) {
 			if (sessionId != m_currentSessionId)
 				return;
-			const QString preset = value.value(QStringLiteral("values")).toObject()
-				.value(QStringLiteral("permissions")).toObject()
-				.value(QStringLiteral("currentValue")).toString();
+			const QString preset = SessionPermissions::presetFromProjection(
+				value.value(QStringLiteral("values")).toObject());
 			if (preset == m_permissionPreset)
 				return;
 			m_permissionPreset = preset;
@@ -547,14 +557,11 @@ void QmlBridge::refreshPermissionPreset()
 
 void QmlBridge::setPermissionPreset(const QString& preset)
 {
-	const bool known = preset == QLatin1String("read-only")
-		|| preset == QLatin1String("workspace-write")
-		|| preset == QLatin1String("danger-full-access");
-	if (!known || !m_commands || m_currentSessionId.isEmpty())
+	if (!SessionPermissions::isKnownPreset(preset) || !m_commands || m_currentSessionId.isEmpty())
 		return;
 
 	// 引擎的官方写路径：/permission <preset>。成功后 executionFinished 会触发重读投影。
-	m_commands->execute(m_currentSessionId, QStringLiteral("/permission ") + preset);
+	m_commands->execute(m_currentSessionId, SessionPermissions::commandForPreset(preset));
 }
 
 bool QmlBridge::permissionOptionActive(const QString& preset) const
@@ -564,7 +571,7 @@ bool QmlBridge::permissionOptionActive(const QString& preset) const
 
 bool QmlBridge::permissionOptionIsFull(const QString& preset) const
 {
-	return preset == QLatin1String("danger-full-access");
+	return SessionPermissions::isFullAccess(preset);
 }
 
 void QmlBridge::setFullAccessPermission()
@@ -574,34 +581,17 @@ void QmlBridge::setFullAccessPermission()
 
 QString QmlBridge::permissionLabel() const
 {
-	if (m_permissionPreset == QLatin1String("read-only"))
-		return qtTrId("permission_read_only");
-	if (m_permissionPreset == QLatin1String("workspace-write"))
-		return qtTrId("permission_workspace_write");
-	if (m_permissionPreset == QLatin1String("danger-full-access"))
-		return qtTrId("permission_full_access");
-	return qtTrId("permission_title");
+	return SessionPermissions::labelFor(m_permissionPreset);
 }
 
 bool QmlBridge::permissionIsFull() const
 {
-	return m_permissionPreset == QLatin1String("danger-full-access");
+	return SessionPermissions::isFullAccess(m_permissionPreset);
 }
 
 QVariantList QmlBridge::permissionOptions() const
 {
-	auto option = [](const char* id, const char* label, const char* description) {
-		QVariantMap row;
-		row.insert(QStringLiteral("id"), QString::fromLatin1(id));
-		row.insert(QStringLiteral("label"), qtTrId(label));
-		row.insert(QStringLiteral("description"), qtTrId(description));
-		return row;
-	};
-	return {
-		option("read-only", "permission_read_only", "permission_read_only_desc"),
-		option("workspace-write", "permission_workspace_write", "permission_workspace_write_desc"),
-		option("danger-full-access", "permission_full_access", "permission_full_access_desc")
-	};
+	return SessionPermissions::options();
 }
 
 void QmlBridge::createSession(const QString& workspaceId)
@@ -647,14 +637,6 @@ void QmlBridge::refreshPeerRoot()
 	m_peerRootId = parentSessionId.isEmpty() ? m_currentSessionId : parentSessionId;
 }
 
-void QmlBridge::setMasterSwitching(bool switching)
-{
-	if (m_masterSwitching == switching)
-		return;
-	m_masterSwitching = switching;
-	emit masterSwitchingChanged();
-}
-
 void QmlBridge::clearConversationView()
 {
 	const bool hadSession = !m_currentSessionId.isEmpty();
@@ -671,62 +653,10 @@ void QmlBridge::clearConversationView()
 	emit peerTabsChanged();
 }
 
-void QmlBridge::beginMasterSwitchVisual(const QString& backendId)
-{
-	m_masterSwitchTarget = backendId.trimmed();
-	setMasterSwitching(true);
-	clearConversationView();
-	m_masterSwitchTimeout->start(15000);
-	if (m_runtime)
-		m_runtime->setStatus(qtTrId("status_switching_backend"));
-	emit statusTextChanged();
-}
-
 void QmlBridge::beginMasterSwitch(const QString& backendId)
 {
-	if (!m_settings)
-		return;
-	const QString id = backendId.trimmed();
-	if (id.isEmpty() || id == m_settings->masterBackend())
-		return;
-	bool known = false;
-	for (const QVariant& value : m_settings->masterBackends()) {
-		if (value.toMap().value(QStringLiteral("id")).toString() == id) {
-			known = true;
-			break;
-		}
-	}
-	if (!known)
-		return;
-
-	// 先让遮罩和清空在下一帧画出来，再执行可能卡住 UI 的后端激活。
-	beginMasterSwitchVisual(id);
-	QTimer::singleShot(0, this, [this, id]() {
-		if (m_masterSwitching && m_masterSwitchTarget == id)
-			m_settings->selectMasterBackend(id);
-	});
-}
-
-void QmlBridge::finishMasterSwitch(bool success)
-{
-	if (!m_masterSwitching)
-		return;
-	const QString target = m_masterSwitchTarget;
-	m_masterSwitchTarget.clear();
-	if (m_masterSwitchTimeout)
-		m_masterSwitchTimeout->stop();
-	setMasterSwitching(false);
-	if (success) {
-		const QString name = m_settings ? m_settings->masterBackendName() : target;
-		emit masterSwitchFinished(name.isEmpty() ? target : name);
-
-		// 等新后端扩展开关/接管稳定后，再打开它的设置面板；扩展自己的
-		// “Agent”页切换内核后，设置无需手动关开即可跟到新后端。
-		QTimer::singleShot(150, this, [this]() { emit agentSettingsRequested(); });
-		if (m_runtime)
-			m_runtime->setStatus(QString());
-		emit statusTextChanged();
-	}
+	if (m_masterSwitcher)
+		m_masterSwitcher->begin(backendId);
 }
 
 void QmlBridge::selectSession(const QString& sessionId)
@@ -839,6 +769,34 @@ QVariantList QmlBridge::peerTabs() const
 	return rows;
 }
 
+QVariantList QmlBridge::subagentRows() const
+{
+	QVariantList rows;
+	const QVariantList tabs = peerTabs();
+	for (const QVariant& value : tabs) {
+		const QVariantMap tab = value.toMap();
+		const QString mode = tab.value(QStringLiteral("mode")).toString();
+		const bool running = tab.value(QStringLiteral("running")).toBool();
+		QString modeText;
+		if (mode == QLatin1String("one-shot"))
+			modeText = qtTrId("subagent_mode_one_shot");
+		else if (mode == QLatin1String("continuable"))
+			modeText = qtTrId("subagent_mode_continuable");
+		else
+			modeText = qtTrId("subagent_mode_unknown");
+		const QString activity = running ? qtTrId("subagent_activity_running")
+			: qtTrId("subagent_activity_inactive");
+
+		QVariantMap row;
+		row.insert(QStringLiteral("key"), tab.value(QStringLiteral("id")));
+		row.insert(QStringLiteral("title"), tab.value(QStringLiteral("label")));
+		row.insert(QStringLiteral("subtitle"), modeText + QStringLiteral(" · ") + activity);
+		row.insert(QStringLiteral("tone"), running ? QStringLiteral("running") : QStringLiteral("muted"));
+		rows.append(row);
+	}
+	return rows;
+}
+
 QString QmlBridge::peerRootTitle() const
 {
 	if (m_peerRootId.isEmpty())
@@ -880,6 +838,46 @@ QVariantList QmlBridge::jobs() const
 	return m_chat ? m_chat->jobs() : QVariantList();
 }
 
+QVariantList QmlBridge::jobRows() const
+{
+	QVariantList rows;
+	const QVariantList jobsList = jobs();
+	for (const QVariant& value : jobsList) {
+		const QVariantMap job = value.toMap();
+		const QString status = job.value(QStringLiteral("status")).toString();
+		QString statusText = status;
+		if (status == QLatin1String("running"))
+			statusText = qtTrId("job_status_running");
+		else if (status == QLatin1String("stopping"))
+			statusText = qtTrId("job_status_stopping");
+		else if (status == QLatin1String("completed"))
+			statusText = qtTrId("job_status_completed");
+		else if (status == QLatin1String("killed"))
+			statusText = qtTrId("job_status_killed");
+		else if (status == QLatin1String("failed"))
+			statusText = qtTrId("job_status_failed");
+
+		const QString kind = job.value(QStringLiteral("kind")).toString();
+		const QString progress = job.value(QStringLiteral("progress")).toString();
+		const QString detail = !progress.isEmpty() ? progress
+			: job.value(QStringLiteral("detail")).toString();
+		QString subtitle = (kind.isEmpty() ? QString() : kind + QStringLiteral(" · ")) + statusText;
+		if (!detail.isEmpty())
+			subtitle += QStringLiteral(" · ") + detail;
+
+		const QString label = job.value(QStringLiteral("label")).toString();
+		QVariantMap row;
+		row.insert(QStringLiteral("key"), job.value(QStringLiteral("id")));
+		row.insert(QStringLiteral("title"), label.isEmpty() ? job.value(QStringLiteral("id")) : label);
+		row.insert(QStringLiteral("subtitle"), subtitle);
+		row.insert(QStringLiteral("tone"), status == QLatin1String("failed")
+			? QStringLiteral("error")
+			: (job.value(QStringLiteral("live")).toBool() ? QStringLiteral("running") : QStringLiteral("muted")));
+		rows.append(row);
+	}
+	return rows;
+}
+
 int QmlBridge::jobCount() const
 {
 	return m_chat ? m_chat->jobCount() : 0;
@@ -895,9 +893,19 @@ QVariantList QmlBridge::todos() const
 	return m_chat ? m_chat->todos() : QVariantList();
 }
 
+QVariantMap QmlBridge::todoSummary() const
+{
+	return m_chat ? m_chat->todoSummary() : QVariantMap();
+}
+
 QVariantMap QmlBridge::goal() const
 {
 	return m_chat ? m_chat->goal() : QVariantMap();
+}
+
+QString QmlBridge::goalPhaseText() const
+{
+	return m_chat ? m_chat->goalPhaseText() : QString();
 }
 
 void QmlBridge::actOnGoal(const QString& action, const QString& objective)
@@ -1064,7 +1072,7 @@ void QmlBridge::askBrowserContext(const QVariantMap& context)
 
 		QVariantMap card = context;
 		card.insert(QStringLiteral("ref"), ref);
-		card.insert(QStringLiteral("prompt"), QStringLiteral("读取浏览器内容"));
+	card.insert(QStringLiteral("prompt"), qtTrId("composer_browser_capture_prompt"));
 		if (m_chat)
 			m_chat->addBrowserContext(card);
 	});
@@ -1128,6 +1136,7 @@ QString QmlBridge::approvalReason() const { return m_chat ? m_chat->approvalReas
 QVariantList QmlBridge::answerSelections() const { return m_chat ? m_chat->answerSelections() : QVariantList(); }
 void QmlBridge::submitAnswers(const QVariantList& answers) { if (m_chat) m_chat->submitAnswers(answers); }
 void QmlBridge::toggleAnswerOption(int questionIndex, const QString& label) { if (m_chat) m_chat->toggleAnswerOption(questionIndex, label); }
+bool QmlBridge::answerOptionSelected(int questionIndex, const QString& label) const { return m_chat && m_chat->answerOptionSelected(questionIndex, label); }
 void QmlBridge::setAnswerCustom(int questionIndex, const QString& text) { if (m_chat) m_chat->setAnswerCustom(questionIndex, text); }
 void QmlBridge::submitAnswerSelections() { if (m_chat) m_chat->submitAnswerSelections(); }
 void QmlBridge::respondApproval(bool allow) { if (m_chat) m_chat->respondApproval(allow); }
@@ -1241,6 +1250,16 @@ void QmlBridge::closeToolsFilter()
 	emit toolsFilterOpenChanged();
 }
 
+int QmlBridge::intentVisibleCount() const
+{
+	int count = 0;
+	for (const QVariant& value : m_intentCatalog) {
+		if (!value.toMap().value(QStringLiteral("hidden")).toBool())
+			++count;
+	}
+	return count;
+}
+
 void QmlBridge::refreshIntentCatalog()
 {
 	DshApiClient* api = m_runtime ? m_runtime->apiClient() : nullptr;
@@ -1292,72 +1311,6 @@ void QmlBridge::setIntentVisible(const QString& name, bool visible)
 		[this](const DshApiClient::RpcError&) { refreshIntentCatalog(); });
 }
 
-namespace {
-// 自动化任务的规则摘要：只在界面上显示，不参与 RPC（服务端拿的是原始记录）。
-QString scheduleDurationText(qint64 seconds)
-{
-	if (seconds >= 3600) {
-		const double hours = seconds / 3600.0;
-		return QStringLiteral("%1 小时").arg(hours < 10.0 ? QString::number(hours, 'g', 2) : QString::number(qRound64(hours)));
-	}
-	if (seconds >= 60)
-		return QStringLiteral("%1 分钟").arg(qRound64(seconds / 60.0));
-	return QStringLiteral("%1 秒").arg(seconds);
-}
-
-QString scheduleWeekdaysText(const QJsonArray& days)
-{
-	static const char* const kNames[] = { "", "一", "二", "三", "四", "五", "六", "日" };
-	QStringList parts;
-	for (const QJsonValue& value : days) {
-		const int day = value.toInt();
-		if (day >= 1 && day <= 7)
-			parts << QStringLiteral("周") + QString::fromUtf8(kNames[day]);
-	}
-	return parts.join(QStringLiteral("、"));
-}
-
-QString scheduleRuleText(const QJsonObject& item)
-{
-	const QString kind = item.value(QStringLiteral("kind")).toString();
-	if (kind == QLatin1String("after"))
-		return scheduleDurationText(item.value(QStringLiteral("afterSeconds")).toInteger()) + QStringLiteral("后");
-	if (kind == QLatin1String("at"))
-		return QStringLiteral("指定时间");
-	if (kind == QLatin1String("every"))
-		return QStringLiteral("每 ") + scheduleDurationText(item.value(QStringLiteral("everySeconds")).toInteger());
-	if (kind == QLatin1String("daily")) {
-		const QString time = item.value(QStringLiteral("time")).toString().left(5);
-		return QStringLiteral("每天 %1").arg(time);
-	}
-	if (kind == QLatin1String("weekly")) {
-		const QString time = item.value(QStringLiteral("time")).toString().left(5);
-		const QString days = scheduleWeekdaysText(item.value(QStringLiteral("weekdays")).toArray());
-		return QStringLiteral("每%1 %2").arg(days, time);
-	}
-	if (kind == QLatin1String("cron"))
-		return QStringLiteral("cron：%1 (%2)").arg(item.value(QStringLiteral("expression")).toString(),
-			item.value(QStringLiteral("timeZone")).toString());
-	return kind;
-}
-
-QString scheduleRelativeText(const QDateTime& when)
-{
-	if (!when.isValid())
-		return QString();
-	const qint64 seconds = QDateTime::currentDateTime().secsTo(when);
-	if (seconds < 0)
-		return QStringLiteral("已过期");
-	if (seconds < 60)
-		return QStringLiteral("%1 秒后").arg(seconds);
-	if (seconds < 3600)
-		return QStringLiteral("%1 分钟后").arg(seconds / 60);
-	if (seconds < 86400)
-		return QStringLiteral("%1 小时后").arg(seconds / 3600);
-	return QStringLiteral("%1 天后").arg(seconds / 86400);
-}
-}   // namespace
-
 void QmlBridge::openSchedulePage()
 {
 	if (m_scheduleOpen)
@@ -1377,116 +1330,14 @@ void QmlBridge::closeSchedulePage()
 
 void QmlBridge::refreshSchedules()
 {
-	DshApiClient* api = m_runtime ? m_runtime->apiClient() : nullptr;
-	if (!api) {
-		m_scheduleTasks.clear();
-		m_scheduleBusy = false;
-		m_scheduleStatus = qtTrId("schedule_server_not_ready");
-		emit scheduleChanged();
-		return;
-	}
-
-	m_scheduleBusy = true;
-	m_scheduleStatus = qtTrId("schedule_loading");
-	emit scheduleChanged();
-
-	api->callMethodValue(QStringLiteral("schedule/catalog"), {},
-		[this](const QJsonValue& value) {
-			const QJsonArray items = value.toArray();
-			QVariantList list;
-			list.reserve(items.size());
-			for (const QJsonValue& raw : items) {
-				const QJsonObject item = raw.toObject();
-				const QString sessionId = item.value(QStringLiteral("sessionId")).toString();
-
-				QString sessionTitle;
-				if (m_sessions) {
-					for (int row = 0; row < m_sessions->rowCount(); ++row) {
-						const QModelIndex index = m_sessions->index(row, 0);
-						if (m_sessions->data(index, SessionListModel::SessionIdRole).toString() == sessionId) {
-							sessionTitle = m_sessions->data(index, SessionListModel::TitleRole).toString();
-							break;
-						}
-					}
-				}
-
-				const QString status = item.value(QStringLiteral("status")).toString();
-				const bool active = status == QLatin1String("active");
-				const QDateTime utc = QDateTime::fromString(item.value(QStringLiteral("scheduledAt")).toString(), Qt::ISODate);
-				const QDateTime local = utc.toLocalTime();
-
-				QVariantMap row;
-				row.insert(QStringLiteral("id"), item.value(QStringLiteral("id")).toString());
-				row.insert(QStringLiteral("kind"), item.value(QStringLiteral("kind")).toString());
-				row.insert(QStringLiteral("title"), item.value(QStringLiteral("title")).toString());
-				row.insert(QStringLiteral("prompt"), item.value(QStringLiteral("prompt")).toString());
-				row.insert(QStringLiteral("sessionId"), sessionId);
-				row.insert(QStringLiteral("sessionTitle"), sessionTitle.isEmpty() ? qtTrId("schedule_untitled_session") : sessionTitle);
-				row.insert(QStringLiteral("status"), status);
-				row.insert(QStringLiteral("active"), active);
-				row.insert(QStringLiteral("statusText"), active ? qtTrId("schedule_status_active") : qtTrId("schedule_status_inactive"));
-				row.insert(QStringLiteral("ruleText"), scheduleRuleText(item));
-				row.insert(QStringLiteral("scheduledAt"), item.value(QStringLiteral("scheduledAt")).toString());
-				row.insert(QStringLiteral("nextText"), local.isValid() ? local.toString(QStringLiteral("M月d日 HH:mm")) : QString());
-				row.insert(QStringLiteral("nextRelative"), active ? scheduleRelativeText(local) : QStringLiteral("已结束"));
-				const QJsonObject last = item.value(QStringLiteral("lastDelivery")).toObject();
-				const QDateTime delivered = QDateTime::fromString(last.value(QStringLiteral("deliveredAt")).toString(), Qt::ISODate);
-				row.insert(QStringLiteral("lastDeliveryText"),
-					delivered.isValid() ? delivered.toLocalTime().toString(QStringLiteral("M月d日 HH:mm")) : QString());
-				list.append(row);
-			}
-
-			std::sort(list.begin(), list.end(), [](const QVariant& a, const QVariant& b) {
-				const QVariantMap left = a.toMap();
-				const QVariantMap right = b.toMap();
-				const bool leftActive = left.value(QStringLiteral("active")).toBool();
-				const bool rightActive = right.value(QStringLiteral("active")).toBool();
-				if (leftActive != rightActive)
-					return leftActive;
-				return left.value(QStringLiteral("scheduledAt")).toString()
-					< right.value(QStringLiteral("scheduledAt")).toString();
-			});
-
-			m_scheduleTasks = list;
-			m_scheduleBusy = false;
-			m_scheduleStatus = list.isEmpty() ? qtTrId("schedule_empty") : QString();
-			emit scheduleChanged();
-		},
-		[this](const DshApiClient::RpcError& error) {
-			qWarning().noquote() << "[Schedule] schedule/catalog failed:" << error.code << error.message;
-			m_scheduleBusy = false;
-			m_scheduleStatus = qtTrId("schedule_load_failed");
-			emit scheduleChanged();
-		});
+	if (m_schedule)
+		m_schedule->refresh();
 }
 
 void QmlBridge::deleteSchedule(const QString& id, const QString& sessionId)
 {
-	if (id.isEmpty() || sessionId.isEmpty())
-		return;
-	DshApiClient* api = m_runtime ? m_runtime->apiClient() : nullptr;
-	if (!api)
-		return;
-
-	QJsonObject request;
-	request.insert(QStringLiteral("id"), id);
-	request.insert(QStringLiteral("sessionId"), sessionId);
-	QJsonObject args;
-	args.insert(QStringLiteral("request"), request);
-
-	m_scheduleBusy = true;
-	emit scheduleChanged();
-	api->callMethod(QStringLiteral("schedule/delete"), args,
-		[this](const QJsonObject&) {
-			m_scheduleBusy = false;
-			refreshSchedules();
-		},
-		[this](const DshApiClient::RpcError& error) {
-			qWarning().noquote() << "[Schedule] schedule/delete failed:" << error.code << error.message;
-			m_scheduleBusy = false;
-			m_scheduleStatus = qtTrId("schedule_delete_failed");
-			emit scheduleChanged();
-		});
+	if (m_schedule)
+		m_schedule->removeTask(id, sessionId);
 }
 
 void QmlBridge::openScheduleSession(const QString& sessionId)
@@ -1508,98 +1359,19 @@ void QmlBridge::createScheduleSession()
 void QmlBridge::refreshSkills(const QString& requestedSessionId)
 {
 	const QString sessionId = requestedSessionId.isEmpty() ? m_currentSessionId : requestedSessionId;
-	if (sessionId.isEmpty() || !m_runtime) {
-		m_skills.clear();
-		m_skillsBusy = false;
-		m_skillsStatus = qtTrId("skillfilter_no_session");
-		emit skillsChanged();
-		return;
-	}
-	DshApiClient* api = m_runtime->apiClient();
-	if (!api) {
-		m_skillsBusy = false;
-		m_skillsStatus = qtTrId("toolfilter_server_not_ready");
-		emit skillsChanged();
-		return;
-	}
-
-	m_skillsBusy = true;
-	m_skillsStatus = qtTrId("toolfilter_loading");
-	emit skillsChanged();
-
-	QJsonObject request;
-	request.insert(QStringLiteral("sessionId"), sessionId);
-	QJsonObject args;
-	args.insert(QStringLiteral("request"), request);
-	api->callMethod(QStringLiteral("skills/list"), args,
-		[this](const QJsonObject& result) {
-			const QJsonArray items = result.value(QStringLiteral("skills")).toArray();
-			QVariantList skills;
-			skills.reserve(items.size());
-			for (const QJsonValue& value : items) {
-				const QJsonObject item = value.toObject();
-				const QString name = item.value(QStringLiteral("name")).toString();
-				if (name.isEmpty())
-					continue;
-				QVariantMap row;
-				row.insert(QStringLiteral("name"), name);
-				row.insert(QStringLiteral("description"), item.value(QStringLiteral("description")).toString());
-				row.insert(QStringLiteral("whenToUse"), item.value(QStringLiteral("whenToUse")).toString());
-				row.insert(QStringLiteral("modelInvocable"), item.value(QStringLiteral("modelInvocable")).toBool(true));
-				row.insert(QStringLiteral("path"), item.value(QStringLiteral("path")).toString());
-				skills.append(row);
-			}
-			m_skills = skills;
-			m_skillsBusy = false;
-			m_skillsStatus = skills.isEmpty() ? qtTrId("skillfilter_empty") : QString();
-			emit skillsChanged();
-		},
-		[this](const DshApiClient::RpcError& error) {
-			qWarning().noquote() << "[Skills] skills/list failed:" << error.code << error.message;
-			m_skillsBusy = false;
-			m_skillsStatus = qtTrId("skillfilter_load_failed");
-			emit skillsChanged();
-		});
+	if (m_skillCatalog)
+		m_skillCatalog->refresh(sessionId);
 }
 
 QString QmlBridge::readSkillText(const QString& path) const
 {
-	if (path.isEmpty())
-		return QString();
-	QFile file(path);
-	if (!file.open(QIODevice::ReadOnly))
-		return QString();
-	constexpr qint64 kMaxBytes = 512 * 1024;
-	QByteArray data = file.read(kMaxBytes + 1);
-	const bool truncated = data.size() > kMaxBytes;
-	if (truncated)
-		data.truncate(kMaxBytes);
-	QString text = QString::fromUtf8(data);
-	if (truncated)
-		text += QStringLiteral("\n\n[...truncated...]");
-	return text;
+	return m_skillCatalog ? m_skillCatalog->readText(path) : QString();
 }
 
 void QmlBridge::openSkillPath(const QString& path)
 {
-	if (path.isEmpty())
-		return;
-
-	// 不要在主线程同步走 QDesktopServices：.md 的默认处理程序可能是 Electron/DDE 应用，
-	// 它卡住时 ShellExecute 会把 ULin Hub 一起拖成未响应。改用独立的系统命令，宿主立刻返回。
-	// 平台差异只有"用哪个程序打开"，按 ClientInfo::kPlatform 分支。
-	const QString target = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath());
-	const QString platform = QString::fromLatin1(ClientInfo::kPlatform);
-	bool launched = false;
-	if (platform.startsWith(QLatin1String("Windows")))
-		launched = QProcess::startDetached(QStringLiteral("cmd.exe"),
-			{ QStringLiteral("/c"), QStringLiteral("start"), QString(), target });
-	else if (platform.startsWith(QLatin1String("macOS")))
-		launched = QProcess::startDetached(QStringLiteral("open"), { target });
-	else
-		launched = QProcess::startDetached(QStringLiteral("xdg-open"), { target });
-	if (!launched)
-		qWarning().noquote() << "[Skills] failed to launch shell handler for" << target;
+	if (m_skillCatalog)
+		m_skillCatalog->openPath(path);
 }
 
 // ---- 面板栏：纯界面开关（不涉及数据，也就不需要会话/服务端）----

@@ -4,21 +4,13 @@ import QtQuick
 import QtQuick.Controls.Basic
 import ULinHub 1.0
 import "../../widgets"
-import "../../skin/settings"
 
 Item {
     id: root
 
     readonly property var intents: Hub.intentCatalog
     readonly property bool busy: Hub.intentCatalogBusy
-    readonly property int visibleCount: {
-        var n = 0
-        for (var i = 0; i < root.intents.length; ++i) {
-            if (!root.intents[i].hidden)
-                n++
-        }
-        return n
-    }
+    readonly property int visibleCount: Hub.intentVisibleCount
 
     signal closeRequested()
 

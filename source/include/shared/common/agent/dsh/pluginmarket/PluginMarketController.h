@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // 插件市场数据面：把 PluginMarketClient / PluginMarketModel 接到 QML。
 // 本类在 common（领域层），只做视图状态（当前页、搜索词、Tab、状态文案）、把 registry / installed 回包
@@ -78,7 +78,7 @@ public:
 	QString installStatus() const { return m_installStatus; }
 	QStringList installLog() const { return m_installLog; }
 	QStringList blockedBuilds() const { return m_blockedBuilds; }
-	QVariantList installTasks() const { return m_installTasks; }
+	QVariantList installTasks() const;
 	int activeTaskCount() const { return m_activeTaskCount; }
 	bool progressActive() const { return m_progressActive; }
 	double progressPercent() const { return m_progressPercent; }
@@ -163,6 +163,7 @@ private:
 	qint64 m_installStartedAtMs = 0;   // 市场包自动安装（pnpm add dshmarket）的耗时基准
 
 	QTimer* m_progressTimer = nullptr;   // 只在进行中任务存在时跑：700ms 轮询 /dsh-market/status
+	QTimer* m_taskClock = nullptr;       // 进行中任务每秒刷新 elapsedText（installTasks 现算）
 	bool m_progressActive = false;
 	double m_progressPercent = -1.0;     // < 0 = 不定态
 	QString m_progressText;

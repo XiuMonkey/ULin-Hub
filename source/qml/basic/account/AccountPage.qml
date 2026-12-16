@@ -15,7 +15,7 @@ Item {
         target: Hub.settings
         function onAccountAuthorizeRequested(url) {
             if (url.length > 0) {
-                PanelBarDock.openUrl(url, "DeepSeek 登录")
+                PanelBarDock.openUrl(url, qsTrId("account_login_title"))
                 Hub.openPanelBar()
                 Hub.settings.closeAccountPage()
             }
@@ -91,16 +91,16 @@ Item {
                     spacing: 3
                     Text {
                         text: Hub.settings.account.signedIn
-                            ? (Hub.settings.account.name || "DeepSeek 官方账号")
-                            : "未登录 DeepSeek 官方账号"
+                            ? (Hub.settings.account.name || qsTrId("account_official_ds"))
+                            : qsTrId("account_not_signed_in")
                         color: Theme.color.textPrimary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.body
                     }
                     Text {
                         text: Hub.settings.account.signedIn
-                            ? (Hub.settings.account.contact || "已连接")
-                            : "登录后可查看官方余额和用量"
+                            ? (Hub.settings.account.contact || qsTrId("account_connected"))
+                            : qsTrId("account_login_usage_hint")
                         color: Theme.color.textSecondary
                         font.family: Theme.font.uiFamily
                         font.pixelSize: Theme.font.caption
@@ -163,7 +163,7 @@ Item {
                 ActionButton {
                     width: 116
                     height: 32
-                    text: Hub.settings.account.signedIn ? "退出登录" : "登录 DeepSeek"
+                    text: Hub.settings.account.signedIn ? qsTrId("account_sign_out") : qsTrId("account_sign_in")
                     visible: !Hub.settings.account.busy
                     onClicked: {
                         if (Hub.settings.account.signedIn)

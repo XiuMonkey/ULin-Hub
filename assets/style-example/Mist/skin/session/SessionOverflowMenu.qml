@@ -16,13 +16,14 @@ Popup {
     padding: 5
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    // 由 SessionFooter 传入：被挤出首屏的扩展入口。每项形如
-    // { item, iconSource, label, description }，点击时调用原入口的 clicked 信号。
+    // 由 basic 行为壳传入：被挤出首屏的扩展入口。每项形如
+    // { iconSource, label, description }，点击时只发扩展入口激活信号。
     property var extensionEntries: []
 
     signal clearSessionsRequested()
     signal newWorkspaceRequested()
     signal archivedSessionsRequested()
+    signal extensionActivated(int index)
 
     enter: Transition {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.motion.fast }
@@ -50,36 +51,6 @@ Popup {
         border.color: Theme.color.menuBorder
     }
 
-    function invokeExtensionItem(item, depth) {
-        if (!item || depth > 4)
-            return false
-        if (typeof item.clicked === "function") {
-            item.clicked()
-            return true
-        }
-        if (typeof item.trigger === "function") {
-            item.trigger()
-            return true
-        }
-        if (typeof item.invoke === "function") {
-            item.invoke()
-            return true
-        }
-        var kids = item.children
-        for (var i = 0; kids && i < kids.length; ++i) {
-            if (invokeExtensionItem(kids[i], depth + 1))
-                return true
-        }
-        return false
-    }
-
-    function invokeExtension(entry) {
-        if (!entry)
-            return
-        invokeExtensionItem(entry.item, 0)
-        root.close()
-    }
-
     // 在小窗口或扩展很多时限制高度，避免顶部入口移出可视范围。
     contentItem: Flickable {
         implicitHeight: Math.min(menuColumn.implicitHeight, Math.max(120, (root.parent ? root.parent.height : 480) - 76))
@@ -99,6 +70,7 @@ Popup {
                     id: extItem
 
                     required property var modelData
+                    required property int index
                     readonly property bool hasDescription: modelData.description !== undefined
                         && String(modelData.description).length > 0
 
@@ -153,7 +125,10 @@ Popup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.invokeExtension(extItem.modelData)
+                        onClicked: {
+                            root.extensionActivated(extItem.index)
+                            root.close()
+                        }
                     }
                 }
             }

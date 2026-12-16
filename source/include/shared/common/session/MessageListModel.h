@@ -32,7 +32,18 @@ public:
 		StreamingRole,
 		DeliverablesRole,              // Agent 回合的交付文件 [{ path, name, suffix, description }]
 		UsageRole,                     // Agent 回合累计用量 { inputTokens, outputTokens, ... }
-		DurationTextRole               // 回合耗时（"12.4s"）；流式期间为空，finish 时写入
+		DurationTextRole,              // 回合耗时（"12.4s"）；流式期间为空，finish 时写入
+		DisplayTextRole,               // 用户消息去掉引用/浏览器上下文/附件标记后的正文
+		QuotesRole,                    // 用户消息里的引用卡片
+		FilesRole,                     // 用户消息里的非图片附件 [{ name, path, suffix, suffixLabel }]
+		BrowsersRole,                  // 用户消息里按顺序排列的引用/浏览器上下文卡片
+		BlocksRole,                    // Agent 消息的正文块/过程块分组
+		CopyTextRole,                  // Agent 消息「复制全文」文本（先 reply，无 reply 时退回全部段）
+		ReplyCopyTextRole,             // Agent 消息「复制正文」文本（仅 reply 段）
+		HasCopyTextRole,               // 是否有可复制的正文
+		UsageSummaryTextRole,          // 操作条上的紧凑用量摘要（↑x  ↓y）
+		HasUsageRole,                  // 本轮是否存在非零 token 用量
+		UsageRowsRole                  // 用量弹层表格 [{ label, valueText }]
 	};
 
 	enum Kind
@@ -148,6 +159,13 @@ private:
 		mutable QVariantList tailParts;
 		mutable bool tailPartsReady = false;
 		bool streaming = false;
+
+		// 用户消息载荷解析缓存：正文/引用/浏览器上下文/附件都从同一份 payload 文本解析。
+		mutable bool userParsed = false;
+		mutable QString userDisplayText;
+		mutable QVariantList userQuotes;
+		mutable QVariantList userFiles;
+		mutable QVariantList userBrowsers;
 	};
 
 	// 三个 append* 的公共实现：插一行（kind 决定行类型，text 可空）并返回行号
@@ -156,6 +174,13 @@ private:
 	// 段的 QML 视图（含 reply 的代码围栏切分结果）按需重建，避免每次 data 都重算
 	QVariantList segmentsFor(const Row& row) const;
 	void touchRow(int row);
+	QVariantList blocksFor(const Row& row) const;
+	QString copyTextFor(const Row& row, bool replyOnly) const;
+	bool hasCopyTextFor(const Row& row) const;
+	QString usageSummaryFor(const Row& row) const;
+	bool hasUsageFor(const Row& row) const;
+	QVariantList usageRowsFor(const Row& row) const;
+	void ensureUserParsed(const Row& row) const;
 
 	// 流式 reply 的增量尾：只有最终 reply 走这里；必要时补一个空 reply 段占位，保持真实段顺序。
 	void appendReplyTail(int row, const QString& text);

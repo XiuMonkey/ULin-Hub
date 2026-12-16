@@ -4,6 +4,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QKeyEvent>
 #include <QJsonObject>   // rowSegments 兼容对象内带 rows 数组的形状
 #include <QtGlobal>
 
@@ -14,17 +15,14 @@ namespace
 {
 	constexpr int kWideContinuation = 0;   // 宽字符续格的 cell.width（渲染遇到必须跳过这一格，首格已占两格）
 
-	int parseRgb(const QString& text)   // "RRGGBB" / "#RRGGBB" → 0xRRGGBB；认不出来给 -1（该索引回落到库内置调色板）
-	{
-		QString value = text.trimmed();
-		if (value.startsWith(QLatin1Char('#')))
-			value.remove(0, 1);
-		if (value.size() != 6)
-			return -1;
-		bool ok = false;
-		const uint rgb = value.toUInt(&ok, 16);
-		return ok ? static_cast<int>(rgb) : -1;
-	}
+	constexpr uint32_t kAnsiDark[16] = {
+		0x000000, 0xCD3131, 0x0DBC79, 0xE5E510, 0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5,
+		0x666666, 0xF14C4C, 0x23D18B, 0xF5F543, 0x3B8EEA, 0xD670D6, 0x29B8DB, 0xFFFFFF
+	};
+	constexpr uint32_t kAnsiLight[16] = {
+		0x000000, 0xCD3131, 0x00BC00, 0x949800, 0x0451A5, 0xBC05BC, 0x0598BC, 0x555555,
+		0x666666, 0xCD3131, 0x14CE12, 0xB5BA00, 0x0451A5, 0xBC05BC, 0x0598BC, 0xA5A5A5
+	};
 
 	QString cellText(const TermCell& cell)   // 一格 → 段用的文本。空串 = 宽字符续格（width==0）或真空格
 	{
@@ -107,6 +105,7 @@ TerminalVtModel::TerminalVtModel(QObject* parent)
 	: QObject(parent)
 	, m_vt(24, 80)
 {
+	setAnsiTheme(true);
 }
 
 void TerminalVtModel::feed(const QByteArray& bytes)
@@ -347,6 +346,31 @@ void TerminalVtModel::sendQtKey(int qtKey, int modifiers)
 	}
 }
 
+void TerminalVtModel::handleKey(int qtKey, const QString& text, int qtModifiers)
+{
+	scrollToBottom();
+
+	int mods = 0;
+	if (qtModifiers & Qt::ShiftModifier)
+		mods |= TerminalVt::ModShift;
+	if (qtModifiers & Qt::AltModifier)
+		mods |= TerminalVt::ModAlt;
+	if (qtModifiers & Qt::ControlModifier)
+		mods |= TerminalVt::ModCtrl;
+
+	const bool isPlainText = (qtModifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) == 0;
+	const int first = text.isEmpty() ? -1 : text.at(0).unicode();
+	const bool isAsciiPrintable = isPlainText && text.size() == 1 && first >= 0x20 && first <= 0x7e;
+	if (isAsciiPrintable) {
+		// 可打印 ASCII 必须按 text 发：QKeyEvent::key 对字母永远是大写码点，大小写/符号靠 text。
+		typeText(text);
+		return;
+	}
+	sendQtKey(qtKey, mods);
+	if (isPlainText && !text.isEmpty() && first > 0x7f)
+		typeText(text);
+}
+
 void TerminalVtModel::collectKeyOutput()
 {
 	const std::vector<std::string> output = m_vt.takeKeyOutput();
@@ -410,18 +434,12 @@ void TerminalVtModel::resizeGrid(int rows, int cols)
 	setGridSize(rows, cols);
 }
 
-void TerminalVtModel::setAnsiPalette(const QStringList& colors)
+void TerminalVtModel::setAnsiTheme(bool dark)
 {
-	if (colors.isEmpty())
+	const uint32_t* table = dark ? kAnsiDark : kAnsiLight;
+	if (m_paletteCount == 16 && std::memcmp(m_paletteRgb, table, sizeof(m_paletteRgb)) == 0)
 		return;
-
-	uint32_t rgb[16] = {};
-	for (int index = 0; index < 16; ++index)
-	{
-		const int parsed = index < colors.size() ? parseRgb(colors.at(index)) : -1;
-		rgb[index] = parsed < 0 ? 0 : static_cast<uint32_t>(parsed);
-	}
-	std::memcpy(m_paletteRgb, rgb, sizeof(rgb));
+	std::memcpy(m_paletteRgb, table, sizeof(m_paletteRgb));
 	m_paletteCount = 16;
 	m_vt.setAnsiPalette(m_paletteRgb);
 }

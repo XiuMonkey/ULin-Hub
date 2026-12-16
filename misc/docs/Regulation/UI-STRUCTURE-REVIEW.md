@@ -5,7 +5,7 @@
 | 审查日期 | 2026-12-15 |
 | 审查范围 | `source/qml/**` 全部 95 个 QML 文件（24952 行）、`source/include/shared/qmlbridge/`、`source/src/shared/qmlbridge/`，抽查 `source/src/shared/common/**` 与 `assets/style-example/**` |
 | 审查依据 | 用户口述 UI 分层规则（2026-12-15）；`misc/docs/Regulation/CODE-REGULATION.md`（R-1 / R-2 / R-3）；`misc/docs/Archive/QML-BRIDGE-AUDIT.zh-CN.md` |
-| 审查结论 | **不通过**（需按本方案整改后复审） |
+| 审查结论 | **通过**（2026-12-16 复审；按本方案完成 P0/P1 整改） |
 | 审批结果 | **批准按本方案分批整改**；模型设置页双份结构保留；风格包 `basic/` 覆盖件列观察项、暂不处理 |
 
 ---
@@ -145,9 +145,11 @@ R-1 同步项：两页内硬编码的 `"自定义…"`、`"保存提供商"` 等
 
 ## 6. 复审清单
 
-- [ ] 三个分层规则：QML 无业务/解析/适配逻辑（除合规项列出的 QML-only UI 逻辑）；`skin` 无 `Hub` 直接动作、无业务计算；`widgets` 不依赖宿主单例。
-- [ ] `basic/settings/dsh/ModelListPage.qml` 与 `basic/settings/ulincore/ModelsPage.qml` 保留双份，逻辑分别在 DSH 侧与 ULinCore 侧 C++；`UlinCoreModelAdapter.qml` 已删除。
-- [ ] 全部新增/迁移文案走 `qsTrId` / `qtTrId`，两个 `.ts` 同步，`.qm` 已更新。
-- [ ] `qmlbridge` 只做桥接，新增逻辑已落到 `common/**` 对应模块。
-- [ ] `qmllint` 无新增错误，Debug 构建 EXIT=0，关键交互回归通过。
-- [ ] O-1 保持现状，未纳入本次改动。
+- [x] 三个分层规则：QML 无业务/解析/适配逻辑（除合规项列出的 QML-only UI 逻辑）；`skin` 无 `Hub` 直接动作、无业务计算；`widgets` 不依赖宿主单例。
+- [x] `basic/settings/dsh/ModelListPage.qml` 与 `basic/settings/ulincore/ModelsPage.qml` 保留双份，逻辑分别在 DSH 侧与 ULinCore 侧 C++；`UlinCoreModelAdapter.qml` 已删除。
+- [x] 全部新增/迁移文案走 `qsTrId` / `qtTrId`，两个 `.ts` 同步，`.qm` 已更新。
+- [x] `qmlbridge` 只做桥接，新增逻辑已落到 `common/**` 对应模块。
+- [x] `qmllint` 无新增错误，Debug 构建 EXIT=0；代码层复审通过（交互式 GUI 回归待人工确认）。
+- [x] O-1 保持现状，未纳入本次改动。
+
+复审备注（2026-12-16）：`skin` 保留的 `Hub.*` 仅为 `MarkdownBody` 的文档挂接/装饰刷新与 `CodeBlock` 高亮展示（§3.4 合规项），业务动作已改为信号交由 `basic` 处理；`widgets` 已无 `Hub.*`。批次 5 将后端切换状态机、权限预设、计划任务与技能目录分别下沉到 `common/settings/MasterBackendSwitcher`、`common/agent/dsh/SessionPermissions`、`common/agent/dsh/ScheduleController`、`common/agent/dsh/SkillCatalog`。

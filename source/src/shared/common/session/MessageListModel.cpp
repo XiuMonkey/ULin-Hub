@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QtMath>
 
 namespace
 {
@@ -60,6 +61,102 @@ namespace
 		default:
 			return QStringLiteral("agent");
 		}
+	}
+
+	QString removeTrailingWhitespace(QString text)
+	{
+		while (!text.isEmpty() && text.at(text.size() - 1).isSpace())
+			text.chop(1);
+		return text;
+	}
+
+	QString formatCompactNumber(double number)
+	{
+		const qint64 value = qMax<qint64>(0, qRound64(number));
+		auto withUnit = [value](double unit, const char* suffix) {
+			QString text = QString::number(value / unit, 'f', 1);
+			if (text.endsWith(QLatin1String(".0")))
+				text.chop(2);
+			return text + QLatin1String(suffix);
+		};
+		if (value >= 1000000000LL)
+			return withUnit(1000000000.0, "B");
+		if (value >= 1000000LL)
+			return withUnit(1000000.0, "M");
+		if (value >= 1000LL)
+			return withUnit(1000.0, "k");
+		return QString::number(value);
+	}
+
+	QString formatFullNumber(double number)
+	{
+		const qint64 value = qMax<qint64>(0, qRound64(number));
+		const QString digits = QString::number(value);
+		QString out;
+		for (int i = 0; i < digits.size(); ++i) {
+			if (i > 0 && (digits.size() - i) % 3 == 0)
+				out += QLatin1Char(',');
+			out += digits.at(i);
+		}
+		return out;
+	}
+
+	double usageNumber(const QJsonObject& usage, const QString& key)
+	{
+		return qMax(0.0, usage.value(key).toDouble(0));
+	}
+
+	QString firstLine(const QString& text)
+	{
+		if (text.isEmpty())
+			return QString();
+		const int newline = text.indexOf(QLatin1Char('\n'));
+		return newline == -1 ? text : text.left(newline);
+	}
+
+	QString latestParagraphFirstLine(const QString& text)
+	{
+		if (text.isEmpty())
+			return QString();
+		const QRegularExpression separator(QStringLiteral("\\r?\\n(?:[\\t ]*\\r?\\n)+"));
+		QString summary;
+		int paragraphStart = 0;
+		auto it = separator.globalMatch(text);
+		while (true) {
+			const QRegularExpressionMatch match = it.hasNext() ? it.next() : QRegularExpressionMatch();
+			const int paragraphEnd = match.hasMatch() ? match.capturedStart() : text.size();
+			const QString chunk = text.mid(paragraphStart, paragraphEnd - paragraphStart);
+			const int newline = chunk.indexOf(QLatin1Char('\n'));
+			if (newline != -1) {
+				const QString candidate = chunk.left(newline).trimmed();
+				if (!candidate.isEmpty())
+					summary = candidate;
+			}
+			if (!match.hasMatch())
+				return summary;
+			paragraphStart = match.capturedStart() + match.capturedLength();
+		}
+	}
+
+	QString thinkingSummary(const QString& text, bool running)
+	{
+		QString line = running ? latestParagraphFirstLine(text) : firstLine(text);
+		line.remove(QStringLiteral("**"));
+		return line;
+	}
+
+	QString toolArgsSummary(const QString& text)
+	{
+		if (text.isEmpty())
+			return QString();
+		static const QString marker = QStringLiteral("\n\n--- 结果 ---\n");
+		const int cut = text.indexOf(marker);
+		QString args = (cut == -1 ? text : text.left(cut)).trimmed();
+		if (args.startsWith(QLatin1Char('{')))
+			args.remove(0, 1);
+		if (args.endsWith(QLatin1Char('}')))
+			args.chop(1);
+		return args.simplified();
 	}
 }
 
@@ -253,7 +350,7 @@ void MessageListModel::addUsage(int row, const QJsonObject& usage)
 	target.usage = merged;
 	if (!m_batchRebuild) {
 		const QModelIndex idx = index(row, 0);
-		emit dataChanged(idx, idx, { UsageRole });
+		emit dataChanged(idx, idx, { UsageRole, UsageSummaryTextRole, HasUsageRole, UsageRowsRole });
 	}
 }
 
@@ -499,9 +596,9 @@ void MessageListModel::appendReplyTail(int row, const QString& text)
 	entry.tailPartsReady = false;
 	const QModelIndex idx = index(row, 0);
 	if (created)
-		emit dataChanged(idx, idx, { SegmentsRole, ReplyTailRole, ReplyTailPartsRole });
+		emit dataChanged(idx, idx, { SegmentsRole, ReplyTailRole, ReplyTailPartsRole, BlocksRole, CopyTextRole, ReplyCopyTextRole, HasCopyTextRole });
 	else
-		emit dataChanged(idx, idx, { ReplyTailRole, ReplyTailPartsRole });
+		emit dataChanged(idx, idx, { ReplyTailRole, ReplyTailPartsRole, BlocksRole, CopyTextRole, ReplyCopyTextRole, HasCopyTextRole });
 }
 
 bool MessageListModel::commitReplyTail(int row, bool notify)
@@ -556,7 +653,7 @@ bool MessageListModel::commitReplyTail(int row, bool notify)
 
 	if (notify) {
 		const QModelIndex idx = index(row, 0);
-		emit dataChanged(idx, idx, { SegmentsRole, ReplyTailRole });
+		emit dataChanged(idx, idx, { SegmentsRole, ReplyTailRole, BlocksRole, CopyTextRole, ReplyCopyTextRole, HasCopyTextRole });
 	}
 	return true;
 }
@@ -599,7 +696,7 @@ void MessageListModel::setStreaming(int row, bool streaming)
 		// 正常不会走到这里；若收到"已经是 false、但还残留尾文本"的异常收尾，也要把稳定段推给 QML。
 		if (tailCommitted && !m_batchRebuild) {
 			const QModelIndex idx = index(row, 0);
-			emit dataChanged(idx, idx, { SegmentsRole, ReplyTailRole });
+			emit dataChanged(idx, idx, { SegmentsRole, ReplyTailRole, BlocksRole, CopyTextRole, ReplyCopyTextRole, HasCopyTextRole });
 		}
 		return;
 	}
@@ -609,13 +706,13 @@ void MessageListModel::setStreaming(int row, bool streaming)
 		return;
 	const QModelIndex idx = index(row, 0);
 	if (streaming) {
-		emit dataChanged(idx, idx, { StreamingRole });
+		emit dataChanged(idx, idx, { StreamingRole, SegmentsRole, BlocksRole, CopyTextRole, ReplyCopyTextRole, HasCopyTextRole });
 		return;
 	}
 
 	// 收尾：commitReplyTail 已把尾文本写进稳定 reply 段，必须同时通知 SegmentsRole，
 	// 否则 QML 只清掉 tail、不重新取 segments，最终正文会消失。
-	emit dataChanged(idx, idx, { StreamingRole, ReplyTailRole, SegmentsRole });
+	emit dataChanged(idx, idx, { StreamingRole, ReplyTailRole, SegmentsRole, BlocksRole, CopyTextRole, ReplyCopyTextRole, HasCopyTextRole });
 }
 
 int MessageListModel::lastAgentRow() const
@@ -631,7 +728,8 @@ int MessageListModel::lastAgentRow() const
 QVariantList MessageListModel::segmentsFor(const Row& row) const
 {
 	QVariantList list;
-	for (const Segment& segment : row.segments) {
+	for (int index = 0; index < row.segments.size(); ++index) {
+		const Segment& segment = row.segments.at(index);
 		QVariantMap map;
 		map.insert(QStringLiteral("type"), segment.type);
 		map.insert(QStringLiteral("text"), segment.text);
@@ -644,10 +742,276 @@ QVariantList MessageListModel::segmentsFor(const Row& row) const
 			}
 			map.insert(QStringLiteral("parts"), segment.parts);
 		}
+		else {
+			const bool thinking = segment.type == QLatin1String("thinking");
+			QString title = thinking
+				? qtTrId("chat_thinking_title")
+				: (segment.type == QLatin1String("toolCall") ? segment.toolName : qtTrId("chat_tool_result_label"));
+			if (title.size() > 64)
+				title = title.left(64) + QStringLiteral("…");
+			const bool running = row.streaming && index == row.segments.size() - 1;
+			map.insert(QStringLiteral("title"), title);
+			map.insert(QStringLiteral("summary"), thinking
+				? thinkingSummary(segment.text, running)
+				: toolArgsSummary(segment.text));
+		}
 
 		list.append(map);
 	}
 	return list;
+}
+
+QVariantList MessageListModel::blocksFor(const Row& row) const
+{
+	QVariantList blocks;
+	int lastReply = -1;
+	for (int i = 0; i < row.segments.size(); ++i) {
+		if (row.segments.at(i).type == QLatin1String("reply"))
+			lastReply = i;
+	}
+	const bool hasTail = !row.replyTail.isEmpty();
+
+	int i = 0;
+	while (i < row.segments.size()) {
+		const Segment& segment = row.segments.at(i);
+		if (segment.type == QLatin1String("reply")) {
+			if (segment.text.isEmpty() && !(i == lastReply && hasTail)) {
+				++i;
+				continue;
+			}
+			QVariantMap block;
+			block.insert(QStringLiteral("kind"), QStringLiteral("reply"));
+			block.insert(QStringLiteral("start"), i);
+			block.insert(QStringLiteral("count"), 1);
+			block.insert(QStringLiteral("final"), i == lastReply);
+			blocks.append(block);
+			++i;
+			continue;
+		}
+
+		const int start = i;
+		bool hasThinking = false;
+		bool hasTool = false;
+		while (i < row.segments.size() && row.segments.at(i).type != QLatin1String("reply")) {
+			const QString& type = row.segments.at(i).type;
+			if (type == QLatin1String("thinking"))
+				hasThinking = true;
+			else if (type == QLatin1String("toolCall") || type == QLatin1String("toolResult"))
+				hasTool = true;
+			++i;
+		}
+		QVariantMap block;
+		block.insert(QStringLiteral("kind"), QStringLiteral("process"));
+		block.insert(QStringLiteral("start"), start);
+		block.insert(QStringLiteral("count"), i - start);
+		block.insert(QStringLiteral("final"), false);
+		block.insert(QStringLiteral("activity"), hasThinking || !hasTool ? QStringLiteral("think") : QStringLiteral("tool"));
+		blocks.append(block);
+	}
+	return blocks;
+}
+
+QString MessageListModel::copyTextFor(const Row& row, bool replyOnly) const
+{
+	int finalReplyIndex = -1;
+	for (int i = 0; i < row.segments.size(); ++i) {
+		if (row.segments.at(i).type == QLatin1String("reply"))
+			finalReplyIndex = i;
+	}
+	QStringList replies;
+	QStringList all;
+	for (int i = 0; i < row.segments.size(); ++i) {
+		const Segment& segment = row.segments.at(i);
+		const QString text = (i == finalReplyIndex && !row.replyTail.isEmpty())
+			? row.replyTail
+			: segment.text;
+		if (text.isEmpty())
+			continue;
+		if (!replyOnly)
+			all.append(text);
+		if (segment.type == QLatin1String("reply"))
+			replies.append(text);
+	}
+	if (replyOnly)
+		return replies.join(QStringLiteral("\n\n"));
+	return (replies.isEmpty() ? all : replies).join(QStringLiteral("\n\n"));
+}
+
+bool MessageListModel::hasCopyTextFor(const Row& row) const
+{
+	if (!row.replyTail.isEmpty())
+		return true;
+	for (const Segment& segment : row.segments) {
+		if (segment.type == QLatin1String("reply") && !segment.text.isEmpty())
+			return true;
+	}
+	return false;
+}
+
+QString MessageListModel::usageSummaryFor(const Row& row) const
+{
+	if (!hasUsageFor(row))
+		return QString();
+	const QString input = formatCompactNumber(usageNumber(row.usage, QStringLiteral("inputTokens")));
+	const QString output = formatCompactNumber(usageNumber(row.usage, QStringLiteral("outputTokens")));
+	return qtTrId("chat_usage_summary_fmt").arg(input, output);
+}
+
+bool MessageListModel::hasUsageFor(const Row& row) const
+{
+	return usageNumber(row.usage, QStringLiteral("inputTokens"))
+		+ usageNumber(row.usage, QStringLiteral("outputTokens"))
+		+ usageNumber(row.usage, QStringLiteral("cacheReadTokens"))
+		+ usageNumber(row.usage, QStringLiteral("cacheWriteTokens"))
+		+ usageNumber(row.usage, QStringLiteral("reasoningTokens")) > 0;
+}
+
+QVariantList MessageListModel::usageRowsFor(const Row& row) const
+{
+	QVariantList rows;
+	auto appendRow = [&rows, &row](const QString& label, const QString& key) {
+		QVariantMap map;
+		map.insert(QStringLiteral("label"), label);
+		map.insert(QStringLiteral("valueText"), formatFullNumber(usageNumber(row.usage, key)));
+		rows.append(map);
+	};
+	appendRow(qtTrId("chat_usage_input"), QStringLiteral("inputTokens"));
+	appendRow(qtTrId("chat_usage_output"), QStringLiteral("outputTokens"));
+	appendRow(qtTrId("chat_usage_cache_read"), QStringLiteral("cacheReadTokens"));
+	appendRow(qtTrId("chat_usage_cache_write"), QStringLiteral("cacheWriteTokens"));
+	appendRow(qtTrId("chat_usage_reasoning"), QStringLiteral("reasoningTokens"));
+	appendRow(qtTrId("chat_usage_total"), QStringLiteral("totalTokens"));
+	return rows;
+}
+
+void MessageListModel::ensureUserParsed(const Row& row) const
+{
+	if (row.userParsed)
+		return;
+	row.userParsed = true;
+
+	QString source = row.text;
+	const QString browserMarker = QStringLiteral("[浏览器上下文] ");
+	const QString attachmentMarker = QStringLiteral("附件：\n");
+
+	// 引用：Markdown blockquote 块整段摘成卡片，剩余正文两端裁空白。
+	{
+		const QRegularExpression quoteRe(QStringLiteral("^ {0,3}>[^\\n]*(?:\\n {0,3}>[^\\n]*)*"), QRegularExpression::MultilineOption);
+		const QRegularExpression quotePrefix(QStringLiteral("^ {0,3}>[ \\t]?"), QRegularExpression::MultilineOption);
+		QString remain;
+		int lastEnd = 0;
+		auto it = quoteRe.globalMatch(source);
+		while (it.hasNext()) {
+			const QRegularExpressionMatch match = it.next();
+			remain += source.mid(lastEnd, match.capturedStart() - lastEnd);
+			lastEnd = match.capturedEnd();
+			QString text = match.captured(0);
+			text.replace(quotePrefix, QString());
+			text = removeTrailingWhitespace(text);
+			if (!text.trimmed().isEmpty()) {
+				QVariantMap card;
+				card.insert(QStringLiteral("isQuote"), true);
+				card.insert(QStringLiteral("title"), qtTrId("composer_quote_text"));
+				card.insert(QStringLiteral("text"), text);
+				card.insert(QStringLiteral("url"), QString());
+				card.insert(QStringLiteral("selector"), qtTrId("user_bubble_quote_meta"));
+				card.insert(QStringLiteral("ref"), QString());
+				card.insert(QStringLiteral("displayTitle"), qtTrId("composer_quote_text"));
+				card.insert(QStringLiteral("subtitle"), text);
+				card.insert(QStringLiteral("selectorText"), qtTrId("user_bubble_quote_meta"));
+				row.userQuotes.append(card);
+			}
+		}
+		remain += source.mid(lastEnd);
+		source = remain.trimmed();
+	}
+
+	// 浏览器上下文：只认行首标记，块内读标题、URL、位置、ref。
+	{
+		QString remain = source;
+		int searchFrom = 0;
+		while (searchFrom < remain.size()) {
+			const int start = remain.indexOf(browserMarker, searchFrom);
+			if (start < 0)
+				break;
+			if (start > 0 && remain.at(start - 1) != QLatin1Char('\n')) {
+				searchFrom = start + browserMarker.size();
+				continue;
+			}
+			const int next = remain.indexOf(QStringLiteral("\n") + browserMarker, start + browserMarker.size());
+			const int end = next >= 0 ? next : remain.size();
+			const QString block = remain.mid(start, end - start);
+			const QStringList lines = block.split(QLatin1Char('\n'));
+			const QString title = lines.value(0).mid(browserMarker.size()).trimmed();
+			QString url;
+			QString selector;
+			QString ref;
+			const QRegularExpression refRe(QStringLiteral("ref:\\s*([^）。\\n]+)"));
+			for (int i = 1; i < lines.size(); ++i) {
+				const QString& line = lines.at(i);
+				if (line.startsWith(QStringLiteral("URL: ")))
+					url = line.mid(5).trimmed();
+				else if (line.startsWith(QStringLiteral("位置: ")))
+					selector = line.mid(4).trimmed();
+				const QRegularExpressionMatch refMatch = refRe.match(line);
+				if (refMatch.hasMatch())
+					ref = refMatch.captured(1).trimmed();
+			}
+			if (!title.isEmpty() || !url.isEmpty()) {
+				QVariantMap card;
+				card.insert(QStringLiteral("title"), title);
+				card.insert(QStringLiteral("url"), url);
+				card.insert(QStringLiteral("selector"), selector);
+				card.insert(QStringLiteral("ref"), ref);
+				card.insert(QStringLiteral("displayTitle"), title.isEmpty() ? url : title);
+				card.insert(QStringLiteral("subtitle"), url);
+				card.insert(QStringLiteral("selectorText"), selector);
+				row.userBrowsers.append(card);
+			}
+			remain = remain.left(start) + remain.mid(end);
+			searchFrom = start;
+		}
+		source = removeTrailingWhitespace(remain);
+	}
+
+	row.userBrowsers = row.userQuotes + row.userBrowsers;
+
+	// 附件清单：位于正文末尾的 "附件：\n- 名字 (路径)"；解析失败则原样保留正文。
+	const int marker = source.lastIndexOf(attachmentMarker);
+	if (marker >= 0) {
+		const bool validPrefix = marker == 0 || source.mid(qMax(0, marker - 2), 2) == QStringLiteral("\n\n");
+		if (validPrefix) {
+			const QString body = source.mid(marker + attachmentMarker.size());
+			const QStringList lines = body.split(QLatin1Char('\n'));
+			const QRegularExpression fileRe(QStringLiteral("^- (.+?) \\((.*)\\)$"));
+			QVariantList parsed;
+			bool valid = true;
+			for (const QString& line : lines) {
+				if (line.isEmpty())
+					continue;
+				const QRegularExpressionMatch match = fileRe.match(line);
+				if (!match.hasMatch()) {
+					valid = false;
+					break;
+				}
+				const QString path = match.captured(2);
+				const int dot = path.lastIndexOf(QLatin1Char('.'));
+				const QString suffix = dot >= 0 ? path.mid(dot + 1).toLower() : QString();
+				QVariantMap file;
+				file.insert(QStringLiteral("name"), match.captured(1));
+				file.insert(QStringLiteral("path"), path);
+				file.insert(QStringLiteral("suffix"), suffix);
+				file.insert(QStringLiteral("suffixLabel"), suffix.isEmpty()
+					? qtTrId("chat_file_type_fallback") : suffix.toUpper());
+				parsed.append(file);
+			}
+			if (valid && !parsed.isEmpty()) {
+				row.userFiles = parsed;
+				source = removeTrailingWhitespace(source.left(marker));
+			}
+		}
+	}
+	row.userDisplayText = source;
 }
 
 void MessageListModel::touchRow(int row)
@@ -655,7 +1019,7 @@ void MessageListModel::touchRow(int row)
 	if (m_batchRebuild)
 		return;
 	const QModelIndex idx = index(row, 0);
-	emit dataChanged(idx, idx, { SegmentsRole, TextRole });
+	emit dataChanged(idx, idx, { SegmentsRole, TextRole, BlocksRole, CopyTextRole, ReplyCopyTextRole, HasCopyTextRole });
 }
 
 void MessageListModel::invalidateSegmentParts()
@@ -739,6 +1103,44 @@ QVariant MessageListModel::data(const QModelIndex& index, int role) const
 		return row.usage.toVariantMap();
 	case DurationTextRole:
 		return formatDurationInteger(row.durationMs);
+	case DisplayTextRole:
+		if (row.kind == User) {
+			ensureUserParsed(row);
+			return row.userDisplayText;
+		}
+		return row.text;
+	case QuotesRole:
+		if (row.kind == User) {
+			ensureUserParsed(row);
+			return row.userQuotes;
+		}
+		return QVariantList();
+	case FilesRole:
+		if (row.kind == User) {
+			ensureUserParsed(row);
+			return row.userFiles;
+		}
+		return QVariantList();
+	case BrowsersRole:
+		if (row.kind == User) {
+			ensureUserParsed(row);
+			return row.userBrowsers;
+		}
+		return QVariantList();
+	case BlocksRole:
+		return row.kind == Agent ? blocksFor(row) : QVariantList();
+	case CopyTextRole:
+		return row.kind == Agent ? copyTextFor(row, false) : row.text;
+	case ReplyCopyTextRole:
+		return row.kind == Agent ? copyTextFor(row, true) : QString();
+	case HasCopyTextRole:
+		return row.kind == Agent && hasCopyTextFor(row);
+	case UsageSummaryTextRole:
+		return row.kind == Agent ? usageSummaryFor(row) : QString();
+	case HasUsageRole:
+		return row.kind == Agent && hasUsageFor(row);
+	case UsageRowsRole:
+		return row.kind == Agent ? usageRowsFor(row) : QVariantList();
 	default:
 		return QVariant();
 	}
@@ -757,5 +1159,16 @@ QHash<int, QByteArray> MessageListModel::roleNames() const
 	names.insert(DeliverablesRole, "deliverables");
 	names.insert(UsageRole, "usage");
 	names.insert(DurationTextRole, "durationText");
+	names.insert(DisplayTextRole, "displayText");
+	names.insert(QuotesRole, "quotes");
+	names.insert(FilesRole, "files");
+	names.insert(BrowsersRole, "browsers");
+	names.insert(BlocksRole, "blocks");
+	names.insert(CopyTextRole, "copyText");
+	names.insert(ReplyCopyTextRole, "replyCopyText");
+	names.insert(HasCopyTextRole, "hasCopyText");
+	names.insert(UsageSummaryTextRole, "usageSummaryText");
+	names.insert(HasUsageRole, "hasUsage");
+	names.insert(UsageRowsRole, "usageRows");
 	return names;
 }

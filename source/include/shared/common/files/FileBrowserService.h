@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QVector>
 
 class QProcess;
@@ -59,7 +60,8 @@ public:
 	QString readPage(int index) const;
 	int pageStartLineAt(int index) const;
 	int pageLineCountAt(int index) const;
-	int pageSpan() const { return kPageLines; }
+	QString textLanguage() const;
+	QVariantMap pageChunk(int index) const;
 
 signals:
 	void rootPathChanged();

@@ -13,6 +13,9 @@ class CodeHighlighter
 public:
 	static CodeHighlighter& instance();
 
+	// 按文件名后缀映射到语法高亮语言名（未知后缀返回小写后缀）。
+	static QString languageForFileName(const QString& fileName);
+
 	bool loadFromFile(const QString& filePath);  // 从 JSON 文件加载高亮规则；重复调用会先清空旧规则
 
 	// 对代码进行高亮，返回可直接交给 RichText（Text/TextEdit）的 HTML；

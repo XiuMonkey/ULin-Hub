@@ -4,7 +4,6 @@ import QtQuick.Controls.Basic
 import QtQml
 import ULinHub 1.0
 import "../../../widgets"
-import "../../../skin/settings"
 
 Item {
     id: page

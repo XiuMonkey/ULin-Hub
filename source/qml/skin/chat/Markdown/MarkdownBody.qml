@@ -22,6 +22,7 @@ Item {
     property var tableLines: []
     property var inlineCodeRects: []
     property bool decorationsRefreshPending: false
+    signal openLinkRequested(string url)
 
     // 用组件内的 Timer 而不是 Qt.callLater：后者排在事件循环里，Repeater 重建委托时
     // 组件可能已销毁，回调再访问 root 就会报 "refreshDecorations is not a function"。
@@ -102,18 +103,6 @@ Item {
         renderNow()
     }
 
-    // 点正文里的 http(s) 链接：开/切到面板栏的浏览器块。
-    // PanelBarDock 已经是现成的单例（openUrl 会追加一块带 startUrl 的 browser 块），
-    // 这里只负责把地址递过去，并确保面板栏展开。
-    function openLink(link) {
-        const raw = String(link === undefined || link === null ? "" : link).trim()
-        if (!/^https?:\/\//i.test(raw))
-            return
-        const title = raw.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] || "网页"
-        PanelBarDock.openUrl(raw, title)
-        Hub.openPanelBar()
-    }
-
     Component.onCompleted: reattach()
     Component.onDestruction: {
         if (body.textDocument !== null)
@@ -184,7 +173,7 @@ Item {
         font.family: Theme.font.uiFamily
         font.pixelSize: Theme.font.markdown || 13
 
-        onLinkActivated: root.openLink(link)
+        onLinkActivated: root.openLinkRequested(link)
         onContentHeightChanged: {
             // 行内代码背景依赖当前布局坐标：contentHeight 落定这一拍必须同步重取，
             // 不能等 100ms 定时器，否则背景会晚于正文一帧以上。

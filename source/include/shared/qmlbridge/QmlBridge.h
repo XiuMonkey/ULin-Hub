@@ -14,8 +14,12 @@
 #include "common/agent/dsh/CommandController.h"
 #include "common/session/SessionListModel.h"
 #include "common/settings/SettingsController.h"
+#include "common/settings/MasterBackendSwitcher.h"
+#include "common/agent/dsh/ScheduleController.h"
+#include "common/agent/dsh/SkillCatalog.h"
 #include "qmlbridge/BridgeControllers.h"
 #include "qmlbridge/ExtensionsBridge.h"
+#include "qmlbridge/SessionFooterBridge.h"
 #include "ExtensionSystem/ExtensionManagerPage.h"
 
 #include <QObject>
@@ -42,6 +46,7 @@ class QmlBridge : public QObject
 	Q_PROPERTY(PluginMarketBridge* plugins READ plugins CONSTANT)  // 插件市场数据面：QML 走 Hub.plugins.*
 	Q_PROPERTY(ExtensionsBridge* extensions READ extensions CONSTANT)  // 扩展管理数据面：QML 走 Hub.extensions.*
 	Q_PROPERTY(CommandBridge* commands READ commands CONSTANT)  // 斜杠命令（发现/过滤/执行）：QML 走 Hub.commands.*
+	Q_PROPERTY(SessionFooterBridge* sessionFooter READ sessionFooter CONSTANT)  // 会话栏扩展停靠位：溢出计算与入口调用
 	Q_PROPERTY(bool questionActive READ questionActive NOTIFY interactionChanged)
 	Q_PROPERTY(QVariantList questions READ questions NOTIFY interactionChanged)
 	Q_PROPERTY(QVariantList answerSelections READ answerSelections NOTIFY answerSelectionsChanged)
@@ -107,6 +112,7 @@ class QmlBridge : public QObject
 	// ULinCore Agent 过滤器：Intent 管理器（当前会话可见性）。
 	Q_PROPERTY(QVariantList intentCatalog READ intentCatalog NOTIFY intentCatalogChanged)
 	Q_PROPERTY(bool intentCatalogBusy READ intentCatalogBusy NOTIFY intentCatalogChanged)
+	Q_PROPERTY(int intentVisibleCount READ intentVisibleCount NOTIFY intentCatalogChanged)
 
 	// Agent 过滤器里的“技能管理”页：官方 skills/list 的投影（只读目录 + 打开指令文件）。
 	Q_PROPERTY(QVariantList skills READ skills NOTIFY skillsChanged)
@@ -122,19 +128,23 @@ class QmlBridge : public QObject
 	// 顶栏那颗 ◫ 走 togglePanelBar，面板自己的 ✕ 走 closePanelBar。
 	Q_PROPERTY(bool panelBarOpen READ panelBarOpen NOTIFY panelBarOpenChanged)
 	Q_PROPERTY(QVariantList peerTabs READ peerTabs NOTIFY peerTabsChanged)
+	Q_PROPERTY(QVariantList subagentRows READ subagentRows NOTIFY peerTabsChanged)
 	Q_PROPERTY(QString peerRootId READ peerRootId NOTIFY peerTabsChanged)
 	Q_PROPERTY(QString peerRootTitle READ peerRootTitle NOTIFY peerTabsChanged)
 	Q_PROPERTY(int subagentCount READ subagentCount NOTIFY peerTabsChanged)
 	Q_PROPERTY(bool subagentRunning READ subagentRunning NOTIFY peerTabsChanged)
 	Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged)
+	Q_PROPERTY(QVariantList jobRows READ jobRows NOTIFY jobsChanged)
 	Q_PROPERTY(int jobCount READ jobCount NOTIFY jobsChanged)
 	Q_PROPERTY(bool jobRunning READ jobRunning NOTIFY jobsChanged)
 
 	// 会话任务清单（todo 投影）：输入框上方的任务卡片
 	Q_PROPERTY(QVariantList todos READ todos NOTIFY todosChanged)
+	Q_PROPERTY(QVariantMap todoSummary READ todoSummary NOTIFY todosChanged)
 
 	// 会话目标（goal 投影）：输入框上方的目标条
 	Q_PROPERTY(QVariantMap goal READ goal NOTIFY goalChanged)
+	Q_PROPERTY(QString goalPhaseText READ goalPhaseText NOTIFY goalChanged)
 
 	// 自动化任务（DSH Schedule）：整壳页的数据面；删除走 schedule/delete，打开原会话走 selectSession。
 	Q_PROPERTY(QVariantList scheduleTasks READ scheduleTasks NOTIFY scheduleChanged)
@@ -151,6 +161,7 @@ public:
 	PluginMarketBridge* plugins() const { return m_pluginsBridge; }
 	ExtensionsBridge* extensions() const { return m_extensionsBridge; }
 	CommandBridge* commands() const { return m_commandsBridge; }
+	SessionFooterBridge* sessionFooter() const { return m_sessionFooter; }
 
 	bool questionActive() const;
 	QVariantList questions() const;
@@ -160,6 +171,7 @@ public:
 	QString approvalReason() const;
 	Q_INVOKABLE void submitAnswers(const QVariantList& answers);
 	Q_INVOKABLE void toggleAnswerOption(int questionIndex, const QString& label);
+	Q_INVOKABLE bool answerOptionSelected(int questionIndex, const QString& label) const;
 	Q_INVOKABLE void setAnswerCustom(int questionIndex, const QString& text);
 	Q_INVOKABLE void submitAnswerSelections();
 	Q_INVOKABLE void respondApproval(bool allow);
@@ -256,7 +268,7 @@ public:
 	Q_INVOKABLE void cancelPrompt();
 
 	bool initializing() const;
-	bool masterSwitching() const { return m_masterSwitching; }
+	bool masterSwitching() const { return m_masterSwitcher && m_masterSwitcher->switching(); }
 	bool sessionLoading() const;
 	QString statusText() const;
 	QString serverState() const;
@@ -267,15 +279,17 @@ public:
 	bool toolsFilterOpen() const { return m_toolsFilterOpen; }
 	QVariantList intentCatalog() const { return m_intentCatalog; }
 	bool intentCatalogBusy() const { return m_intentCatalogBusy; }
-	QVariantList skills() const { return m_skills; }
-	QVariantList scheduleTasks() const { return m_scheduleTasks; }
-	bool scheduleBusy() const { return m_scheduleBusy; }
-	QString scheduleStatus() const { return m_scheduleStatus; }
+	int intentVisibleCount() const;
+	QVariantList skills() const { return m_skillCatalog ? m_skillCatalog->skills() : QVariantList(); }
+	QVariantList scheduleTasks() const { return m_schedule ? m_schedule->tasks() : QVariantList(); }
+	bool scheduleBusy() const { return m_schedule && m_schedule->busy(); }
+	QString scheduleStatus() const { return m_schedule ? m_schedule->status() : QString(); }
 	bool scheduleOpen() const { return m_scheduleOpen; }
-	bool skillsBusy() const { return m_skillsBusy; }
-	QString skillsStatus() const { return m_skillsStatus; }
+	bool skillsBusy() const { return m_skillCatalog && m_skillCatalog->busy(); }
+	QString skillsStatus() const { return m_skillCatalog ? m_skillCatalog->status() : QString(); }
 	bool panelBarOpen() const { return m_panelBarOpen; }
 	QVariantList peerTabs() const;
+	QVariantList subagentRows() const;
 
 	// 页签组根：当前会话的父会话（父目录已知时），否则当前会话自己。
 	// 它是 m_peerRootId 的读法，不是遍历全量 subagentCatalog —— 页签行只属于这一个组。
@@ -284,10 +298,13 @@ public:
 	int subagentCount() const;
 	bool subagentRunning() const;
 	QVariantList jobs() const;
+	QVariantList jobRows() const;
 	int jobCount() const;
 	bool jobRunning() const;
 	QVariantList todos() const;
+	QVariantMap todoSummary() const;
 	QVariantMap goal() const;
+	QString goalPhaseText() const;
 	Q_INVOKABLE void actOnGoal(const QString& action, const QString& objective = QString());
 
 	// 自动化任务（自动化任务页）：catalog 列出全部任务，delete 删除，open 到原会话。
@@ -408,9 +425,6 @@ private:
 	void wireRuntime();
 	void wireChat();
 	void clearConversationView();
-	void setMasterSwitching(bool switching);
-	void finishMasterSwitch(bool success);
-	void beginMasterSwitchVisual(const QString& backendId);
 
 	// 当前会话 → 页签组根（父目录后到时把组从"子代理自己"纠正回真正的父会话）。
 	// 只改 m_peerRootId，不发信号（调用方照旧 emit peerTabsChanged，避免同一次刷新发两遍）。
@@ -447,11 +461,12 @@ private:
 	DshPromptClient* m_dshPromptClient = nullptr;
 	bool m_dshPromptTaken = false;
 	CommandBridge* m_commandsBridge = nullptr;
+	SessionFooterBridge* m_sessionFooter = nullptr;
 	QString m_currentSessionId;   // 纯界面状态：当前会话（消息区/跟随流都按它走）
 	QString m_permissionPreset;   // 当前会话权限预设；空 = 还没读到投影
-	bool m_masterSwitching = false;
-	QString m_masterSwitchTarget;
-	QTimer* m_masterSwitchTimeout = nullptr;
+	MasterBackendSwitcher* m_masterSwitcher = nullptr;
+	ScheduleController* m_schedule = nullptr;
+	SkillCatalog* m_skillCatalog = nullptr;
 
 	// 页签组的"主会话"（纯界面状态）：当前会话是某会话的子代理时，它指向父会话；否则就是当前会话。
 	// 顶栏把父标题画成第一颗页签；**只有当前会话是子代理时**才画第二颗（当前子代理），
@@ -460,15 +475,9 @@ private:
 	bool m_toolsFilterOpen = false;   // 纯界面状态：Agent 过滤器面板是否打开
 	QVariantList m_intentCatalog;
 	bool m_intentCatalogBusy = false;
-	QVariantList m_skills;            // 技能管理页：{name, description, whenToUse, modelInvocable, path}
-	bool m_skillsBusy = false;
-	QString m_skillsStatus;
 	bool m_panelBarOpen = false;  // 纯界面状态：面板栏是否展开（不落盘，暂不跨会话记忆）
 
 	// 自动化任务页：目录快照 + 页面开合（纯界面状态）
-	QVariantList m_scheduleTasks;
-	bool m_scheduleBusy = false;
-	QString m_scheduleStatus;
 	bool m_scheduleOpen = false;
 	bool m_pendingScheduleSessionSelect = false;   // 「新建任务」创建成功后切到新会话
 };

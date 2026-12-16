@@ -1,4 +1,4 @@
-﻿// 见 SettingsController.h：设置页数据面。
+// 见 SettingsController.h：设置页数据面。
 // 数据一律以 QVariantMap / QVariantList 摊平后暴露给 QML；改动集中 emit 对应 xxxChanged()，QML 不轮询。
 // 写操作契约：setBusy(true) → RPC → 回调里 setBusy(false) 再 refresh()，刷新期间 QML 禁用表单。
 // 四套反馈文案各管一处：m_notice 列表级瞬时提示（4s 自隐）、m_status 模型页状态行、
@@ -697,7 +697,7 @@ void SettingsController::selectMasterBackend(const QString& backendId)
 		}
 	}
 	if (!known) {
-		emit masterBackendSwitchFailed(id, QStringLiteral("后端未注册"));
+		emit masterBackendSwitchFailed(id, qtTrId("master_backend_not_registered"));
 		return;
 	}
 	// 先落盘再激活：激活过程中扩展可能重新注册并触发 QmlBridge 的自动激活，
@@ -710,7 +710,7 @@ void SettingsController::selectMasterBackend(const QString& backendId)
 			: m_hub->ActivateMasterAgent(id.toUtf8().constData());
 		if (!ok) {
 			if (m_hub) m_hub->setSelectedId(m_masterBackend);   // 回滚落盘值：别让下次启动再去激活一个起不来的后端
-			emit masterBackendSwitchFailed(id, QStringLiteral("激活失败"));
+			emit masterBackendSwitchFailed(id, qtTrId("master_backend_activate_failed"));
 			return;
 		}
 	}
@@ -757,6 +757,15 @@ void SettingsController::loadAppearance()
 	m_languageCode = Translation::savedLanguageCode();
 	m_appearanceFeedback.clear();
 	emit languageChanged();
+}
+
+int SettingsController::languageIndex() const
+{
+	for (int i = 0; i < m_languages.size(); ++i) {
+		if (m_languages.at(i).toMap().value(QStringLiteral("code")).toString() == m_languageCode)
+			return i;
+	}
+	return 0;
 }
 
 void SettingsController::setLanguage(const QString& code)

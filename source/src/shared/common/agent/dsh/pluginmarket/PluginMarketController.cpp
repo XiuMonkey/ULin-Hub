@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include "common/agent/dsh/pluginmarket/PluginMarketController.h"
 
+#include "common/appearance/TranslationManager.h"
 #include "common/agent/dsh/pluginmarket/PluginMarketClient.h"
 #include "common/agent/dsh/pluginmarket/PluginMarketInstaller.h"
 #include "common/agent/dsh/pluginmarket/PluginMarketProgress.h"
@@ -20,6 +21,39 @@
 #include <QJsonValue>
 #include <QTimer>
 #include <QVariantMap>
+
+namespace
+{
+QString taskActionLabel(const QString& action)
+{
+	if (action == QLatin1String("install"))
+		return qtTrId("plugin_install_action");
+	if (action == QLatin1String("update"))
+		return qtTrId("plugin_update_action");
+	if (action == QLatin1String("uninstall"))
+		return qtTrId("plugin_uninstall_action");
+	if (action == QLatin1String("market"))
+		return qtTrId("plugin_market_title");
+	if (action == QLatin1String("approve"))
+		return qtTrId("plugin_task_approve");
+	if (action == QLatin1String("restart"))
+		return qtTrId("plugin_restart_server");
+	return action;
+}
+
+QString taskStateLabel(const QString& state)
+{
+	if (state == QLatin1String("running"))
+		return qtTrId("plugin_task_state_running");
+	if (state == QLatin1String("blocked"))
+		return qtTrId("plugin_task_state_blocked");
+	if (state == QLatin1String("ok"))
+		return qtTrId("plugin_task_state_ok");
+	if (state == QLatin1String("failed"))
+		return qtTrId("plugin_task_state_failed");
+	return state;
+}
+}
 
 PluginMarketController::PluginMarketController(DshApiClient* api, QObject* parent)
 	: QObject(parent)
@@ -41,7 +75,7 @@ PluginMarketController::PluginMarketController(DshApiClient* api, QObject* paren
 			setBusy(false);
 
 			if (source == QLatin1String("snapshot"))   // 三种来源的文案保持一致（快照 / 缓存 / 实时）
-				setStatus(m_installing ? QStringLiteral("正在安装插件市场，请稍候…") : QStringLiteral("正在获取最新数据…"));
+				setStatus(m_installing ? qtTrId("plugin_installing_market") : qtTrId("plugin_loading"));
 			else if (source == QLatin1String("cache"))
 				setStatus(qtTrId("plugin_loaded_cached_fmt").arg(m_all.size()));
 			else
@@ -75,7 +109,7 @@ PluginMarketController::PluginMarketController(DshApiClient* api, QObject* paren
 			{
 				// 已经试过装市场包仍是 404 ⇒ 引擎确实没有这个端点。别再重试：否则 refresh() 会把
 				// 状态打回 plugin_loading（"正在等待最新数据"），界面看起来永远在等。
-				setStatus(m_installing ? QStringLiteral("正在安装插件市场，请稍候…") : QStringLiteral("正在获取最新数据…"));
+				setStatus(m_installing ? qtTrId("plugin_installing_market") : qtTrId("plugin_loading"));
 			}
 		});
 
@@ -215,6 +249,38 @@ PluginMarketController::PluginMarketController(DshApiClient* api, QObject* paren
 	m_progressTimer->setInterval(700);
 	connect(m_progressTimer, &QTimer::timeout, this, [this] { m_client->fetchStatus(); });
 	connect(m_client, &PluginMarketClient::statusLoaded, this, &PluginMarketController::applyMarketStatus);
+
+	m_taskClock = new QTimer(this);
+	m_taskClock->setInterval(1000);
+	connect(m_taskClock, &QTimer::timeout, this, [this]() {
+		if (m_activeTaskCount > 0)
+			emit installChanged();
+		else
+			m_taskClock->stop();
+	});
+	connect(&TranslationNotifier::instance(), &TranslationNotifier::languageChanged, this, [this]() {
+		emit installChanged();
+	});
+}
+
+QVariantList PluginMarketController::installTasks() const
+{
+	QVariantList rows;
+	const qint64 now = QDateTime::currentMSecsSinceEpoch();
+	for (const QVariant& value : m_installTasks) {
+		QVariantMap task = value.toMap();
+		const QString state = task.value(QStringLiteral("state")).toString();
+		task.insert(QStringLiteral("actionLabel"), taskActionLabel(task.value(QStringLiteral("action")).toString()));
+		task.insert(QStringLiteral("stateLabel"), taskStateLabel(state));
+		QString elapsed;
+		if (state == QLatin1String("running")) {
+			const qint64 started = task.value(QStringLiteral("startedAt")).toLongLong();
+			elapsed = QString::number(qMax<qint64>(0, (now - started) / 1000)) + QLatin1Char('s');
+		}
+		task.insert(QStringLiteral("elapsedText"), elapsed);
+		rows.append(task);
+	}
+	return rows;
 }
 
 void PluginMarketController::startMarketInstall()
@@ -247,6 +313,8 @@ void PluginMarketController::beginTask(const QString& action, const QString& nam
 	while (m_installTasks.size() > 20)
 		m_installTasks.removeLast();
 	++m_activeTaskCount;
+	if (m_taskClock && !m_taskClock->isActive())
+		m_taskClock->start();
 	emit installChanged();
 	updateProgressPolling();
 }
@@ -307,6 +375,12 @@ void PluginMarketController::recountActiveTasks()
 			++active;
 	}
 	m_activeTaskCount = active;
+	if (m_taskClock) {
+		if (active > 0 && !m_taskClock->isActive())
+			m_taskClock->start();
+		else if (active == 0)
+			m_taskClock->stop();
+	}
 	emit installChanged();
 	updateProgressPolling();
 }
@@ -316,7 +390,8 @@ void PluginMarketController::finishTaskForPath(const QString& path, bool ok, con
 	const QString id = activeTaskIdForPath(path);
 	if (id.isEmpty())
 		return;
-	updateTask(id, ok ? QStringLiteral("ok") : QStringLiteral("failed"), message.isEmpty() ? (ok ? QStringLiteral("已完成") : QStringLiteral("失败")) : message);
+	updateTask(id, ok ? QStringLiteral("ok") : QStringLiteral("failed"),
+		message.isEmpty() ? (ok ? qtTrId("plugin_task_state_ok") : qtTrId("plugin_task_state_failed")) : message);
 }
 
 void PluginMarketController::updateBaseUrl() {
@@ -387,7 +462,7 @@ void PluginMarketController::applyMarketStatus(const QJsonObject& status)
 			// 但市场自己的 log.ndjson 会写"正在下载哪个目标"——用它当真实阶段文案，别只写"正在处理…"。
 			QString text = marketLogStageText();
 			if (text.isEmpty())
-				text = m_installStatus.isEmpty() ? QStringLiteral("正在处理…") : m_installStatus;
+				text = m_installStatus.isEmpty() ? qtTrId("plugin_processing") : m_installStatus;
 			if (text != m_lastLoggedStageText) {
 				m_lastLoggedStageText = text;
 				qInfo().noquote() << "[Plugins] 市场阶段(无百分比):" << text
@@ -481,9 +556,9 @@ QString PluginMarketController::marketLogStageText() const
 		if (detail.size() > 120)
 			detail = detail.left(117) + QStringLiteral("…");
 		if (object.value(QStringLiteral("level")).toString() == QLatin1String("warn"))
-			detail.prepend(QStringLiteral("网络波动，自动重试中 · "));
+			detail.prepend(qtTrId("plugin_retry_waiting") + QStringLiteral(" · "));
 		else if (object.value(QStringLiteral("level")).toString() == QLatin1String("error"))
-			detail.prepend(QStringLiteral("失败 · "));
+			detail.prepend(qtTrId("plugin_task_state_failed") + QStringLiteral(" · "));
 		return detail;
 	}
 	return QString();
@@ -522,7 +597,7 @@ void PluginMarketController::openPage()
 	// 有数据直接用缓存，只有尚未取到过时才请求。数据到达后由 registryLoaded 整体替换并更新状态。
 	if (!m_all.isEmpty()) {
 		setBusy(false);
-		setStatus(m_installing ? QStringLiteral("正在安装插件市场，请稍候…") : QStringLiteral("正在获取最新数据…"));
+		setStatus(m_installing ? qtTrId("plugin_installing_market") : qtTrId("plugin_loading"));
 	}
 	else {
 		loadLocalSnapshot();
@@ -639,7 +714,7 @@ void PluginMarketController::uninstall(const QString& name)
 
 void PluginMarketController::restartServer()
 {
-	beginTask(QStringLiteral("restart"), QStringLiteral("内置服务端"), QString());
+	beginTask(QStringLiteral("restart"), qtTrId("plugin_task_target_server"), QString());
 	setBusy(true);
 	setStatus(qtTrId("market_restarting"));
 	m_client->restartServer();
@@ -650,7 +725,7 @@ void PluginMarketController::approveBuilds()
 	if (m_blockedBuilds.isEmpty())
 		return;
 
-	beginTask(QStringLiteral("approve"), QStringLiteral("允许构建脚本"), QString());
+	beginTask(QStringLiteral("approve"), qtTrId("plugin_task_target_allow_builds"), QString());
 	setBusy(true);
 	setStatus(qtTrId("plugin_approving_builds"));
 	m_client->approveBuilds(m_blockedBuilds);
@@ -682,7 +757,7 @@ bool PluginMarketController::loadLocalSnapshot()
 		m_all = PluginMarketModel::parsePlugins(plugins);
 		m_haveRegistry = true;
 		setBusy(false);
-		setStatus(m_installing ? QStringLiteral("正在安装插件市场，请稍候…") : QStringLiteral("正在获取最新数据…"));   // 快照 ⇒ 离线
+		setStatus(m_installing ? qtTrId("plugin_installing_market") : qtTrId("plugin_loading"));   // 快照 ⇒ 离线
 		rebuild();
 		qInfo().noquote() << "[Market] 先读本地快照" << m_all.size() << "个插件 ·" << path;
 		return true;

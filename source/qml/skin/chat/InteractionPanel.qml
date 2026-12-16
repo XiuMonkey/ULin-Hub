@@ -1,4 +1,4 @@
-// 提问 / 工具审批面板（M4b）：排在输入区上方，出现/收起由 Hub.questionActive / Hub.approvalActive 驱动。
+// 提问 / 工具审批面板视觉件：只接收属性、绘制并发出交互信号，数据与动作由 basic 行为壳提供。
 // ⚠️ 字段与应答结构沿用既有 InteractionHandler，一个都不能改：
 // 提问帧：{ rpcId, payload: { sessionId, questions:[{id, multiSelect, header, question,
 // options:[{label, description}]}] } }
@@ -16,29 +16,22 @@ import "../../widgets"
 Item {
     id: root
 
-    readonly property bool activePanel: Hub.questionActive || Hub.approvalActive
+    property bool activePanel: false
+    property bool questionActive: false
+    property bool approvalActive: false
+    property var questions: []
+    property string approvalToolName: ""
+    property string approvalReason: ""
+    property var answerSelections: []
+    property var optionSelected: null
+
+    signal optionToggled(int questionIndex, string label)
+    signal customAnswerChanged(int questionIndex, string text)
+    signal submitRequested()
+    signal approvalResponded(bool allow)
+
     visible: activePanel
     implicitHeight: activePanel ? card.implicitHeight : 0
-
-    // 选择态、默认项、payload 组装都在 ChatController；QML 只负责渲染和转发点击。
-    function isSelected(qIndex, label) {
-        var item = Hub.answerSelections[qIndex]
-        if (!item)
-            return false
-        return item.selected.indexOf(label) >= 0
-    }
-
-    function toggle(qIndex, label) {
-        Hub.toggleAnswerOption(qIndex, label)
-    }
-
-    function setCustom(qIndex, text) {
-        Hub.setAnswerCustom(qIndex, text)
-    }
-
-    function submitAnswers() {
-        Hub.submitAnswerSelections()
-    }
 
     Rectangle {
         id: card
@@ -61,7 +54,7 @@ Item {
             spacing: 8
 
             Text {
-                visible: Hub.questionActive
+                visible: root.questionActive
                 text: qsTrId("ask_confirm_questions")
                 color: Theme.color.textPrimary
                 font.family: Theme.font.uiFamily
@@ -70,7 +63,7 @@ Item {
             }
 
             Repeater {
-                model: Hub.questionActive ? Hub.questions : []
+                model: root.questionActive ? root.questions : []
 
                 delegate: Rectangle {
                     id: questionCard
@@ -129,7 +122,11 @@ Item {
                                 width: qcol.width
                                 implicitHeight: optLabel.implicitHeight + 6
 
-                                readonly property bool checked: root.isSelected(questionCard.index, modelData.label)
+                                readonly property bool checked: {
+                                    root.answerSelections
+                                    return root.optionSelected !== null
+                                        && root.optionSelected(questionCard.index, modelData.label)
+                                }
 
                                 Rectangle {
                                     id: marker
@@ -166,7 +163,7 @@ Item {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.toggle(questionCard.index, optionRow.modelData.label, questionCard.modelData.multiSelect)
+                                    onClicked: root.optionToggled(questionCard.index, optionRow.modelData.label)
                                 }
 
                                 AppToolTip {
@@ -196,7 +193,7 @@ Item {
                             rightPadding: Theme.spacing.fieldPadX
                             topPadding: Theme.spacing.fieldPadY
                             bottomPadding: Theme.spacing.fieldPadY
-                            onTextChanged: root.setCustom(questionCard.index, text)
+                            onTextChanged: root.customAnswerChanged(questionCard.index, text)
 
                             background: Rectangle {
                                 implicitHeight: 30
@@ -216,7 +213,7 @@ Item {
             Item {   // Column 的子项不能用 anchors —— 提交按钮包一层整宽 Item 再右对齐
                 width: column.width
                 height: 34
-                visible: Hub.questionActive
+                visible: root.questionActive
 
                 ActionButton {
                     anchors.right: parent.right
@@ -224,7 +221,7 @@ Item {
                     height: 34
                     text: qsTrId("ask_submit_answer")
                     variant: "primary"
-                    onClicked: root.submitAnswers()
+                    onClicked: root.submitRequested()
                 }
             }
 
@@ -233,7 +230,7 @@ Item {
             Item {
                 width: column.width
                 height: approvalCol.implicitHeight
-                visible: Hub.approvalActive
+                visible: root.approvalActive
 
                 Column {
                     id: approvalCol
@@ -292,7 +289,7 @@ Item {
                                 height: 28
                                 text: qsTrId("common_reject")
                                 variant: "ghost"
-                                onClicked: Hub.respondApproval(false)
+                                onClicked: root.approvalResponded(false)
                             }
 
                             ActionButton {
@@ -300,7 +297,7 @@ Item {
                                 height: 28
                                 text: qsTrId("ask_allow_once")
                                 variant: "primary"
-                                onClicked: Hub.respondApproval(true)
+                                onClicked: root.approvalResponded(true)
                             }
                         }
                     }
@@ -323,7 +320,7 @@ Item {
 
                             Text {   // 工具名（可能是整条命令，最多三行，超出省略）
                                 width: parent.width
-                                text: Hub.approvalToolName
+                            text: root.approvalToolName
                                 color: Theme.color.textPrimary
                                 font.family: Theme.font.monoFamily
                                 font.pixelSize: Theme.font.caption
@@ -333,9 +330,9 @@ Item {
                             }
 
                             Text {   // 原因（可选）
-                                visible: Hub.approvalReason.length > 0
+                                visible: root.approvalReason.length > 0
                                 width: parent.width
-                                text: Hub.approvalReason
+                                text: root.approvalReason
                                 color: Theme.color.textSecondary
                                 font.family: Theme.font.uiFamily
                                 font.pixelSize: Theme.font.caption

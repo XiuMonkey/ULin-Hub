@@ -190,6 +190,7 @@
       <Filter>src\qmlbridge</Filter>
     </ClCompile>
     <ClCompile Include="src\shared\qmlbridge\BridgeSettings.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
+    <ClCompile Include="src\shared\qmlbridge\SessionFooterBridge.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\shared\qmlbridge\BridgeUlinCoreSettings.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\shared\qmlbridge\BridgePluginMarket.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\shared\qmlbridge\BridgeCommand.cpp"><Filter>src\qmlbridge</Filter></ClCompile>
@@ -438,6 +439,12 @@
     <ClCompile Include="src\shared\qmlbridge\UrlInputBridge.cpp"><Filter>src\shared\qmlbridge</Filter></ClCompile>
     <ClCompile Include="src\windows-64\common\files\OfficeConverter.cpp"><Filter>src\windows-64\common\files</Filter></ClCompile>
     <ClCompile Include="src\windows-64\common\files\OfficeTextExtractor.cpp"><Filter>src\windows-64\common\files</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\dsh\pluginmarket\PnpmStore.cpp"><Filter>src\shared\common\agent\dsh\pluginmarket</Filter></ClCompile>
+    <ClCompile Include="src\shared\qmlbridge\BrowserBridge.cpp"><Filter>src\shared\qmlbridge</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\dsh\ScheduleController.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\dsh\SessionPermissions.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\dsh\SkillCatalog.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\settings\MasterBackendSwitcher.cpp"><Filter>src\shared\common\settings</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\shared\common\agent\AgentEventParser.h">
@@ -602,6 +609,7 @@
       <Filter>include\qmlbridge</Filter>
     </QtMoc>
     <QtMoc Include="include\shared\qmlbridge\BridgeSettings.h"><Filter>include\qmlbridge</Filter></QtMoc>
+    <QtMoc Include="include\shared\qmlbridge\SessionFooterBridge.h"><Filter>include\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\BridgeUlinCoreSettings.h"><Filter>include\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\BridgePluginMarket.h"><Filter>include\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\BridgeCommand.h"><Filter>include\qmlbridge</Filter></QtMoc>
@@ -666,6 +674,8 @@
     <ClInclude Include="include\windows-64\common\files\OfficeConverter.h"><Filter>include\windows-64\common\files</Filter></ClInclude>
     <ClInclude Include="include\windows-64\common\files\OfficeTextExtractor.h"><Filter>include\windows-64\common\files</Filter></ClInclude>
     <ClInclude Include="include\shared\VirtualClass\VirtualDshHost.h"><Filter>include\shared\VirtualClass</Filter></ClInclude>
+<ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PnpmStore.h"><Filter>include\shared\common\agent\dsh\pluginmarket</Filter></ClInclude>
+<ClInclude Include="include\shared\common\agent\dsh\SessionPermissions.h"><Filter>include\shared\common\agent\dsh</Filter></ClInclude>
     <QtMoc Include="include\shared\qmlbridge\ThemeController.h">
       <Filter>include\qmlbridge</Filter>
     </QtMoc>
@@ -724,6 +734,10 @@
     <QtMoc Include="include\shared\qmlbridge\FileBrowserBridge.h"><Filter>include\shared\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\TerminalBridge.h"><Filter>include\shared\qmlbridge</Filter></QtMoc>
     <QtMoc Include="include\shared\qmlbridge\UrlInputBridge.h"><Filter>include\shared\qmlbridge</Filter></QtMoc>
+    <QtMoc Include="include\shared\qmlbridge\BrowserBridge.h"><Filter>include\shared\qmlbridge</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\agent\dsh\ScheduleController.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\agent\dsh\SkillCatalog.h"><Filter>include\shared\common\agent\dsh</Filter></QtMoc>
+    <QtMoc Include="include\shared\common\settings\MasterBackendSwitcher.h"><Filter>include\shared\common\settings</Filter></QtMoc>
   </ItemGroup>
   <ItemGroup>
     <QtRcc Include="..\assets\resources\ulinhub.qrc">
