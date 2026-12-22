@@ -105,12 +105,11 @@ Item {
                 UlinCoreField {
                     width: Math.min(190, (parent.width - 14) / 2)
                     label: qsTrId("ulincore_max_steps")
-                    value: String(page.cfg.maxSteps)
-                    placeholder: "24"
+                    value: page.cfg.maxSteps > 0 ? String(page.cfg.maxSteps) : ""
+                    placeholder: "∞"
                     onEdited: (text) => {
                         const value = parseInt(text)
-                        if (!Number.isNaN(value))
-                            page.cfg.maxSteps = value
+                        page.cfg.maxSteps = Number.isNaN(value) || value < 0 ? 0 : value
                     }
                 }
             }

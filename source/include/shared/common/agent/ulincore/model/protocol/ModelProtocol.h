@@ -16,8 +16,12 @@ inline constexpr char kMetadataKey[] = "__ulincore_meta";
 QString wireName(const QString& intentName);
 QString intentNameFromWire(const QString& wireName);
 
-// 给每个 function tool 注入可选的 stepId 和 __ulincore_meta。
+// 为未自带 __ulincore_meta 的普通工具注入可选的 stepId 和元数据。
 QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata = true);
+
+// 填充只给调查工具附加身份字段，null 另外接收当前变量的值。
+QJsonArray fillerToolSchemas(const QJsonArray& tools, const QJsonObject& target);
+QString fillValueType(const QJsonObject& target);
 
 QJsonObject encodeToolArguments(const IntentCall& call);
 
@@ -25,4 +29,7 @@ QJsonObject encodeToolArguments(const IntentCall& call);
 bool decodeToolArguments(IntentCall& call, const QJsonArray& tools, QString* error);
 
 QJsonObject metadataSchema(bool full = true, bool allowConstraints = true);
+
+// 生成阶段的公共说明和工具上的简短提醒均从完整元数据 Schema 生成。
+QString generationMetadataRules();
 } // namespace UlinCore::Protocol

@@ -13,9 +13,8 @@ struct ModelRequest
 	QString systemPrompt;
 	QList<Message> messages;
 	QJsonArray tools;          // OpenAI function schema 数组
-	bool fullToolMetadata = true;   // Chat uses minimal __ulincore_meta; generation/fill need full defConst/defVar
+	bool fullToolMetadata = true;   // Generation uses full metadata. Filler supplies its own schema.
 	double temperature = 0.2;
-	int maxTokens = 4096;
 };
 
 struct ModelCallbacks

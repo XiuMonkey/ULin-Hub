@@ -29,6 +29,7 @@ private slots:
 	void sessionPromptWithoutTextHasEmptyContent();
 
 	void sessionSelectModelOmitsEmptyEffort();
+	void sessionAttachmentUsesReferenceObject();
 	void agentPresetSelectIsFlat();
 	void settingsUpdateKeepsPatchOnly();
 	void commandsExecuteSendsWholeLine();

@@ -1552,7 +1552,7 @@
         <translation>会话账本：data/ulincore/sessions/&lt;sessionId&gt;.json\n默认工作区：data/ulincore/launch-root</translation>
     </message>
     <message id="ulincore_max_steps">
-        <translation>最大步数（1..64）</translation>
+        <translation>最大步数（留空/0 = 不限）</translation>
     </message>
     <message id="ulincore_open_data_dir">
         <translation>打开数据目录</translation>

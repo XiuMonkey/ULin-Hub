@@ -34,14 +34,25 @@ struct ChainStep
 	static ChainStep fromJson(const QJsonObject& json);
 };
 
-struct IntentChain
+struct ChainBranch
 {
-	QVector<ChainStep> steps;         // 顺序执行链；定义在步骤 metadata 里
+	QVector<ChainStep> steps;         // 一条平级链的最终步骤序列
 
 	bool isEmpty() const { return steps.isEmpty(); }
 
-	QJsonObject toJson() const;
-	static IntentChain fromJson(const QJsonObject& json);
+	QJsonArray toJson() const;
+	static ChainBranch fromJson(const QJsonArray& json);
+};
+
+struct IntentChain
+{
+	QVector<ChainBranch> branches;    // 平级链数组；入口是 branches[0]
+
+	// 所有分支都没有步骤时按无链处理（兼容旧空链语义）。
+	bool isEmpty() const;
+
+	QJsonArray toJson() const;
+	static IntentChain fromJson(const QJsonValue& json);
 };
 
 // Prompt / Skill 的结构化模板：字符串，或数组（字符串 / {"$ref":"..."}）。
@@ -54,12 +65,12 @@ struct Intent
 	QJsonValue prompt;        // 非空 = 可以按 Prompt 执行
 	QJsonValue skill;         // 非空 = 方法说明；不能单独执行
 	QVector<IntentParameter> parameters;
-	IntentChain chain;        // 非空 = 有调用链
+	IntentChain chain;        // 非空 = 有履行链
 	QString executor;         // 非空 = 有客户端原生执行器
 
 	bool hasPrompt() const { return !isTemplateEmpty(prompt); }
 	bool hasSkill() const { return !isTemplateEmpty(skill); }
-	bool hasChain() const { return !chain.steps.isEmpty(); }
+	bool hasChain() const { return !chain.isEmpty(); }
 	bool hasNative() const { return !executor.trimmed().isEmpty(); }
 
 	// Prompt-only：默认走 prompt；有链或原生执行器：默认走对应执行方式。

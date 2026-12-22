@@ -762,7 +762,21 @@ void DshApiClient::handleEventsItem(const QJsonValue& value)   // waterfall 是�
 
 	if (type == QStringLiteral("emit")) {
 		const QString eventName = item.value(QStringLiteral("event")).toString();
-		const QJsonValue eventData = item.value(QStringLiteral("data"));
+		// DSH 0.3.0 的 emit 帧把事件参数放在 args 数组里（旧协议在 data 字段）。
+		// api-session/error 的参数是 (sessionId, error)，其余事件取 args[0]。
+		QString sessionId = item.value(QStringLiteral("sessionId")).toString();
+		QJsonValue eventData = item.value(QStringLiteral("data"));
+		const QJsonArray args = item.value(QStringLiteral("args")).toArray();
+		if (eventData.isUndefined() && !args.isEmpty()) {
+			if (eventName == QStringLiteral("api-session/error") && args.size() >= 2) {
+				if (sessionId.isEmpty())
+					sessionId = args.at(0).toString();
+				eventData = args.at(1);
+			}
+			else {
+				eventData = args.at(0);
+			}
+		}
 		qInfo().noquote() << "[DshApi] emit event:" << eventName;
 
 		// $events 的 emit 分支原来只记事件名，api-session/error 的 code/message
@@ -779,7 +793,7 @@ void DshApiClient::handleEventsItem(const QJsonValue& value)   // waterfall 是�
 
 			QJsonObject payload;
 			payload.insert(QStringLiteral("type"), QStringLiteral("session/event"));
-			payload.insert(QStringLiteral("sessionId"), item.value(QStringLiteral("sessionId")).toString());
+			payload.insert(QStringLiteral("sessionId"), sessionId);
 			payload.insert(QStringLiteral("event"), event);
 
 			QJsonObject frame;
@@ -882,14 +896,31 @@ void DshApiClient::handleControlItem(const QJsonValue& value)   // baseline 是�
 	}
 
 	if (type == QStringLiteral("projection")) {
-		// 单键增量：seq 由接收方用来丢弃乱序或重复的推送。
+		// 0.3.0 起一帧携带一个已提交事件改变的全部 key：{ seq, changes: [{ key, val }] }。
+		// 旧服务端仍是单键 { key, value }，这里兼容两种形状；seq 由接收方用来丢弃乱序或重复推送。
 		const QString sessionId = frame.value(QStringLiteral("sessionId")).toString();
-		const QString key = frame.value(QStringLiteral("key")).toString();
-		if (sessionId.isEmpty() || key.isEmpty())
+		const int seq = frame.value(QStringLiteral("seq")).toInt();
+		if (sessionId.isEmpty())
 			return;
 
-		if (m_coreHub)
-			m_coreHub->notifySessionProjectionChanged(sessionId, key, frame.value(QStringLiteral("value")), frame.value(QStringLiteral("seq")).toInt());
+		if (!m_coreHub)
+			return;
+
+		const QJsonArray changes = frame.value(QStringLiteral("changes")).toArray();
+		if (!changes.isEmpty()) {
+			for (const QJsonValue& changeValue : changes) {
+				const QJsonObject change = changeValue.toObject();
+				const QString key = change.value(QStringLiteral("key")).toString();
+				if (key.isEmpty())
+					continue;
+				m_coreHub->notifySessionProjectionChanged(sessionId, key, change.value(QStringLiteral("val")), seq);
+			}
+			return;
+		}
+
+		const QString legacyKey = frame.value(QStringLiteral("key")).toString();
+		if (!legacyKey.isEmpty())
+			m_coreHub->notifySessionProjectionChanged(sessionId, legacyKey, frame.value(QStringLiteral("value")), seq);
 		return;
 	}
 }
@@ -960,4 +991,3 @@ void DshApiClient::onStreamTextMessage(const QString& message)
 		qWarning().noquote() << "[DshApi] unknown mux frame type:" << streamType;
 	}
 }
-

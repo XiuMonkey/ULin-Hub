@@ -5,7 +5,7 @@ Item {
     id: root
     property var messageList: null
     readonly property var turns: Hub.messages ? Hub.messages.turnMarkers : []
-    readonly property int step: 20
+    readonly property int step: 14
     property int chosenTurn: -1
     visible: turns.length > 1 && !!messageList && messageList.visible
 

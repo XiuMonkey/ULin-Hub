@@ -3,6 +3,7 @@
 #include "TestTempDir.h"
 #include "core/ServerManager.h"
 
+#include <QDir>
 #include <QFile>
 #include <QString>
 #include <QTemporaryDir>
@@ -88,4 +89,87 @@ void TestServerManager::factorySettingsCreatedOnlyWhenMissing()
 	kept.close();
 
 	QCOMPARE(after, userText);
+}
+
+void TestServerManager::migrateProfileForDsh03RewritesLegacyProfile()
+{
+	QTemporaryDir dir(TestTemp::templateName("servermanager-migrate"));
+	QVERIFY2(dir.isValid(), qPrintable(dir.errorString()));
+
+	const QString profileDir = dir.path() + QStringLiteral("/profiles/web");
+	const QString presetDir = dir.path() + QStringLiteral("/presets");
+	QVERIFY(QDir().mkpath(profileDir + QStringLiteral("/node_modules/dsh-url-printer")));
+	QVERIFY(QDir().mkpath(presetDir));
+
+	const QStringList presetIds{ QStringLiteral("standard"), QStringLiteral("chat"), QStringLiteral("ptc"),
+		QStringLiteral("minimal"), QStringLiteral("cordis") };
+	for (const QString& id : presetIds) {
+		QFile preset(presetDir + QLatin1Char('/') + id + QStringLiteral(".patch.yml"));
+		QVERIFY(preset.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
+		preset.write(QStringLiteral("- insert:\n    - id: preset-%1\n      name: '@deepseek-ai/dsh-agent-preset'\n")
+			.arg(id).toUtf8());
+		preset.close();
+	}
+
+	QString legacyPatch = QStringLiteral(
+		"- id: hmr\n"
+		"  disabled: true\n"
+		"\n"
+		"- insert:\n"
+		"    - id: api-account-controller\n"
+		"      name: '@deepseek-ai/dsh-api-account-controller'\n"
+		"\n"
+		"    - id: keep-me\n"
+		"      name: '@example/keep-me'\n"
+		"\n"
+		"    - id: url-printer\n"
+		"      name: 'dsh-url-printer'\n"
+		"      inject: [webServer]\n"
+		"\n"
+		"- insert:\n"
+		"    - id: preset-standard\n"
+		"      name: '@deepseek-ai/dsh-agent-preset'\n"
+		"\n"
+		"- insert:\n"
+		"    - id: preset-minimal\n"
+		"      name: '@deepseek-ai/dsh-agent-preset'\n"
+		"\n"
+		"- insert:\n"
+		"    - id: custom-plugin\n"
+		"      name: '@example/custom'\n");
+	legacyPatch.replace(QLatin1Char('\n'), QStringLiteral("\r\n"));   // Windows 旧 profile 是 CRLF；不能被 QIODevice::Text 写成 \r\r\n
+	QFile patch(profileDir + QStringLiteral("/cordis.patch.yml"));
+	QVERIFY(patch.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
+	patch.write(legacyPatch.toUtf8());
+	patch.close();
+
+	QVERIFY(ServerManager::migrateProfileForDsh03(profileDir, presetDir, QStringLiteral("0.3.0-test")));
+
+	QFile migratedFile(profileDir + QStringLiteral("/cordis.patch.yml"));
+	QVERIFY(migratedFile.open(QIODevice::ReadOnly | QIODevice::Text));
+	const QString migrated = QString::fromUtf8(migratedFile.readAll());
+	migratedFile.close();
+
+	QVERIFY(!migrated.contains(QStringLiteral("api-account-controller")));
+	QVERIFY(!migrated.contains(QStringLiteral("url-printer")));
+	QVERIFY(!QDir(profileDir + QStringLiteral("/node_modules/dsh-url-printer")).exists());
+	QFile rawFile(profileDir + QStringLiteral("/cordis.patch.yml"));
+	QVERIFY(rawFile.open(QIODevice::ReadOnly));
+	QVERIFY(!rawFile.readAll().contains("\r\r\n"));
+	rawFile.close();
+	QVERIFY(migrated.contains(QStringLiteral("id: authentication-token")));
+	QVERIFY(migrated.contains(QStringLiteral("@deepseek-ai/dsh-host-authentication-token")));
+	QVERIFY(migrated.contains(QStringLiteral("# BEGIN ULin Hub managed presets")));
+	QVERIFY(migrated.contains(QStringLiteral("# ulin-presets-revision: 0.3.0-test")));
+	QVERIFY(migrated.contains(QStringLiteral("id: keep-me")));
+	QVERIFY(migrated.contains(QStringLiteral("id: custom-plugin")));
+	for (const QString& id : presetIds) {
+		QCOMPARE(migrated.count(QStringLiteral("id: preset-") + id), 1);
+	}
+
+	// 第二次迁移保持幂等：managed 区按版本号跳过，旧行清理不再改动内容。
+	QVERIFY(ServerManager::migrateProfileForDsh03(profileDir, presetDir, QStringLiteral("0.3.0-test")));
+	QFile secondFile(profileDir + QStringLiteral("/cordis.patch.yml"));
+	QVERIFY(secondFile.open(QIODevice::ReadOnly | QIODevice::Text));
+	QCOMPARE(QString::fromUtf8(secondFile.readAll()), migrated);
 }

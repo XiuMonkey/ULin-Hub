@@ -226,11 +226,13 @@ PluginMarketController::PluginMarketController(DshApiClient* api, QObject* paren
 			setBusy(true);
 			if (!m_pendingInstallUrl.isEmpty()) {
 				const QString url = m_pendingInstallUrl;
+				beginTask(QStringLiteral("install"), url.section(QLatin1Char('/'), -1), url);   // 重试另起新任务，旧任务保留 blocked 历史
 				setStatus(qtTrId("plugin_action_submitted"));
 				m_client->installPlugin(url);
 			}
 			else if (!m_pendingUpdateName.isEmpty()) {
 				const QString name = m_pendingUpdateName;
+				beginTask(QStringLiteral("update"), name, QString());
 				setStatus(qtTrId("plugin_action_submitted"));
 				m_client->updatePlugin(name);
 			}

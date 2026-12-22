@@ -3,6 +3,7 @@
 #include "common/agent/ulincore/prompt/PromptContract.h"
 
 #include <QByteArray>
+#include <QStringList>
 
 namespace UlinCore::Protocol
 {
@@ -39,13 +40,13 @@ QString intentNameFromWire(const QString& wire)
 static QJsonObject constraintsSchema()
 {
 	const QJsonObject operand{
-		{ QStringLiteral("description"), QStringLiteral(
-			"A permitted JSON literal or a single $ref object, e.g. {\"$ref\":\"steps.readIndex.content\"}. "
-			"Use inputs, available constants, earlier variables or earlier results.") }
+		{ QStringLiteral("description"), QStringLiteral("A permitted JSON literal or a single $ref object.") }
 	};
 	const QJsonObject when{
 		{ QStringLiteral("type"), QStringLiteral("object") },
-		{ QStringLiteral("description"), QStringLiteral("One comparison evaluated before this action runs.") },
+		{ QStringLiteral("description"), QStringLiteral(
+			"Compare before execution. Both sides may reference inputs, available constants, earlier variables "
+			"or earlier results, e.g. {\"$ref\":\"steps.readIndex.content\"}.") },
 		{ QStringLiteral("properties"), QJsonObject{
 			{ QStringLiteral("left"), operand },
 			{ QStringLiteral("op"), QJsonObject{
@@ -63,7 +64,7 @@ static QJsonObject constraintsSchema()
 	return QJsonObject{
 		{ QStringLiteral("type"), QStringLiteral("array") },
 		{ QStringLiteral("description"), QStringLiteral(
-			"Generation work calls only. Omit for unconditional actions and filler calls. "
+			"Generation work calls only. Omit for unconditional actions. "
 			"Put prerequisites on the action they govern, even if satisfied now. "
 			"All must hold before execution. A false condition stops replay.") },
 		{ QStringLiteral("items"), QJsonObject{
@@ -89,8 +90,7 @@ QJsonObject metadataSchema(bool full, bool allowConstraints)
 		return QJsonObject{
 			{ QStringLiteral("type"), QStringLiteral("object") },
 			{ QStringLiteral("description"),
-				QStringLiteral("Optional metadata for this call: caller, tags. "
-					"Intent authoring (Intent, defConst, defVar) goes through the unified intent tool.") },
+				QStringLiteral("Optional caller and tags. Author definitions via intent.") },
 			{ QStringLiteral("properties"), QJsonObject{
 				{ QStringLiteral("caller"), QJsonObject{
 					{ QStringLiteral("type"), QStringLiteral("string") },
@@ -108,13 +108,14 @@ QJsonObject metadataSchema(bool full, bool allowConstraints)
 	QJsonObject schema{
 		{ QStringLiteral("type"), QStringLiteral("object") },
 		{ QStringLiteral("description"),
-			QStringLiteral("Optional ULin protocol metadata: tags, caller, Intent, defConst, defVar. "
-				"Only generation work calls may add direct constraints.") },
+			allowConstraints
+				? QStringLiteral("Optional. During generation both dedicated tools and intent accept defConst, defVar and constraints.")
+				: QStringLiteral("Optional. Chat conditions belong only in Intent definitions.") },
 		{ QStringLiteral("properties"), QJsonObject{
 			{ QStringLiteral("caller"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("string") },
 				{ QStringLiteral("enum"), QJsonArray{ QStringLiteral("user"), QStringLiteral("agent"), QStringLiteral("chain"), QStringLiteral("filler") } },
-				{ QStringLiteral("description"), QStringLiteral("Caller identity; normally injected/validated by the Kernel.") }
+				{ QStringLiteral("description"), QStringLiteral("Omit on tool calls or use agent.") }
 			} },
 			{ QStringLiteral("tags"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("array") },
@@ -124,7 +125,7 @@ QJsonObject metadataSchema(bool full, bool allowConstraints)
 			{ QStringLiteral("Intent"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("object") },
 				{ QStringLiteral("description"), QStringLiteral(
-					"Complete Intent definition. For conditional steps, put an array in chain.steps[].metadata.constraints. "
+					"Complete Intent definition. Put conditions in the step's metadata.constraints array. "
 					"Each item requires one when object {left,op,right} and may include a because string. "
 					"All conditions must pass before executing the step.") },
 				{ QStringLiteral("properties"), QJsonObject{
@@ -167,7 +168,7 @@ QJsonObject metadataSchema(bool full, bool allowConstraints)
 						{ QStringLiteral("type"), QJsonObject{{ QStringLiteral("type"), QStringLiteral("string") }} },
 						{ QStringLiteral("description"), QJsonObject{} },
 						{ QStringLiteral("value"), QJsonObject{
-							{ QStringLiteral("description"), QStringLiteral("Current-call sample or filler value; stripped from saved Intent definitions.") }
+							{ QStringLiteral("description"), QStringLiteral("Current sample only. Removed on save.") }
 						} },
 						{ QStringLiteral("source"), QJsonObject{{ QStringLiteral("type"), QStringLiteral("object") }} }
 					} },
@@ -186,6 +187,119 @@ QJsonObject metadataSchema(bool full, bool allowConstraints)
 	return schema;
 }
 
+namespace
+{
+struct GenerationMetadata
+{
+	QJsonObject toolSchema;
+	QString rules;
+};
+
+// 只处理 Schema 节点上的说明。properties 中名为 description 的业务字段必须保留。
+QJsonObject collectMetadataRules(QJsonObject node, const QString& path, QStringList& rules)
+{
+	if (node.value("description").isString()) {
+		const auto description = node.take("description").toString();
+		rules.append(path.isEmpty() ? description : path + QStringLiteral(": ") + description);
+		if (path.isEmpty())
+			node.insert("description", QStringLiteral("Optional. See <metadata_rules> in the system prompt."));
+		else if (path == "constraints")
+			node.insert("description", QStringLiteral("Put prerequisites on the dependent call, even if satisfied now. All must pass."));
+		else if (path == "constraints[].because")
+			node.insert("description", QStringLiteral("Explain only non-obvious reasons."));
+		else if (path == "constraints[].when.op" || path == "defConst[].forceConst" || path == "defVar[].value")
+			node.insert("description", description);
+	}
+	if (node.value("properties").isObject()) {
+		auto properties = node.value("properties").toObject();
+		for (auto it = properties.begin(); it != properties.end(); ++it) {
+			const auto child = path.isEmpty() ? it.key() : path + '.' + it.key();
+			it.value() = collectMetadataRules(it.value().toObject(), child, rules);
+		}
+		node.insert("properties", properties);
+	}
+	if (node.value("items").isObject())
+		node.insert("items", collectMetadataRules(node.value("items").toObject(), path + "[]", rules));
+	return node;
+}
+
+const GenerationMetadata& generationMetadata()
+{
+	static const GenerationMetadata metadata = [] {
+		QStringList rules;
+		const auto schema = collectMetadataRules(metadataSchema(true, true), {}, rules);
+		return GenerationMetadata{schema, QStringLiteral("\n<metadata_rules>\nShared __ulincore_meta rules for generation tools.\n")
+			+ rules.join('\n') + QStringLiteral("\n</metadata_rules>\n")};
+	}();
+	return metadata;
+}
+} // namespace
+
+QString generationMetadataRules()
+{
+	return generationMetadata().rules;
+}
+
+QString fillValueType(const QJsonObject& target)
+{
+	const QString type = target.value("type").toString().trimmed().toLower();
+	static const QStringList types{ "string", "boolean", "number", "integer", "array", "object", "null" };
+	return types.contains(type) ? type : QString();
+}
+
+QJsonArray fillerToolSchemas(const QJsonArray& tools, const QJsonObject& target)
+{
+	const QJsonObject caller{ {"type", "string"}, {"enum", QJsonArray{"filler"}} };
+	const QJsonObject identity{
+		{"type", "object"}, {"properties", QJsonObject{{"caller", caller}}}, {"additionalProperties", false}
+	};
+	QJsonArray result;
+	for (const auto& entry : tools) {
+		auto tool = entry.toObject();
+		auto fn = tool.value("function").toObject();
+		auto params = fn.value("parameters").toObject();
+		auto props = params.value("properties").toObject();
+		if (fn.value("name") == "intent") {
+			params.insert("additionalProperties", false);
+			fn.insert("description", "Investigate with a listed read-only Intent. Put literal business inputs in arguments.");
+			props.insert("name", QJsonObject{{"type", "string"}, {"description", "Name of a listed investigation tool."}});
+			props.insert("arguments", QJsonObject{{"type", "object"}});
+		}
+		props.insert(kMetadataKey, identity);
+		params.insert("properties", props);
+		fn.insert("parameters", params);
+		tool.insert("function", fn);
+		result.append(tool);
+	}
+
+	QJsonObject value;
+	const QString type = fillValueType(target);
+	if (!type.isEmpty())
+		value.insert("type", type);
+	const QJsonObject name{ {"type", "string"}, {"enum", QJsonArray{target.value("name")}} };
+	const QJsonObject item{
+		{"type", "object"}, {"properties", QJsonObject{{"name", name}, {"value", value}}},
+		{"required", QJsonArray{"name", "value"}}, {"additionalProperties", false}
+	};
+	const QJsonObject defVar{
+		{"type", "array"}, {"minItems", 1}, {"maxItems", 1}, {"items", item}
+	};
+	const QJsonObject metadata{
+		{"type", "object"}, {"properties", QJsonObject{{"caller", caller}, {"defVar", defVar}}},
+		{"required", QJsonArray{"caller", "defVar"}}, {"additionalProperties", false}
+	};
+	const QJsonObject params{
+		{"type", "object"}, {"properties", QJsonObject{{kMetadataKey, metadata}}},
+		{"required", QJsonArray{kMetadataKey}}, {"additionalProperties", false}
+	};
+	const QJsonObject submit{
+		{"name", "null"}, {"description", "Finish by submitting the current variable once, alone."},
+		{"parameters", params}
+	};
+	result.append(QJsonObject{{"type", "function"}, {"function", submit}});
+	return result;
+}
+
 QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata)
 {
 	QJsonArray out;
@@ -197,16 +311,18 @@ QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata)
 			function.insert(QStringLiteral("name"), wireName(rawName));
 		QJsonObject parameters = function.value(QStringLiteral("parameters")).toObject();
 		QJsonObject properties = parameters.value(QStringLiteral("properties")).toObject();
-		if (!properties.contains(QStringLiteral("stepId"))) {
+		// 专用 Schema 已提供完整协议字段，不再注入生成步骤的 stepId。
+		if (!properties.contains(QString::fromLatin1(kMetadataKey)) && !properties.contains(QStringLiteral("stepId"))) {
 			properties.insert(QStringLiteral("stepId"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("string") },
-				{ QStringLiteral("description"), QStringLiteral("Optional unique step name for later $ref steps.<stepId> references.") }
+				{ QStringLiteral("description"), QStringLiteral("Optional unique step ID for later $ref steps.<stepId>.") }
 			});
 		}
 		if (!properties.contains(QString::fromLatin1(kMetadataKey))) {
-			const bool full = fullMetadata || rawName == QStringLiteral("intent");
 			// Chat 的 intent 工具能编写完整定义，但调用本身不接受 constraints。
-			properties.insert(QString::fromLatin1(kMetadataKey), metadataSchema(full, fullMetadata));
+			properties.insert(QString::fromLatin1(kMetadataKey), fullMetadata
+				? generationMetadata().toolSchema
+				: metadataSchema(rawName == QStringLiteral("intent"), false));
 		}
 		parameters.insert(QStringLiteral("properties"), properties);
 		function.insert(QStringLiteral("parameters"), parameters);

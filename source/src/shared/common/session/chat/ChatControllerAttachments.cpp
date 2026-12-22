@@ -33,7 +33,7 @@
 using namespace chatctl;
 
 namespace {
-// 记录里的图片块：event.data.message.content[] = { type:"image", attachment:{attachmentId, mediaType} }
+// 记录里的图片块：event.data.message.content[] = { type:"image", attachment: ImageAttachmentRef }
 QVector<MessageListModel::ImageRef> imagesFromContent(const QJsonObject& event)
 {
 	QVector<MessageListModel::ImageRef> images;
@@ -50,6 +50,7 @@ QVector<MessageListModel::ImageRef> imagesFromContent(const QJsonObject& event)
 		MessageListModel::ImageRef ref;
 		ref.attachmentId = attachment.value(QStringLiteral("attachmentId")).toString();
 		ref.mediaType = attachment.value(QStringLiteral("mediaType")).toString();
+		ref.attachmentRef = attachment;
 		if (!ref.attachmentId.isEmpty())
 			images.append(ref);
 	}
@@ -59,7 +60,12 @@ QVector<MessageListModel::ImageRef> imagesFromContent(const QJsonObject& event)
 
 QVector<MessageListModel::ImageRef> ChatController::extractEventImages(const QJsonObject& event)
 {
-	return imagesFromContent(event);
+	QVector<MessageListModel::ImageRef> images = imagesFromContent(event);
+	for (const MessageListModel::ImageRef& image : images) {
+		if (!image.attachmentId.isEmpty() && !image.attachmentRef.isEmpty())
+			m_attachmentRefs.insert(image.attachmentId, image.attachmentRef);
+	}
+	return images;
 }
 
 QVector<MessageListModel::DeliverableRef> ChatController::extractEventDeliverables(const QJsonObject& event)
@@ -250,10 +256,15 @@ QString ChatController::attachmentSource(const QString& attachmentId)
 		return cached.value();
 	if (m_attachmentInFlight.contains(attachmentId) || m_sessionId.isEmpty() || !m_api)
 		return QString();
+	const QJsonObject attachmentRef = m_attachmentRefs.value(attachmentId);
+	if (attachmentRef.isEmpty()) {
+		// 本地乐观行还没有服务端返回的完整 ImageAttachmentRef；等快照/事件回来后会补齐。
+		return QString();
+	}
 
 	m_attachmentInFlight.insert(attachmentId);
 	m_api->callMethod(QStringLiteral("session/attachment"),
-		SessionCommands::sessionAttachment(m_sessionId, attachmentId),
+		SessionCommands::sessionAttachment(m_sessionId, attachmentRef),
 		[this, attachmentId](const QJsonObject& result) {
 			m_attachmentInFlight.remove(attachmentId);
 			const QJsonObject attachment = result.value(QStringLiteral("attachment")).toObject();
@@ -287,4 +298,3 @@ QString ChatController::attachmentSource(const QString& attachmentId)
 		});
 	return QString();
 }
-

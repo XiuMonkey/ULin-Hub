@@ -4,7 +4,7 @@
 #include "common/agent/ulincore/intent/resolve/Binding.h"
 #include "common/agent/ulincore/intent/IntentRunner.h"
 #include "common/agent/ulincore/intent/IntentStore.h"
-#include "common/agent/ulincore/intent/IntentInvocation.h"
+#include "common/agent/ulincore/intent/IntentFulfilmentRequest.h"
 #include "common/agent/ulincore/model/Model.h"
 #include "common/agent/ulincore/intent/runner/ContentRunner.h"
 #include "common/agent/ulincore/core/Session.h"
@@ -25,9 +25,10 @@ namespace UlinCore
 class UlinCoreJournal;
 class UlinCoreShapeRunner;
 class UlinCoreDirectExecutionRunner;
-class UlinCoreTurnInvoker;
+class UlinCoreTurnFulfiller;
 class UlinCoreFillRunner;
 class UlinCoreFillerRunner;
+class UlinCoreGenerationRunner;
 struct ExecutionPlan;
 
 // 自研内核：user → 二次解析 → Intent / Prompt → model / tool → … → final。
@@ -39,7 +40,7 @@ class UlinCoreKernel : public QObject
 public:
 	struct Options
 	{
-		int maxSteps = 24;
+		int maxSteps = 0;   // 0 = 不限制；正数为单轮最大步数
 		int maxIntentResultChars = 20000;
 		int maxTextResultChars = 20000;
 		int maxFileResultChars = 30000;
@@ -62,7 +63,7 @@ public:
 	UlinCoreNativeRegistry& executors() { return m_executors; }
 	UlinCoreIntentStore& intents() { return m_intents; }
 
-	// data/ulincore/intents.json；加载后自动把有调用链的 Intent 注册成 Tool。
+	// data/ulincore/intents.json；加载后自动把有履行链的 Intent 注册成 Tool。
 	void setIntentsPath(const QString& filePath);
 
 	void setOptions(const Options& options);
@@ -70,7 +71,7 @@ public:
 	// ask 的一次性模型问答；只在 Kernel 所在线程调用。
 	QString askModel(const QString& systemPrompt, const QString& prompt, QString* error);
 
-	// 当前会话对模型隐藏的 Intent：仍可直接调用，但不进工具清单/目录。
+	// 当前会话对模型隐藏的 Intent：仍可直接履行，但不进工具清单/目录。
 	void setHiddenIntents(const QSet<QString>& names) { m_hiddenIntents = names; }
 	const QSet<QString>& hiddenIntents() const { return m_hiddenIntents; }
 	Options options() const { return m_options; }
@@ -88,8 +89,8 @@ signals:
 	void turnStarted(const QString& turnId);
 	void assistantDelta(const QString& turnId, const QString& text, const QString& thinking);
 	void assistantMessage(const UlinCore::Message& message);
-	void intentCallStarted(const QString& turnId, const QString& callId, const QString& name, const QJsonObject& arguments);
-	void intentCallFinished(const QString& turnId, const QString& callId, const QString& name, const UlinCore::IntentResult& result);
+	void intentFulfilmentStarted(const QString& turnId, const QString& callId, const QString& name, const QJsonObject& arguments);
+	void intentFulfilmentFinished(const QString& turnId, const QString& callId, const QString& name, const UlinCore::IntentResult& result);
 	void turnFinished(const UlinCore::TurnResult& result);
 	void errorOccurred(const QString& message);
 	void usageChanged(const UlinCore::Usage& usage);
@@ -100,14 +101,14 @@ private:
 	friend class UlinCoreDefinitionRunner;
 	friend class UlinCoreShapeRunner;
 	friend class UlinCoreDirectExecutionRunner;
-	friend class UlinCoreTurnInvoker;
+	friend class UlinCoreTurnFulfiller;
 	friend class UlinCoreFillRunner;
 	friend class UlinCoreFillerRunner;
 
 	void journal(const QString& type, const QJsonObject& payload);
 
 	// Intent 入口
-	void addIntent(const Intent& intent, bool persist = true);
+	[[nodiscard]] bool addIntent(const Intent& intent, bool persist, QString* error);
 	void installBuiltinIntents();
 	QJsonArray executableIntentSchemas(bool allowRefs = false, bool includeIntentBridge = false) const;
 
@@ -117,12 +118,11 @@ private:
 	UlinCoreContentRunner m_contentRunner;
 	UlinCoreIntentStore m_intents;
 	QSet<QString> m_hiddenIntents;
-	QString m_intentsPath;
 	Options m_options;
 	std::unique_ptr<UlinCoreJournal> m_journal;
 	std::unique_ptr<UlinCoreShapeRunner> m_shapeRunner;
 	std::unique_ptr<UlinCoreDirectExecutionRunner> m_directRunner;
-	std::unique_ptr<UlinCoreTurnInvoker> m_turnInvoker;
+	std::unique_ptr<UlinCoreTurnFulfiller> m_turnFulfiller;
 	std::unique_ptr<UlinCoreFillRunner> m_fillRunner;
 	std::unique_ptr<UlinCoreFillerRunner> m_fillerRunner;
 	std::unique_ptr<UlinCoreGenerationRunner> m_generationRunner;

@@ -15,7 +15,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 APP_DIR="${1:-$ROOT/x64/Linux-x64/release}"
-NODE_VERSION="${NODE_VERSION:-v24.9.0}"
+NODE_VERSION="${NODE_VERSION:-v24.24.0}"
 SERVER_SRC="$ROOT/assets/storage/server"
 RUNTIME_CACHE="${ULINHUB_RUNTIME_CACHE:-/var/tmp/ulinhub-runtime-server}"
 

@@ -20,6 +20,8 @@ private slots:
 	void stepIdLegacyAndConflicts();
 	void stepIdBusinessParameter();
 	void constraintProtocolRoundTrip();
+	void workflowSkillPrompt();
+	void sharedGenerationMetadata();
 	void messageJsonRoundTrip();
 	void messageFactories();
 
@@ -33,5 +35,6 @@ private slots:
 	void intentJsonRoundTrip();
 	void chainStepStripsDefVarValue();
 	void chainFillsDefaultStepIds();
+	void chainBranchesJsonContract();
 	void isTemplateEmptyCoversShapes();
 };

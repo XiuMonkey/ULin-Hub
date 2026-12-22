@@ -74,6 +74,8 @@ QString scheduleRuleText(const QJsonObject& item)
 	if (kind == QLatin1String("cron"))
 		return qtTrId("schedule_rule_cron_fmt").arg(item.value(QStringLiteral("expression")).toString(),
 			item.value(QStringLiteral("timeZone")).toString());
+	if (kind == QLatin1String("rrule"))
+		return item.value(QStringLiteral("rrule")).toString();
 	return kind;
 }
 
@@ -122,7 +124,11 @@ void ScheduleController::refresh()
 			list.reserve(items.size());
 			for (const QJsonValue& raw : items) {
 				const QJsonObject item = raw.toObject();
-				const QString sessionId = item.value(QStringLiteral("sessionId")).toString();
+				// 0.3.0：目标会话放在 target 里（旧服务端仍在顶层 sessionId）。
+				QString sessionId = item.value(QStringLiteral("target")).toObject()
+					.value(QStringLiteral("sessionId")).toString();
+				if (sessionId.isEmpty())
+					sessionId = item.value(QStringLiteral("sessionId")).toString();
 				QString sessionTitle;
 				if (m_sessions) {
 					for (int row = 0; row < m_sessions->rowCount(); ++row) {
@@ -192,24 +198,25 @@ void ScheduleController::refresh()
 
 void ScheduleController::removeTask(const QString& id, const QString& sessionId)
 {
-	if (id.isEmpty() || sessionId.isEmpty() || !m_api)
+	Q_UNUSED(sessionId);   // 0.3.0 的 schedule 管理按 id 寻址宿主任务，不再按会话删除
+	if (id.isEmpty() || !m_api)
 		return;
 
 	QJsonObject request;
 	request.insert(QStringLiteral("id"), id);
-	request.insert(QStringLiteral("sessionId"), sessionId);
+	request.insert(QStringLiteral("action"), QStringLiteral("delete"));
 	QJsonObject args;
 	args.insert(QStringLiteral("request"), request);
 
 	m_busy = true;
 	emit changed();
-	m_api->callMethod(QStringLiteral("schedule/delete"), args,
+	m_api->callMethod(QStringLiteral("schedule/edit"), args,
 		[this](const QJsonObject&) {
 			m_busy = false;
 			refresh();
 		},
 		[this](const DshApiClient::RpcError& error) {
-			qWarning().noquote() << "[Schedule] schedule/delete failed:" << error.code << error.message;
+			qWarning().noquote() << "[Schedule] schedule/edit(delete) failed:" << error.code << error.message;
 			m_busy = false;
 			m_status = qtTrId("schedule_delete_failed");
 			emit changed();

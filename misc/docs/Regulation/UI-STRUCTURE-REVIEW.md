@@ -103,7 +103,7 @@
 | 行字段 | provider 行：`keyReadonly`、`credentialText` | `rebuildProviders()` 计算并写入行 | ULinCore 适配计算并写入行 |
 | 行字段 | model 行：`providerKeyReadonly`、`providerCredentialText`、`reasoningText`、`configSourceText`、`writebackText` | `rebuildProviders()` 写入 modelRows | ULinCore 适配写入 modelRows |
 | 行字段 | provider 行其余字段（`label/displayName/settingsNs/declared/...`）与 model 行基础字段 | 保持现有 row schema | 按 DSH 同构 schema 输出（含 `reasoningDisabled`、`levels`、`settingsNs`、`settingsWritable` 等） |
-| 命令 | `submitModelForm(provider, id, name, contextWindow, maxTokens, efforts, apiKey)` | `SettingsController::submitModelForm` 现有实现 | ULinCore 侧实现：先可选保存 key，`maxTokens` 解析失败用 4096，温度默认 0.2，写回后反馈文案 `qtTrId` |
+| 命令 | `submitModelForm(provider, id, name, contextWindow, maxTokens, efforts, apiKey)` | `SettingsController::submitModelForm` 现有实现，保留 `maxTokens` | ULinCore 侧同签名，但 `maxTokens` 为可选软上限：留空/0 表示不限制（不发送 `max_tokens`）；先可选保存 key，温度默认 0.2，写回后反馈文案 `qtTrId` |
 | 命令 | `saveApiKey(provider, apiKey)` / `discover(provider, apiKey)` / `createCustomProvider(...)` / `removeModel(provider, id)` | `SettingsController` 现有实现 | ULinCore 侧实现：`updateProvider`、`fetchModels`、`addProvider + addModel`、`removeModel`，文案/反馈 `qtTrId` |
 | 命令/查询 | `routeHint(provider)` / `supportsThinkingLevels(provider)` | `SettingsController` 现有实现 | ULinCore 侧返回各自结果（`supportsThinkingLevels` 当前恒 false；`routeHint` 返回翻译串 `model_route_hint_ulincore`） |
 
@@ -120,7 +120,7 @@ R-1 同步项：两页内硬编码的 `"自定义…"`、`"保存提供商"` 等
 ### 4.4 验收（P0-1）
 
 - 两个页面内不再出现 `statusText/credentialText/reasoningText/configSourceText/writebackText/keyReadonly/credentialReadonly/providerRowFor` 等函数；无中文 UI 字面量；`UlinCoreModelAdapter.qml` 已删除且 qrc 无残留。
-- DSH 与 ULinCore 两侧各自可独立完成：新增模型（带/不带 key、非法 maxTokens）、保存 key、获取候选模型、自定义提供商、删除模型、只读/失败状态文案显示；只读状态下表单禁用。
+- DSH 与 ULinCore 两侧各自可独立完成：新增模型（带/不带 key；最大输出可选，留空不限制）、保存 key、获取候选模型、自定义提供商、删除模型、只读/失败状态文案显示；只读状态下表单禁用。
 - `qmllint` 无新增错误；Debug 全量构建 EXIT=0；切换语言后两侧文案正确、无裸 key。
 
 ---

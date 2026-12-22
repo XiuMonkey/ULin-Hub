@@ -1,6 +1,7 @@
 #include "common/agent/ulincore/intent/Intent.h"
 
 #include <QJsonArray>
+#include <QSet>
 
 namespace UlinCore
 {
@@ -95,24 +96,75 @@ ChainStep ChainStep::fromJson(const QJsonObject& json)
 	return step;
 }
 
-QJsonObject IntentChain::toJson() const
+QJsonArray ChainBranch::toJson() const
 {
 	QJsonArray stepArray;
 	for (const ChainStep& step : steps)
 		stepArray.append(step.toJson());
-	return QJsonObject{ { QStringLiteral("steps"), stepArray } };
+	return stepArray;
 }
 
-IntentChain IntentChain::fromJson(const QJsonObject& json)
+ChainBranch ChainBranch::fromJson(const QJsonArray& json)
+{
+	ChainBranch branch;
+	for (const QJsonValue& value : json)
+		branch.steps.append(ChainStep::fromJson(value.toObject()));
+	return branch;
+}
+
+bool IntentChain::isEmpty() const
+{
+	for (const ChainBranch& branch : branches) {
+		if (!branch.steps.isEmpty())
+			return false;
+	}
+	return true;
+}
+
+QJsonArray IntentChain::toJson() const
+{
+	QJsonArray branchArray;
+	for (const ChainBranch& branch : branches)
+		branchArray.append(branch.toJson());
+	return branchArray;
+}
+
+IntentChain IntentChain::fromJson(const QJsonValue& json)
 {
 	IntentChain chain;
-	for (const QJsonValue& value : json.value(QStringLiteral("steps")).toArray())
-		chain.steps.append(ChainStep::fromJson(value.toObject()));
+	if (json.isObject()) {
+		// 旧单链 {"steps":[...]} 读成一条链；旧空链不产生分支。
+		const QJsonArray steps = json.toObject().value(QStringLiteral("steps")).toArray();
+		if (!steps.isEmpty())
+			chain.branches.append(ChainBranch::fromJson(steps));
+	} else if (json.isArray()) {
+		// 新平级链：[[step, ...], [step, ...]]，从 branches[0] 进入。
+		for (const QJsonValue& value : json.toArray()) {
+			if (value.isArray())
+				chain.branches.append(ChainBranch::fromJson(value.toArray()));
+		}
+	}
 
-	// 步骤 id 缺失时补确定性默认值，保证池可绑定。
-	for (int i = 0; i < chain.steps.size(); ++i) {
-		if (chain.steps[i].id.trimmed().isEmpty())
-			chain.steps[i].id = QStringLiteral("step_%1").arg(i + 1);
+	// 步骤 id 缺失时跨全部分支补确定性默认值，避免重名。
+	QSet<QString> usedIds;
+	for (const ChainBranch& branch : chain.branches) {
+		for (const ChainStep& step : branch.steps) {
+			if (!step.id.trimmed().isEmpty())
+				usedIds.insert(step.id);
+		}
+	}
+	int nextId = 1;
+	for (ChainBranch& branch : chain.branches) {
+		for (ChainStep& step : branch.steps) {
+			if (!step.id.trimmed().isEmpty())
+				continue;
+			QString id;
+			do {
+				id = QStringLiteral("step_%1").arg(nextId++);
+			} while (usedIds.contains(id));
+			step.id = id;
+			usedIds.insert(id);
+		}
 	}
 
 	return chain;
@@ -160,7 +212,7 @@ Intent Intent::fromJson(const QJsonObject& json)
 	intent.executor = json.value(QStringLiteral("executor")).toString();
 	for (const QJsonValue& value : json.value(QStringLiteral("parameters")).toArray())
 		intent.parameters.append(IntentParameter::fromJson(value.toObject()));
-	intent.chain = IntentChain::fromJson(json.value(QStringLiteral("chain")).toObject());
+	intent.chain = IntentChain::fromJson(json.value(QStringLiteral("chain")));
 	return intent;
 }
 } // namespace UlinCore

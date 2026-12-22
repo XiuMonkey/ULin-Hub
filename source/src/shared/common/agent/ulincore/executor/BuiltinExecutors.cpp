@@ -66,9 +66,14 @@ namespace
 			return canonical;
 
 		const QString normalizedRoot = cleanRoot(root);
-		const Qt::CaseSensitivity cs = Qt::CaseInsensitive;   // Windows 路径
-		const bool inside = canonical.compare(normalizedRoot, cs) == 0
-			|| canonical.startsWith(normalizedRoot + QDir::separator(), cs);
+#ifdef Q_OS_WIN
+		constexpr auto cs = Qt::CaseInsensitive;
+#else
+		constexpr auto cs = Qt::CaseSensitive;
+#endif
+		// Qt 的 canonical 路径在 Windows 上也以 '/' 分隔。
+		const QString prefix = normalizedRoot.endsWith('/') ? normalizedRoot : normalizedRoot + '/';
+		const bool inside = canonical.compare(normalizedRoot, cs) == 0 || canonical.startsWith(prefix, cs);
 		if (!inside) {
 			if (error)
 				*error = QStringLiteral("path escapes workspace: ") + raw;
@@ -224,7 +229,9 @@ namespace
 			while (it.hasNext() && hits.size() < maxResults) {
 				const QString path = it.next();
 				const QFileInfo info = it.fileInfo();
-				if (info.isDir() || isInsideSkippedDir(path) || info.size() > kMaxSearchFileBytes)
+				if (!info.isFile() || isInsideSkippedDir(path) || info.size() > kMaxSearchFileBytes)
+					continue;
+				if (!ctx.allowFullAccess && info.isSymLink() && resolveInside(root, path, false, nullptr).isEmpty())
 					continue;
 
 				QFile file(path);

@@ -98,6 +98,9 @@ signals:
 	// 列表拉回来了；参数是服务端建议的选中项（空 = 保持现状）
 	void sessionsRefreshed(const QString& autoSelectSessionId);
 
+	// 新会话已创建成功：宿主据此强制切换到新会话，不受当前选中项影响。
+	void sessionCreated(const QString& sessionId);
+
 	// 会话被整份清空（含当前会话）：宿主据此清掉消息区与当前会话状态，否则旧选中项会挡掉随后的自动选中
 	void sessionsCleared();
 

@@ -108,6 +108,9 @@ set(ULINHUB_PRODUCTION_SOURCES
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/DshApiClient.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/DshMasterAgent.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PluginMarketModel.cpp"
+	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PluginMarketClient.cpp"
+	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PluginMarketController.cpp"
+	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PluginMarketInstaller.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/dsh/pluginmarket/PnpmStore.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/appearance/TranslationManager.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/session/SessionCatalog.cpp"
@@ -122,14 +125,25 @@ set(ULINHUB_PRODUCTION_SOURCES
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/util/MarkdownSegmenter.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/terminal/TerminalVt.cpp")
 
-# --- ulincore：Intent 解析 / 绑定 / 落盘 / 会话账本 ---
-# 只列测试真正用到的编译单元；这些文件都只依赖 Qt，不牵 Kernel。
+# --- ulincore：Intent 解析 / 绑定 / 落盘 / 会话账本 / 填充回合 ---
+set(ULINCORE_SRC "${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore")
+file(GLOB ULINCORE_RUNNERS CONFIGURE_DEPENDS "${ULINCORE_SRC}/intent/runner/*.cpp")
 list(APPEND ULINHUB_PRODUCTION_SOURCES
+	${ULINCORE_RUNNERS}
+	"${ULINCORE_SRC}/core/Kernel.cpp"
+	"${ULINCORE_SRC}/executor/BuiltinExecutors.cpp"
+	"${ULINCORE_SRC}/executor/BuiltinIntents.cpp"
+	"${ULINCORE_SRC}/executor/JsExecutor.cpp"
+	"${ULINCORE_SRC}/executor/NativeExecutor.cpp"
+	"${ULINCORE_SRC}/executor/TerminalExecutor.cpp"
+	"${ULINCORE_SRC}/intent/IntentRunner.cpp"
+	"${ULINCORE_SRC}/intent/resolve/IntentPlanner.cpp"
+	"${ULINCORE_SRC}/prompt/PromptBuilder.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/types/Types.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/model/protocol/ModelProtocol.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/Intent.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/IntentStore.cpp"
-	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/resolve/InvocationParser.cpp"
+	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/resolve/FulfilmentParser.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/intent/resolve/Binding.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/core/Journal.cpp"
 	"${ULINHUB_SOURCE_ROOT}/src/shared/common/agent/ulincore/core/Session.cpp")
@@ -157,7 +171,12 @@ set(ULINHUB_PRODUCTION_HEADERS
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/MasterCoreHub.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/AgentSessionClient.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/ulincore/core/Session.h"
+	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/ulincore/core/Kernel.h"
+	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/ulincore/model/Model.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/dsh/DshApiClient.h"
+	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/dsh/pluginmarket/PluginMarketClient.h"
+	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/dsh/pluginmarket/PluginMarketController.h"
+	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/dsh/pluginmarket/PluginMarketInstaller.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/agent/dsh/DshMasterAgent.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/appearance/TranslationManager.h"
 	"${ULINHUB_SOURCE_ROOT}/include/shared/common/util/ConnectionManager.h"
@@ -256,11 +275,15 @@ set(ULINHUB_TEST_CLASSES
 	TestTranslationManager
 	TestPluginMarketModel
 	TestDshApiClient
-	TestInvocationParser
+	TestFulfilmentParser
 	TestBinding
 	TestUlinCoreTypes
 	TestUlinCoreStorage
 	TestUlinCoreSession
+	TestUlinCoreTurn
+	TestUlinCoreFiller
+	TestUlinCoreBehavior
+	TestPluginMarketBehavior
 	TestMarkdownSegmenter
 	TestSessionCommands
 	TestTerminalVt

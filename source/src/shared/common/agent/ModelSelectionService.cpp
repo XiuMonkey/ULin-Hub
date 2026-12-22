@@ -6,15 +6,15 @@
 #include <memory>
 
 // 本文件只放需要联网的部分：解析与派生查询都 inline 在头文件里，便于脱网做单元测试。
-// 模型信息的事实来源全在服务端 —— 目录来自 session/modelCatalog；用户新增/覆盖的条目写进
+// 模型信息的事实来源全在服务端 —— 目录来自 models/catalog；用户新增/覆盖的条目写进
 // settings（llm-deepseek 整节即 profile，llm-pi-ai 是 providers.<路由>，都用 `models` 数组承载）；
 // llm/listConfigurableProviders 告知每条路由的 settings 命名空间，所以客户端不硬编码提供方映射。
 
 namespace
 {
-	// dsh 0.1.5：旧的 session.models / llm.models 已并入 session/modelCatalog；
+	// dsh 0.3.0：模型目录从 session/modelCatalog 迁到 models/catalog；
 	// 无参端点（catalog / providers / describe）args 为空。
-	const char* const kModelsMethod = "session/modelCatalog";
+	const char* const kModelsMethod = "models/catalog";
 	const char* const kSelectModelMethod = "session/selectModel";
 	const char* const kLlmProvidersMethod = "llm/listConfigurableProviders";
 	const char* const kLlmDiscoverModelsMethod = "llm/discoverModels";

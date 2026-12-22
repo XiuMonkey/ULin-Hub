@@ -110,9 +110,10 @@ void UlinCoreOpenAiModel::start(const ModelRequest& request, const ModelCallback
 		{ QStringLiteral("model"), m_config.model },
 		{ QStringLiteral("messages"), messages },
 		{ QStringLiteral("stream"), true },
-		{ QStringLiteral("temperature"), m_config.temperature },
-		{ QStringLiteral("max_tokens"), m_config.maxTokens }
+		{ QStringLiteral("temperature"), m_config.temperature }
 	};
+	if (m_config.maxTokens > 0)
+		body.insert(QStringLiteral("max_tokens"), m_config.maxTokens);
 	if (!request.tools.isEmpty())
 		body.insert(QStringLiteral("tools"), Protocol::encodeToolSchemas(request.tools, request.fullToolMetadata));
 

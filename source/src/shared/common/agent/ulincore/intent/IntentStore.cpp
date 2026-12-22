@@ -80,7 +80,13 @@ bool UlinCoreIntentStore::save(QString* error) const
 			*error = QStringLiteral("cannot write intent store: %1").arg(m_filePath);
 		return false;
 	}
-	file.write(QJsonDocument(array).toJson(QJsonDocument::Indented));
+	const QByteArray contents = QJsonDocument(array).toJson(QJsonDocument::Indented);
+	if (file.write(contents) != contents.size()) {
+		if (error)
+			*error = QStringLiteral("cannot write intent store %1: %2").arg(m_filePath, file.errorString());
+		file.cancelWriting();
+		return false;
+	}
 	if (!file.commit()) {
 		if (error)
 			*error = QStringLiteral("cannot commit intent store: %1").arg(m_filePath);

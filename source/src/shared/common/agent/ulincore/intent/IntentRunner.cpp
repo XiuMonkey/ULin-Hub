@@ -171,7 +171,7 @@ UlinCoreIntentRunner::UlinCoreIntentRunner(Intent intent, UlinCoreNativeRegistry
 {
 }
 
-IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const ExecutorContext& context)
+IntentResult UlinCoreIntentRunner::fulfil(const QJsonObject& arguments, const ExecutorContext& context)
 {
 	// 递归深度上限，防止 chain 自引用无限展开。
 	if (g_executorDepth >= kMaxExecutorDepth)
@@ -205,15 +205,17 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 			: IntentResult::failure(result.error);
 	}
 
-	if (m_intent.chain.steps.isEmpty())
+	// 平级链从入口分支 branches[0] 进入；跨分支跳转尚未接入，其他分支暂不执行。
+	if (m_intent.chain.branches.isEmpty() || m_intent.chain.branches.first().steps.isEmpty())
 		return IntentResult::failure(QStringLiteral("intent %1 has no executable form").arg(m_intent.name));
+	const QVector<ChainStep>& entrySteps = m_intent.chain.branches.first().steps;
 
 	UlinCoreScope scope;
 	scope.inputs = bound;
 	QJsonArray fillRequests;
 
 	QSet<QString> reviewStepIds;
-	for (const ChainStep& step : m_intent.chain.steps) {
+	for (const ChainStep& step : entrySteps) {
 		const Intent target = m_resolve ? m_resolve(step.intent) : Intent();
 		if (!target.name.isEmpty() && isReviewStep(step.intent, step.metadata, &target))
 			reviewStepIds.insert(step.id);
@@ -223,7 +225,7 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 	IntentResult last;
 	bool hasLast = false;
 	++g_executorDepth;
-	for (const ChainStep& step : m_intent.chain.steps) {
+	for (const ChainStep& step : entrySteps) {
 		if (step.id.trimmed().isEmpty() || stepIds.contains(step.id)) {
 			--g_executorDepth;
 			return IntentResult::failure(QStringLiteral("invalid or duplicate step id in intent %1: %2")
@@ -262,16 +264,16 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 			continue;   // 复核步骤：不执行、不产生 steps.<id>；推理值走 variables。
 		}
 
-		IntentInvocation invocation;
-		invocation.intentName = step.intent;
-		invocation.args = step.arguments;
-		invocation.caller = QStringLiteral("chain");
-		invocation.hasCaller = true;
+		IntentFulfilmentRequest fulfilment;
+		fulfilment.intentName = step.intent;
+		fulfilment.args = step.arguments;
+		fulfilment.caller = QStringLiteral("chain");
+		fulfilment.hasCaller = true;
 		for (const QJsonValue& tag : step.metadata.value(QStringLiteral("tags")).toArray()) {
 			if (tag.isString())
-				invocation.tags.append(tag.toString());
+				fulfilment.tags.append(tag.toString());
 		}
-		const ExecutionPlan plan = UlinCoreIntentPlanner(nullptr).planCall(invocation, target, CallSource::Chain);
+		const ExecutionPlan plan = UlinCoreIntentPlanner(nullptr).planFulfilment(fulfilment, target, FulfilmentSource::Chain);
 		if (!plan.error.isEmpty()) {
 			--g_executorDepth;
 			return IntentResult::failure(QStringLiteral("step %1: %2").arg(step.id, plan.error));
@@ -289,7 +291,7 @@ IntentResult UlinCoreIntentRunner::call(const QJsonObject& arguments, const Exec
 		}
 
 		UlinCoreIntentRunner nested(target, m_executors, m_resolve, m_fillVariable);
-		const IntentResult result = nested.call(stepArguments, context);
+		const IntentResult result = nested.fulfil(stepArguments, context);
 		if (!result.ok) {
 			--g_executorDepth;
 			return IntentResult::failure(result.error.isEmpty()

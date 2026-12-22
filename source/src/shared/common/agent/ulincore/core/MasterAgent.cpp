@@ -399,15 +399,15 @@ void UlinCoreMasterAgent::ensureKernel()
 			if (!m_streamedThisTurn)
 				forwardFullMessage(message);
 		});
-	connect(m_kernel, &UlinCoreKernel::intentCallStarted, this,
+	connect(m_kernel, &UlinCoreKernel::intentFulfilmentStarted, this,
 		[this](const QString&, const QString&, const QString& name, const QJsonObject& arguments) {
 			appendSessionEvent(QStringLiteral("tool/call"), QJsonObject{
 				{ QStringLiteral("name"), name },
 				{ QStringLiteral("arguments"), arguments }
 			});
-			forwardIntentCall(name, arguments);
+			forwardIntentFulfilment(name, arguments);
 		});
-	connect(m_kernel, &UlinCoreKernel::intentCallFinished, this,
+	connect(m_kernel, &UlinCoreKernel::intentFulfilmentFinished, this,
 		[this](const QString&, const QString&, const QString&, const IntentResult& result) {
 			m_streamedThisTurn = false;   // 下一段模型输出可能不再流式
 			const QString content = !result.display.isEmpty()
@@ -421,7 +421,12 @@ void UlinCoreMasterAgent::ensureKernel()
 		});
 	connect(m_kernel, &UlinCoreKernel::turnFinished, this,
 		[this](const TurnResult& result) {
-			QJsonObject data;
+			QJsonObject data{
+				{ QStringLiteral("ok"), result.ok },
+				{ QStringLiteral("cancelled"), result.cancelled }
+			};
+			if (!result.error.isEmpty())
+				data.insert(QStringLiteral("error"), result.error);
 			if (result.usage.totalTokens() > 0) {
 				data.insert(QStringLiteral("usage"), QJsonObject{
 					{ QStringLiteral("inputTokens"), result.usage.promptTokens },
@@ -458,6 +463,12 @@ void UlinCoreMasterAgent::OnOutboundRequest(const char* rpcId, const char* metho
 
 	// 接管 DSH 的 outbound RPC：按 method 分发，未实现的显式失败。
 	if (name == QStringLiteral("session/prompt")) {
+		// 正在处理的回合仍属于原会话，拒绝并发请求时不能切换会话或追加 turn/start。
+		if (m_kernel && m_kernel->running()) {
+			if (m_host)
+				m_host->FailCall(rpcId, "ulincore-busy", "kernel is already running");
+			return;
+		}
 		// 真实 wire 形状：{ request: { sessionId, content: [{type:"text", text}, ...] } }
 		const QJsonObject request = args.value(QStringLiteral("request")).toObject();
 		m_sessionId = request.value(QStringLiteral("sessionId")).toString(m_sessionId);
@@ -922,7 +933,7 @@ void UlinCoreMasterAgent::forwardText(const QString& text, const QString& thinki
 	}
 }
 
-void UlinCoreMasterAgent::forwardIntentCall(const QString& name, const QJsonObject& arguments)
+void UlinCoreMasterAgent::forwardIntentFulfilment(const QString& name, const QJsonObject& arguments)
 {
 	forwardEvent(QStringLiteral("tool/call"), QJsonObject{
 		{ QStringLiteral("name"), name },

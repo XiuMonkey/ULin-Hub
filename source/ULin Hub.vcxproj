@@ -279,9 +279,9 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\FillRunner.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\FillerRunner.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\GenerationRunner.cpp" />
-    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\TurnInvoker.cpp" />
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\TurnFulfiller.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\ContentRunner.cpp" />
-    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\CallScheduler.cpp" />
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\runner\FulfilmentScheduler.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\prompt\PromptBuilder.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\executor\NativeExecutor.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\executor\BuiltinExecutors.cpp" />
@@ -300,7 +300,7 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\IntentPlanner.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\Intent.cpp" />
     <ClCompile Include="src\shared\common\agent\ulincore\intent\IntentStore.cpp" />
-    <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\InvocationParser.cpp" />
+    <ClCompile Include="src\shared\common\agent\ulincore\intent\resolve\FulfilmentParser.cpp" />
     <ClCompile Include="src\shared\common\agent\MasterCoreHub.cpp" />
     <ClCompile Include="src\shared\common\appearance\TranslationManager.cpp" />
     <ClCompile Include="src\shared\common\appearance\ThemeManager.cpp" />
@@ -391,8 +391,8 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClInclude Include="include\shared\common\agent\ulincore\intent\resolve\IntentPlanner.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\intent\Intent.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\intent\IntentStore.h" />
-    <ClInclude Include="include\shared\common\agent\ulincore\intent\IntentInvocation.h" />
-    <ClInclude Include="include\shared\common\agent\ulincore\intent\resolve\InvocationParser.h" />
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\IntentFulfilmentRequest.h" />
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\resolve\FulfilmentParser.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\prompt\PromptContract.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\prompt\PromptBuilder.h" />
     <QtMoc Include="include\shared\common\appearance\ThemeManager.h" />
@@ -469,12 +469,12 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClInclude Include="include\shared\common\agent\ulincore\executor\NativeExecutor.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\executor\TerminalExecutor.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\intent\IntentRunner.h" />
-    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\CallScheduler.h" />
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\FulfilmentScheduler.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\ContentRunner.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\FillerRunner.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\RunnerSet.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\RunnerSupport.h" />
-    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\TurnInvoker.h" />
+    <ClInclude Include="include\shared\common\agent\ulincore\intent\runner\TurnFulfiller.h" />
     <ClInclude Include="include\shared\common\agent\ulincore\model\protocol\ModelProtocol.h" />
     <ClInclude Include="include\shared\common\session\SessionProjectionState.h" />
     <ClInclude Include="include\shared\network\SessionCommands.h" />

@@ -279,6 +279,7 @@ void QmlBridge::init()
 
 	// ---- 工具过滤器：数据层与形状（含摊平的行模型）都在它自己身上，桥只负责开关面板 ----
 	m_toolsFilter = new ToolsFilter(this);
+	m_toolsFilter->setNetworkAccessManager(api->networkAccessManager());
 	m_toolsFilterBridge = new ToolsFilterBridge(m_toolsFilter, this);
 	// 基地址跟着服务端走：每次拿到 baseUrl 就同步给过滤器（它只借 scheme/host/port）
 	connect(m_runtime, &ClientRuntime::serverStateChanged, this, [this, api]() {
@@ -369,6 +370,13 @@ void QmlBridge::wireRuntime()
 
 		refreshPeerRoot();       // 父目录/父子关系可能是这次刷新才到的
 		emit peerTabsChanged();   // 标题/运行态可能是这次刷新才变的
+	});
+
+	// 新会话创建成功：即使旧会话仍选中，也必须切到新会话，避免后续提示写入旧会话。
+	connect(m_runtime, &ClientRuntime::sessionCreated, this, [this](const QString& sessionId) {
+		if (sessionId.isEmpty())
+			return;
+		selectSession(sessionId);
 	});
 
 	// 会话被归档：删的正是当前会话就清空消息区、回到占位页（目录由 runtime 更新，这里只管界面状态）

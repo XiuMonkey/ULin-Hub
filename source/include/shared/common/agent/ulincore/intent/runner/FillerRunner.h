@@ -14,7 +14,7 @@ class UlinCoreFillerRunner
 public:
 	explicit UlinCoreFillerRunner(UlinCoreKernel* kernel) : m_kernel(kernel) {}
 
-	bool fill(const QJsonObject& request, const QJsonObject& context,
+	bool fill(int generation, const QJsonObject& request, const QJsonObject& context,
 		QJsonValue* value, QString* error);
 
 private:

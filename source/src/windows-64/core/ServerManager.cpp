@@ -15,6 +15,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QList>
+#include <QPair>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -45,6 +47,235 @@ namespace
 			return envUrl;
 
 		return usableServerUrl(SettingsStore::serverUrl());
+	}
+
+	// ---------- DSH 0.3.0 profile migration ----------
+	int leadingIndent(const QString& line)
+	{
+		int i = 0;
+		while (i < line.size() && (line.at(i) == QLatin1Char(' ') || line.at(i) == QLatin1Char('\t')))
+			++i;
+		return i;
+	}
+
+	// 删除一条 patch 行（含它下面更深缩进的 name/config/inject 子行）。不碰同一 insert 块里的其它行。
+	QString removePatchRowById(const QString& text, const QString& id)
+	{
+		const QStringList lines = text.split(QLatin1Char('\n'));
+		const QString needle = QStringLiteral("- id: ") + id;
+		QStringList kept;
+		bool changed = false;
+		for (int i = 0; i < lines.size(); ++i) {
+			const QString& line = lines.at(i);
+			if (line.trimmed() == needle) {
+				const int indent = leadingIndent(line);
+				int j = i + 1;
+				while (j < lines.size()) {
+					const QString& next = lines.at(j);
+					if (next.trimmed().isEmpty() || leadingIndent(next) <= indent)
+						break;
+					++j;
+				}
+				i = j - 1;
+				changed = true;
+				continue;
+			}
+			kept.append(line);
+		}
+		return changed ? kept.join(QLatin1Char('\n')) : text;
+	}
+
+	// 删除 0.2.x profile 里的旧 presets：每个 preset 是独立顶层 - insert: 块。
+	QString removeLegacyPresetBlocks(const QString& text)
+	{
+		const QStringList lines = text.split(QLatin1Char('\n'));
+		QList<QPair<int, int>> ranges;
+		int i = 0;
+		while (i < lines.size()) {
+			const QString& line = lines.at(i);
+			if (!line.isEmpty() && line.at(0) == QLatin1Char('-')
+				&& (line.size() == 1 || line.at(1) == QLatin1Char(' '))) {
+				const int start = i;
+				int j = i + 1;
+				while (j < lines.size()) {
+					const QString& next = lines.at(j);
+					if (!next.isEmpty() && next.at(0) == QLatin1Char('-')
+						&& (next.size() == 1 || next.at(1) == QLatin1Char(' ')))
+						break;
+					++j;
+				}
+				bool hasPreset = false;
+				bool hasOtherRow = false;
+				for (int k = start + 1; k < j; ++k) {
+					const QString& row = lines.at(k);
+					if (row.trimmed().startsWith(QLatin1String("- id: ")) && leadingIndent(row) <= 4) {
+						const QString rowId = row.trimmed().mid(6).trimmed();
+						if (rowId.startsWith(QLatin1String("preset-")))
+							hasPreset = true;
+						else if (leadingIndent(row) == 4)
+							hasOtherRow = true;
+					}
+				}
+				if (hasPreset && !hasOtherRow) {
+					int startWithComments = start;
+					while (startWithComments > 0
+						&& lines.at(startWithComments - 1).trimmed().startsWith(QLatin1String("# Agent preset")))
+						--startWithComments;
+					ranges.append(qMakePair(startWithComments, j - 1));
+				}
+				i = j;
+				continue;
+			}
+			++i;
+		}
+		if (ranges.isEmpty())
+			return text;
+		QStringList kept;
+		int pos = 0;
+		for (const auto& range : ranges) {
+			while (pos < range.first)
+				kept.append(lines.at(pos++));
+			pos = range.second + 1;
+		}
+		while (pos < lines.size())
+			kept.append(lines.at(pos++));
+		return kept.join(QLatin1Char('\n'));
+	}
+
+	QStringList managedPresetIds()
+	{
+		return { QStringLiteral("standard"), QStringLiteral("chat"), QStringLiteral("ptc"),
+			QStringLiteral("minimal"), QStringLiteral("cordis") };
+	}
+
+	QString buildManagedPresets(const QString& presetDir, const QString& revision, QString* missing)
+	{
+		QString out = QStringLiteral("# BEGIN ULin Hub managed presets (generated from @deepseek-ai/dsh-web-app)\n");
+		out += QStringLiteral("# ulin-presets-revision: ")
+			+ (revision.isEmpty() ? QStringLiteral("unknown") : revision) + QLatin1Char('\n');
+		for (const QString& id : managedPresetIds()) {
+			QFile source(presetDir + QLatin1Char('/') + id + QStringLiteral(".patch.yml"));
+			if (!source.open(QIODevice::ReadOnly)) {
+				if (missing)
+					*missing = source.fileName();
+				return QString();
+			}
+			QString content = QString::fromUtf8(source.readAll());
+			content.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+			out += QLatin1Char('\n') + content.trimmed() + QLatin1Char('\n');
+		}
+		out += QStringLiteral("# END ULin Hub managed presets\n");
+		return out;
+	}
+
+	QString readWebAppVersion(const QString& appDir)
+	{
+		QFile file(appDir
+			+ QStringLiteral("/resources/server/node_modules/@deepseek-ai/dsh-web-app/package.json"));
+		if (!file.open(QIODevice::ReadOnly))
+			return QString();
+		const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+		return doc.object().value(QStringLiteral("version")).toString();
+	}
+
+	bool rewritePresetContent(QString& content, const QString& presetDir, const QString& revision)
+	{
+		bool changed = false;
+		if (!content.contains(QStringLiteral("id: agent-preset-registry"))) {
+			content += QStringLiteral("\n- id: agent-preset-registry\n"
+				"  name: '@deepseek-ai/dsh-agent-preset-registry'\n"
+				"  config:\n"
+				"    default: standard\n"
+				"    selectedDefault: standard\n");
+			changed = true;
+		}
+
+		// 0.3.0 的 preset 有破坏性变化（旧 preset 的 list-agents 子路径已删除）。
+		// 用带版本标记的 managed 区整段替换；没有标记的旧 profile 先清掉旧 preset 块再追加。
+		const QString beginMarker = QStringLiteral("# BEGIN ULin Hub managed presets");
+		const QString endMarker = QStringLiteral("# END ULin Hub managed presets");
+		const int begin = content.indexOf(beginMarker);
+		int end = -1;
+		if (begin >= 0)
+			end = content.indexOf(endMarker, begin + beginMarker.size());
+
+		bool upToDate = false;
+		if (begin >= 0 && end > begin) {
+			const QString section = content.mid(begin, end + endMarker.size() - begin);
+			upToDate = !revision.isEmpty()
+				&& section.contains(QStringLiteral("# ulin-presets-revision: ") + revision);
+			if (upToDate) {
+				for (const QString& id : managedPresetIds()) {
+					if (!section.contains(QStringLiteral("id: preset-") + id)) {
+						upToDate = false;
+						break;
+					}
+				}
+			}
+		}
+
+		if (!upToDate) {
+			QString missing;
+			const QString managed = buildManagedPresets(presetDir, revision, &missing);
+			if (managed.isEmpty()) {
+				qWarning().noquote() << "[ServerManager] 缺少内置 preset:" << missing;
+			}
+			else {
+				if (begin >= 0 && end > begin) {
+					int endLine = content.indexOf(QLatin1Char('\n'), end);
+					if (endLine < 0)
+						endLine = content.size();
+					else
+						++endLine;
+					content = content.left(begin) + managed + content.mid(endLine);
+				}
+				else {
+					const QString cleaned = removeLegacyPresetBlocks(content).trimmed();
+					content = cleaned.isEmpty() ? managed
+						: (cleaned + QStringLiteral("\n\n") + managed);
+				}
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	// 已有 profile 的 0.3.0 迁移：删旧账号控制器/url-printer 行，补 Token Provider；旧 preset 由 ensureAgentPresets 刷新。
+	void migrateLegacyProfileRows(const QString& profileDir)
+	{
+		const QString patchPath = profileDir + QStringLiteral("/cordis.patch.yml");
+		if (!QFile::exists(patchPath))
+			return;
+		QFile patch(patchPath);
+		if (!patch.open(QIODevice::ReadOnly))
+			return;
+		QString content = QString::fromUtf8(patch.readAll());
+		content.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+		patch.close();
+
+		QString cleaned = removePatchRowById(content, QStringLiteral("api-account-controller"));
+		cleaned = removePatchRowById(cleaned, QStringLiteral("url-printer"));
+		if (cleaned != content) {
+			QFile out(patchPath);
+			if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+				out.write(cleaned.toUtf8());
+				out.close();
+				qInfo().noquote() << QStringLiteral("[ServerManager] profile 已移除旧 account-controller/url-printer 行");
+			}
+		}
+
+		QString error;
+		const ExtensionRegistry::PatchEntryResult tokenRow = ExtensionRegistry::ensurePatchEntry(profileDir,
+			QStringLiteral("authentication-token"), QStringLiteral("@deepseek-ai/dsh-host-authentication-token"),
+			QStringLiteral("DSH 0.3.0 default token authentication provider"), &error);
+		if (tokenRow == ExtensionRegistry::PatchEntryResult::Failed)
+			qWarning().noquote() << QStringLiteral("[ServerManager] profile patch 补不上 authentication-token: %1").arg(error);
+		else if (tokenRow == ExtensionRegistry::PatchEntryResult::Added)
+			qInfo().noquote() << QStringLiteral("[ServerManager] profile patch: 已补上 authentication-token");
+
+		QDir printerDir(profileDir + QStringLiteral("/node_modules/dsh-url-printer"));
+		if (printerDir.exists())
+			printerDir.removeRecursively();
 	}
 
 	// qrc 插件目录逐文件写到目标目录；.json 落盘前去掉 UTF-8 BOM（Node 的 JSON.parse 会被噎住）
@@ -534,7 +765,7 @@ void ServerManager::startBundledServer()
 		const QString profileDir = dshHome + QStringLiteral("/profiles/web");
 		const QString manifestPath = profileDir + QStringLiteral("/package.json");
 
-		// profile 不存在：整份生成最小 manifest、url-printer 插件与 patch 模板。
+		// profile 不存在：整份生成最小 manifest 与 patch 模板。
 		if (!QFile::exists(manifestPath)) {
 			QDir().mkpath(profileDir);
 
@@ -562,44 +793,6 @@ void ServerManager::startBundledServer()
 			if (out.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
 				out.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
 				out.close();
-			}
-
-			const QString urlPrinterDir = profileDir + QStringLiteral("/node_modules/dsh-url-printer");
-			QDir().mkpath(urlPrinterDir);
-
-			QFile urlPkg(urlPrinterDir + QStringLiteral("/package.json"));
-			if (urlPkg.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
-				urlPkg.write("{\n  \"name\": \"dsh-url-printer\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"main\": \"index.js\"\n}\n");
-				urlPkg.close();
-			}
-
-			// url-printer：服务端就绪后把带认证令牌的 URL 打到 stdout，客户端据此确定 baseUrl。
-			QFile urlIndex(urlPrinterDir + QStringLiteral("/index.js"));
-			if (urlIndex.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
-				urlIndex.write("import z from \"@deepseek-ai/schemastery\";\n");   // /api 需要启动令牌换来的认证 cookie，故打印机把认证 URL 打到 stdout
-				urlIndex.write("const name = \"dsh-url-printer\";\n");
-				urlIndex.write("const inject = [\"webServer\", \"connection\"];\n");
-				urlIndex.write("const Config = z.object({});\n");
-				urlIndex.write("function apply(ctx) {\n");
-				urlIndex.write("  const printUrl = () => {\n");
-				urlIndex.write("    const port = ctx.webServer?.port;\n");
-				urlIndex.write("    if (port === undefined) return;\n");
-				urlIndex.write("    const base = `http://127.0.0.1:${port}`;\n");
-				urlIndex.write("    let url = base;\n");
-				urlIndex.write("    try {\n");
-				urlIndex.write("      url = ctx.connection.authenticatedUrl(base);\n");
-				urlIndex.write("    } catch (error) {\n");
-				urlIndex.write("      console.log(`dsh web: ${base} (authenticated url unavailable: ${String(error)})`);\n");
-				urlIndex.write("      return;\n");
-				urlIndex.write("    }\n");
-				urlIndex.write("    console.log(`dsh web: ${url}`);\n");
-				urlIndex.write("  };\n");
-				urlIndex.write("  const settled = ctx.get(\"loader\")?.await();\n");
-				urlIndex.write("  if (settled === undefined) printUrl();\n");
-				urlIndex.write("  else settled.then(() => { if (ctx.get(\"webServer\") !== undefined) printUrl(); }, () => {});\n");
-				urlIndex.write("}\n");
-				urlIndex.write("export { Config, apply, inject, name };\n");
-				urlIndex.close();
 			}
 
 			// 整份 minimal profile 模板来自 qrc，而不是散落在 C++ 里的几十行 patch.write。
@@ -765,32 +958,6 @@ void ServerManager::startBundledServer()
 					qInfo().noquote() << QStringLiteral("[ServerManager] profile patch: 已补上 %1").arg(terminalName);
 			}
 
-			// 账号管理页：account/* 路由由 @deepseek-ai/dsh-api-account-controller 提供，它同样不挂在
-			// 这个 minimal profile 里；缺行时账号页直接 /api/account/getState → 404。
-			// 与 terminal/market 同一条幂等补行路径，profile 被删/重建也能自动恢复。
-			const QString accountControllerName = QStringLiteral("@deepseek-ai/dsh-api-account-controller");
-			const bool accountControllerAvailable =
-				QFile::exists(profileDir + QStringLiteral("/node_modules/") + accountControllerName
-					+ QStringLiteral("/package.json"))
-				|| QFile::exists(appDir + QStringLiteral("/resources/server/node_modules/") + accountControllerName
-					+ QStringLiteral("/package.json"));
-
-			if (!accountControllerAvailable) {
-				qWarning().noquote() << QStringLiteral("[ServerManager] 找不到 %1：账号管理页的 account/* 会全部 404").arg(accountControllerName);
-			}
-			else {
-				QString error;
-				const ExtensionRegistry::PatchEntryResult row = ExtensionRegistry::ensurePatchEntry(profileDir,
-					QStringLiteral("api-account-controller"), accountControllerName,
-					QStringLiteral("account manager: account/getState|getProfile|getBalance|startSignIn|signIn*|signOut"),
-					&error);
-
-				if (row == ExtensionRegistry::PatchEntryResult::Failed)
-					qWarning().noquote() << QStringLiteral("[ServerManager] profile patch 补不上 %1: %2").arg(accountControllerName, error);
-				else if (row == ExtensionRegistry::PatchEntryResult::Added)
-					qInfo().noquote() << QStringLiteral("[ServerManager] profile patch: 已补入 %1").arg(accountControllerName);
-			}
-
 			// 顶栏"后台任务"入口：job 控制器（job/list 名册流、job/follow 输出、job/kill）。
 			// 它只挂在官方 web bundle 里，精简 API-only profile 没有这一行 —— 缺行时名册流会收到
 			// gateway/service-unavailable，顶栏计数恒为 0（与 terminal 那条同样幂等补行）。
@@ -823,8 +990,12 @@ void ServerManager::startBundledServer()
 
 	// 内置插件在服务端启动前装好（profile 生成或内置源码变更时装一次）；复用外部服务端时，
 	// 新装的行要等它重启才被读到
-	ensureBuiltinPlugins(dshHome + QStringLiteral("/profiles/web"));
-	ensureAgentPresets(dshHome + QStringLiteral("/profiles/web"));
+	{
+		const QString profileDir = dshHome + QStringLiteral("/profiles/web");
+		migrateLegacyProfileRows(profileDir);
+		ensureBuiltinPlugins(profileDir);
+		ensureAgentPresets(profileDir);
+	}
 
 	reviveEmptyWorkspaceRegistry(dshHome);   // 必须在 node 起来之前改 workspace.json：引擎启动时才读它并决定是否 bootstrap
 
@@ -836,16 +1007,13 @@ void ServerManager::ensureAgentPresets(const QString& profileDir)
 	if (profileDir.isEmpty())
 		return;
 
-	// profiles 可以被删除/重建；preset 不能只靠一次性的手工 patch。
-	// 内置 preset 定义来自服务端自带的 dsh-web-app/presets/*.patch.yml，
-	// 每次启动像内置插件一样幂等补进 profile。
-	const QString presetDir = QCoreApplication::applicationDirPath()
+	const QString appDir = QCoreApplication::applicationDirPath();
+	const QString presetDir = appDir
 		+ QStringLiteral("/resources/server/node_modules/@deepseek-ai/dsh-web-app/presets");
 	const QString patchPath = profileDir + QStringLiteral("/cordis.patch.yml");
 
-	if (!QFile::exists(patchPath)) {
+	if (!QFile::exists(patchPath))
 		QFile::copy(QStringLiteral(":/ULinHub/server/harness/profiles/web/cordis.patch.yml"), patchPath);
-	}
 
 	QFile patch(patchPath);
 	if (!patch.open(QIODevice::ReadOnly)) {
@@ -853,71 +1021,39 @@ void ServerManager::ensureAgentPresets(const QString& profileDir)
 		return;
 	}
 	QString content = QString::fromUtf8(patch.readAll());
+	content.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
 	patch.close();
 
-	bool changed = false;
-	if (!content.contains(QStringLiteral("id: agent-preset-registry"))) {
-		content += QStringLiteral("\n- id: agent-preset-registry\n"
-			"  name: '@deepseek-ai/dsh-agent-preset-registry'\n"
-			"  config:\n"
-			"    default: standard\n"
-			"    selectedDefault: standard\n");
-		changed = true;
-	}
-
-	const QStringList ids = { QStringLiteral("standard"), QStringLiteral("minimal"),
-		QStringLiteral("ptc"), QStringLiteral("cordis") };
-	for (const QString& id : ids) {
-		const QString marker = QStringLiteral("id: preset-") + id;
-		if (content.contains(marker))
-			continue;
-		QFile source(presetDir + QLatin1Char('/') + id + QStringLiteral(".patch.yml"));
-		if (!source.open(QIODevice::ReadOnly)) {
-			qWarning().noquote() << "[ServerManager] 缺少内置 preset:" << source.fileName();
-			continue;
-		}
-		content += QStringLiteral("\n") + QString::fromUtf8(source.readAll());
-		changed = true;
-	}
-
-	// 自动化任务：老 profile 里没有 Schedule 服务与提醒工具，补齐（模板已带时是 no-op）。
-	{
-		const QString scheduleService = QStringLiteral("@deepseek-ai/dsh-schedule");
-		if (!content.contains(scheduleService)) {
-			const QString row = QStringLiteral("    - id: job-controller\n      name: '@deepseek-ai/dsh-api-job-controller'\n");
-			if (content.contains(row)) {
-				content.replace(row, row + QStringLiteral("\n    - id: schedule\n      name: '@deepseek-ai/dsh-schedule'\n"));
-				changed = true;
-			}
-		}
-
-		const QString timeContext = QStringLiteral("@deepseek-ai/dsh-time-context");
-		if (!content.contains(timeContext)) {
-			const QString row = QStringLiteral("          - id: agent-instructions\n            name: '@deepseek-ai/dsh-agent-instructions'\n            config:\n              maxBytes: 65536\n");
-			if (content.contains(row)) {
-				content.replace(row, row + QStringLiteral("\n          - id: time-context\n            name: '@deepseek-ai/dsh-time-context'\n"));
-				changed = true;
-			}
-		}
-
-		const QString scheduleTool = QStringLiteral("@deepseek-ai/dsh-tool-schedule");
-		if (!content.contains(scheduleTool)) {
-			const QString row = QStringLiteral("          - id: tool-jobs\n            name: '@deepseek-ai/dsh-tool-jobs'\n");
-			if (content.contains(row)) {
-				content.replace(row, row + QStringLiteral("\n          - id: tool-schedule\n            name: '@deepseek-ai/dsh-tool-schedule'\n"));
-				changed = true;
-			}
-		}
-	}
-
-	if (changed) {
+	if (rewritePresetContent(content, presetDir, readWebAppVersion(appDir))) {
 		QFile out(patchPath);
-		if (out.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+		if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 			out.write(content.toUtf8());
 			out.close();
-			qInfo().noquote() << "[ServerManager] 已补内置 agent presets (standard/minimal/ptc/cordis)";
+			qInfo().noquote() << "[ServerManager] 已刷新内置 agent presets (standard/chat/ptc/minimal/cordis)";
 		}
 	}
+}
+
+bool ServerManager::migrateProfileForDsh03(const QString& profileDir, const QString& presetDir, const QString& revision)
+{
+	if (profileDir.isEmpty() || presetDir.isEmpty())
+		return false;
+	migrateLegacyProfileRows(profileDir);
+	const QString patchPath = profileDir + QStringLiteral("/cordis.patch.yml");
+	QFile patch(patchPath);
+	if (!patch.open(QIODevice::ReadOnly))
+		return false;
+	QString content = QString::fromUtf8(patch.readAll());
+	content.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+	patch.close();
+	if (rewritePresetContent(content, presetDir, revision)) {
+		QFile out(patchPath);
+		if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+			return false;
+		out.write(content.toUtf8());
+		out.close();
+	}
+	return true;
 }
 
 void ServerManager::ensureBuiltinPlugins(const QString& profileDir)

@@ -28,7 +28,7 @@ namespace
 		return ModelSelectionService::parseProviders(parseObject(json).value(QStringLiteral("providers")).toArray());
 	}
 
-	// 一份贴近 harness 实际返回的 session/modelCatalog 回包（0.1.5 形状）：
+	// 一份贴近 harness 实际返回的 models/catalog 回包：
 	// default 是部署默认选择、routableProviders 是当前可路由的提供方；
 	// deepseek 提供方公布 off/low/high/max，默认 high；另一个模型不公布推理元数据
 	const char* const kDirectoryJson = R"({

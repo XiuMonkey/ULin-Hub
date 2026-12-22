@@ -90,7 +90,7 @@ private:
 	{
 		QString id;
 		QString name;
-		int maxTokens = 4096;
+		int maxTokens = 0;   // 0 = 不限制，不发送 max_tokens
 		double temperature = 0.2;
 	};
 
@@ -120,7 +120,7 @@ private:
 	QString m_systemPrompt = QStringLiteral("You are ULin Core, a concise coding agent. Use tools when they help.");
 	QString m_workspaceRoot = QStringLiteral("launch-root");
 	int m_toolThreads = 4;
-	int m_maxSteps = 24;
+	int m_maxSteps = 0;   // 0 = 不限制
 	bool m_allowWrites = false;
 	bool m_allowFullAccess = false;
 	QString m_status;

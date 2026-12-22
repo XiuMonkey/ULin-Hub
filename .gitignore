@@ -74,6 +74,15 @@ misc/tools/stylepack-render/_work/
 # 发布打包产物（源码 + Qt 运行时，单个平台就 600MB+，由 misc/tools 的发布脚本现生成）
 misc/release-package/
 
+# 服务端裁剪时备份的 client-ui 宿主半包（misc/tools/prune-server-assets.py）
+misc/prune-quarantine/
+
+# 本地评测运行产物（benchmark 输出，体积大）
+eval-runs/
+
+# 临时字符串提取产物
+app-strings.txt
+
 # 会话临时目录：截图、一次性脚本、asar 反编译产物、对照脚本。
 # 都是过程物料，需要留档的应当整理进 misc/docs 再入库。
 temp/

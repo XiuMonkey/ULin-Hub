@@ -19,16 +19,16 @@ include/shared/common/agent/ulincore/
     Types.h                 Message / IntentCall / IntentResult / Usage / TurnResult
   intent/
     Intent.h                统一 Intent 数据模型
-    IntentInvocation.h      /it 解析结果
+    IntentFulfilmentRequest.h 归一化的履行请求
     IntentStore.h           Intent 持久化
     IntentRunner.h          执行 Native / Chain；链步骤逐层查询 Planner
     resolve/
-      InvocationParser.h    /it 文本 → Invocation（只结构）
-      IntentPlanner.h       策略、入口分发、planCall
+      FulfilmentParser.h    IntentFulfilmentParser::parse → IntentFulfilmentRequest
+      IntentPlanner.h       plan / dispatch / planFulfilment
       Binding.h             值池 / $ref / 参数绑定
     runner/
-      TurnInvoker.h         模型回合与工具循环
-      CallScheduler.h       线程调度
+      TurnFulfiller.h       模型回合与工具循环
+      FulfilmentScheduler.h 线程调度
       ContentRunner.h       渲染 prompt / skill
       FillerRunner.h        跨线程 filler 适配
       RunnerSet.h           ShapeRunner / DirectExecutionRunner / FillRunner /
@@ -63,12 +63,13 @@ src/shared/common/agent/ulincore/
 
 ## 统一 Intent 模型
 
-Prompt、Chain、原生工具不是三种类，而是同一个 `Intent` 的三种能力：
+Planner 根据 `Intent` 定义和履行请求选择执行形态。用户通过 `/it` 履行已有 Intent 时，默认按以下顺序选择第一个符合的形态。
 
 ```text
-chain.steps 非空 -> Chain 执行
-executor 非空    -> Native 执行
-prompt 非空      -> Prompt 执行
+executor 非空 → Native
+chain 非空    → Chain
+prompt 非空   → PromptTurn
+其余          → Empty
 ```
 
 JSON：
@@ -79,14 +80,16 @@ JSON：
   description: '读取文件',
   parameters: [{ name: 'path', type: 'string' }],
   prompt: '',
-  chain: {
-    steps: [],
-  },
+  chain: [
+    [ /* ChainStep */ ],
+  ],
   executor: 'builtin.read_file',
 }
 ```
 
-`prompt + chain` 可以同时存在：默认走 Chain，调用时用 `asPrompt` 强行走 Prompt。
+`IntentChain` 由平级分支 `branches`（`QVector<ChainBranch>`）组成，每个分支持有最终的步骤数组 `steps`（`QVector<ChainStep>`），从 `chain[0]` 进入。JSON 的 `chain` 是分支数组，每个分支是步骤数组。旧单链 `{"steps":[...]}` 仍可读取为一条分支；执行器目前只走入口分支，跨分支跳转待实现。
+
+若定义只有 `prompt` 和 `chain` 两种能力，默认执行 Chain。用户加 `asPrompt` 会进入 `PromptTurn`，Agent 加 `asPrompt` 则只读取内容。
 
 `ChainStep` 引用另一个 Intent：
 
@@ -102,26 +105,32 @@ JSON：
 
 ```
 Kernel::run(userText)
-  └─ Planner::dispatch
-     ├ Prompt / Generation / Definition
-     └ Execution → ShapeRunner
-          ├ Content      → ContentRunner
-          ├ PromptTurn   → ContentRunner → TurnInvoker
-          ├ Native/Chain → DirectExecutionRunner → CallScheduler → IntentRunner
-          └ Empty        → TurnInvoker::runEmpty
+  └─ IntentFulfilmentParser::parse → IntentFulfilmentRequest
+     └─ Planner::dispatch → Planner::plan → FulfilmentPlan
+        ├ Prompt          → ModelRunner::prompt
+        ├ DefinitionQuery → ModelRunner::definition
+        ├ DefinitionOnly  → DefinitionRunner::add
+        ├ Generation      → GenerationRunner::run
+        ├ Error           → ModelRunner::fail
+        ├ DefinitionAndExecute → DefinitionRunner::add → ShapeRunner::run
+        └ Execution → ShapeRunner::run
+           ├ Content      → ContentRunner
+           ├ PromptTurn   → ContentRunner → TurnFulfiller
+           ├ Native/Chain → DirectExecutionRunner → FulfilmentScheduler → IntentRunner::fulfil
+           └ Empty        → TurnFulfiller::runEmpty
 ```
 
 模型回合内部：
 
 ```
-TurnInvoker::startStep()
+TurnFulfiller::startStep()
   └─ model.start(messages + tools)
      ├ onDelta        → assistantDelta
      └ onComplete
         ├ 无 intentCalls → finishTurn
         └ 有 intentCalls
            ├ session.append(Assistant + intentCalls)
-           ├ 逐个 call Intent → session.append(IntentResponse)
+           ├ fulfilIntent → completeIntentFulfilment → 记录 IntentResponse
            └ startStep() 再问模型（直到无 intentCalls / 步数上限）
 ```
 
@@ -129,8 +138,8 @@ TurnInvoker::startStep()
 
 - `m_generation` 代次号让「取消/新一轮」之后旧模型的回调全部失效；
 - `startStep()` 用 `QTimer::singleShot(0, …)` 异步起跑，避免模型同步回调造成递归；
-- Intent 结果是 `Role::IntentResponse` 消息，带 `intentCallId`，模型适配层要把它翻译成厂商的 tool result；
-- 单轮步数上限 `Options::maxSteps`，Intent 结果按 `maxIntentResultChars` 截断。
+- 模型侧的履行结果写入 `Role::IntentResponse` 消息，带 `intentCallId`，模型适配层要把它翻译成厂商的 tool result；
+- 单轮步数上限 `Options::maxSteps`（0 = 不限制，默认 0），履行结果按 `maxIntentResultChars` 截断。
 
 ## 最小用法
 
@@ -229,7 +238,7 @@ m_api->RegisterMasterAgent("ulincore", m_ulinCoreAgent);
 
 - `settings.json` — `providers[]`（每个 provider 带 `baseUrl` / `apiKey` / `models[]`）、
   `selectedProvider` / `selectedModel`、`systemPrompt`、`workspaceRoot`、
-  `toolThreads` / `maxSteps` / `allowWrites`；首次启动自动写默认 provider。
+  `toolThreads` / `maxSteps`（0 = 不限制）/ `allowWrites`；首次启动自动写默认 provider。
 - `launch-root/` — 工具与新建会话的默认工作目录。
 - `sessions.json` — 会话/分组元数据（标题、cwd、workspace、时间）。
 - `sessions/<id>.json` — 每个会话的本地账本：`turn/start`、`user/message`、
@@ -244,8 +253,8 @@ m_api->RegisterMasterAgent("ulincore", m_ulinCoreAgent);
 把 Master 后端切到 “ULin Core” 后，设置弹窗自动换成 7 个页签：
 
 - **提供商**：provider 列表 / 增删改 / 选中；
-- **模型**：按 provider 管理模型（id、显示名、maxTokens、temperature），选中默认模型；
-- **运行时**：系统提示词、工作目录、工具线程数、最大步数、是否允许 `write_file`；
+- **模型**：按 provider 管理模型（id、显示名、可选最大输出、temperature），选中默认模型；最大输出留空表示不发送 `max_tokens`，由模型/供应商默认决定；
+- **运行时**：系统提示词、工作目录、工具线程数、最大步数（留空/0 = 不限）、是否允许 `write_file`；
 - **数据**：settings 路径、数据目录、打开目录、重新读取、恢复默认；
 - **Agent**：原 Agent 预设页（Master 后端切换 + 预设），从这里切回 DSH；
 - **外观**：原客户端外观设置；
@@ -255,14 +264,17 @@ m_api->RegisterMasterAgent("ulincore", m_ulinCoreAgent);
 `UlinCoreMasterAgent::reloadSettings()`：当前回合取消，模型和线程池立即重建，下一轮生效。
 
 - 模型页的“获取模型”会带当前 provider 的 Key 请求 `{baseUrl}/models`，
-  把新 id 补进列表；已有模型的 `maxTokens` / `temperature` 保留。
+  把新 id 补进列表；已有模型的名称、可选最大输出与 `temperature` 保留。
+- 最大输出上限写在 ULinCore 自己的 `settings.json` 模型字段 `maxOutputTokens`（0 或留空 = 不限制）；旧版 `maxTokens` 是历史固定默认值，不再作为上限读取，保存后会从 ULinCore 配置中移除。DSH 侧的 `maxTokens` 不受影响。
+- 模型页当前只有“新增模型”表单；要给已有模型设置最大输出，可在 ULinCore `settings.json` 对应模型写 `maxOutputTokens`，或删除后重新添加。
+- 运行时页的最大步数同样以 0/留空表示不限制、正数表示可选上限；`settingsVersion` 为 2 起按此语义保存，旧配置（无该版本号）中的 1..64 步数不继承，避免升级后仍被 64 步截断。
 - 切到 ulincore 后，输入框的模型 chip 换成 ULin Core 的 provider/model：
   点开可直接选模型；未配 Key 时 chip 显示“未配置 Key”，弹层提示会退回 Echo。
 
 ## 工具线程池
 
-`ShapeRunner` 持有 `CallScheduler`（`Options::toolThreads`，默认 4，钳在 1..16）。
-工具在池线程执行；`intentCallStarted` / `intentCallFinished`、消息账本和 `startStep()` 都用
+`ShapeRunner` 持有 `FulfilmentScheduler`（`Options::toolThreads`，默认 4，钳在 1..16）。
+工具在池线程执行；`intentFulfilmentStarted` / `intentFulfilmentFinished`、消息账本和 `startStep()` 都用
 `QMetaObject::invokeMethod(..., Qt::QueuedConnection)` 回到内核线程，GUI 不会被文件/搜索阻塞。
 `cancel()` 会 `clear()` 排队任务；正在跑的工具无法中断，回包会因代次号失效被丢弃。
 内置工具都是无状态的（局部 QFile/QDir），可安全并发。

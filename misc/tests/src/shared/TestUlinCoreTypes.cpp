@@ -3,6 +3,7 @@
 #include "common/agent/ulincore/types/Types.h"
 #include "common/agent/ulincore/intent/Intent.h"
 #include "common/agent/ulincore/model/protocol/ModelProtocol.h"
+#include "common/agent/ulincore/prompt/PromptBuilder.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -10,6 +11,86 @@
 #include <QTest>
 
 using namespace UlinCore;
+
+void TestUlinCoreTypes::workflowSkillPrompt()
+{
+	PromptContext ctx;
+	const QString header = QStringLiteral("---\nname: ulincore-reusable-intent-core\ndescription: Core\n---\n");
+	const QString body = QStringLiteral(R"(# Rules
+Keep  these spaces.
+```json
+{
+  "text": "two  words \"a b\" \\ end",
+  "test": [ true, 1.00 ]
+}
+```
+```json
+{ "example": ... }
+```
+```text
+  fixed  layout
+```)");
+	for (const auto& newline : {QStringLiteral("\n"), QStringLiteral("\r\n")}) {
+		ctx.workflowSkill = (header + body).replace("\n", newline);
+		const auto prompt = UlinCorePromptBuilder::buildSystemPrompt(ctx);
+		QVERIFY(!prompt.contains("description: Core"));
+		QVERIFY(prompt.contains("Keep  these spaces."));
+		QVERIFY(prompt.contains(R"("text":"two  words \"a b\" \\ end")"));
+		QVERIFY(prompt.contains(R"("test":[true,1.00])"));
+		QVERIFY(prompt.contains(R"({ "example": ... })"));
+		QVERIFY(prompt.contains("  fixed  layout"));
+	}
+	ctx.workflowSkill = QStringLiteral("---\nname: custom\ndescription: Keep\n---\nBody");
+	QVERIFY(UlinCorePromptBuilder::buildSystemPrompt(ctx).contains(ctx.workflowSkill));
+}
+
+void TestUlinCoreTypes::sharedGenerationMetadata()
+{
+	const auto rules = Protocol::generationMetadataRules();
+	QVERIFY(rules.contains("<metadata_rules>"));
+	QVERIFY(rules.contains("constraints[].when.left"));
+	QVERIFY(rules.contains("Intent.executor"));
+	PromptContext ctx;
+	for (const auto& mode : {"snapshot", "agentDependent", "ruleDependent"}) {
+		ctx.phase = PromptContract::Phase::Generation;
+		ctx.generationMode = mode;
+		QCOMPARE(UlinCorePromptBuilder::buildSystemPrompt(ctx).count(rules), 1);
+	}
+	for (auto phase : {PromptContract::Phase::Chat, PromptContract::Phase::Authoring, PromptContract::Phase::SkillAuthoring}) {
+		ctx.phase = phase;
+		QVERIFY(!UlinCorePromptBuilder::buildSystemPrompt(ctx).contains("<metadata_rules>"));
+	}
+
+	// 比较所有字段、类型、枚举和约束；只排除字符串说明，保留 defVar.description 等字段。
+	const auto structure = [](auto&& self, QJsonObject obj) -> QJsonObject {
+		if (obj.value("description").isString())
+			obj.remove("description");
+		for (auto it = obj.begin(); it != obj.end(); ++it) {
+			if (it.value().isObject())
+				it.value() = self(self, it.value().toObject());
+		}
+		return obj;
+	};
+	const auto original = Protocol::metadataSchema(true, true);
+	const auto tools = QJsonDocument::fromJson(R"([
+		{"function":{"name":"read_file"}},{"function":{"name":"intent"}}
+	])").array();
+	for (const QJsonValue tool : Protocol::encodeToolSchemas(tools, true)) {
+		const auto meta = tool["function"]["parameters"]["properties"]["__ulincore_meta"].toObject();
+		QCOMPARE(structure(structure, meta), structure(structure, original));
+		QVERIFY(meta["description"].toString().contains("<metadata_rules>"));
+		const auto props = meta["properties"].toObject();
+		QVERIFY(!props["Intent"].toObject().contains("description"));
+		QVERIFY(!props["tags"].toObject().contains("description"));
+		const auto constraints = props["constraints"].toObject();
+		const auto item = constraints["items"]["properties"].toObject();
+		QVERIFY(!constraints["description"].toString().isEmpty());
+		QVERIFY(!item["because"]["description"].toString().isEmpty());
+		QVERIFY(!item["when"]["properties"]["op"]["description"].toString().isEmpty());
+		QVERIFY(!props["defConst"]["items"]["properties"]["forceConst"]["description"].toString().isEmpty());
+		QVERIFY(!props["defVar"]["items"]["properties"]["value"]["description"].toString().isEmpty());
+	}
+}
 
 void TestUlinCoreTypes::constraintProtocolRoundTrip()
 {
@@ -293,7 +374,14 @@ void TestUlinCoreTypes::intentJsonRoundTrip()
 	ChainStep step;
 	step.id = QStringLiteral("s1");
 	step.intent = QStringLiteral("echo");
-	intent.chain.steps.append(step);
+	ChainStep fallback;
+	fallback.id = QStringLiteral("s2");
+	fallback.intent = QStringLiteral("output");
+	ChainBranch entry;
+	entry.steps.append(step);
+	ChainBranch branch;
+	branch.steps.append(fallback);
+	intent.chain.branches = { entry, branch };
 
 	const Intent restored = Intent::fromJson(intent.toJson());
 
@@ -304,7 +392,11 @@ void TestUlinCoreTypes::intentJsonRoundTrip()
 	QCOMPARE(restored.executor, QStringLiteral("native.echo"));
 	QCOMPARE(restored.parameters.size(), 1);
 	QCOMPARE(restored.parameters.at(0).name, QStringLiteral("q"));
-	QCOMPARE(restored.chain.steps.size(), 1);
+	QCOMPARE(restored.chain.branches.size(), 2);
+	QCOMPARE(restored.chain.branches.at(0).steps.size(), 1);
+	QCOMPARE(restored.chain.branches.at(0).steps.at(0).id, QStringLiteral("s1"));
+	QCOMPARE(restored.chain.branches.at(1).steps.size(), 1);
+	QCOMPARE(restored.chain.branches.at(1).steps.at(0).id, QStringLiteral("s2"));
 	QVERIFY(restored.hasChain());
 }
 
@@ -341,9 +433,63 @@ void TestUlinCoreTypes::chainFillsDefaultStepIds()
 		} }
 	});
 
-	QCOMPARE(chain.steps.size(), 2);
-	QCOMPARE(chain.steps.at(0).id, QStringLiteral("step_1"));
-	QCOMPARE(chain.steps.at(1).id, QStringLiteral("step_2"));
+	QCOMPARE(chain.branches.size(), 1);
+	QCOMPARE(chain.branches.at(0).steps.size(), 2);
+	QCOMPARE(chain.branches.at(0).steps.at(0).id, QStringLiteral("step_1"));
+	QCOMPARE(chain.branches.at(0).steps.at(1).id, QStringLiteral("step_2"));
+}
+
+void TestUlinCoreTypes::chainBranchesJsonContract()
+{
+	const QJsonObject legacyEmpty{ { QStringLiteral("steps"), QJsonArray{} } };
+	const IntentChain empty = IntentChain::fromJson(legacyEmpty);
+	QVERIFY(empty.isEmpty());
+	QVERIFY(empty.branches.isEmpty());
+	Intent promptOnly;
+	promptOnly.name = QStringLiteral("emptyChain");
+	promptOnly.prompt = QStringLiteral("hi");
+	promptOnly.chain = IntentChain::fromJson(legacyEmpty);
+	QVERIFY(!promptOnly.hasChain());
+	QVERIFY(!promptOnly.toJson().contains(QStringLiteral("chain")));
+
+	const QJsonValue chainValue = QJsonDocument::fromJson(R"([
+		[
+			{"id":"read","intent":"read_file","arguments":{"path":{"$ref":"inputs.path"}}},
+			{"intent":"echo","metadata":{"defVar":[{"name":"v","value":1,"description":"value"}]}}
+		],
+		[
+			{"intent":"echo"},
+			{"id":"step_1","intent":"output"}
+		]
+	])").array();
+	Intent intent;
+	intent.name = QStringLiteral("branched");
+	intent.chain = IntentChain::fromJson(chainValue);
+	QVERIFY(intent.hasChain());
+	QCOMPARE(intent.chain.branches.size(), 2);
+	QCOMPARE(intent.chain.branches.at(0).steps.size(), 2);
+	QCOMPARE(intent.chain.branches.at(0).steps.at(0).id, QStringLiteral("read"));
+	QCOMPARE(intent.chain.branches.at(0).steps.at(0).arguments.value(QStringLiteral("path")).toObject()
+		.value(QStringLiteral("$ref")).toString(), QStringLiteral("inputs.path"));
+	QCOMPARE(intent.chain.branches.at(0).steps.at(1).id, QStringLiteral("step_2"));
+	QCOMPARE(intent.chain.branches.at(1).steps.size(), 2);
+	QCOMPARE(intent.chain.branches.at(1).steps.at(0).id, QStringLiteral("step_3"));
+	QCOMPARE(intent.chain.branches.at(1).steps.at(1).id, QStringLiteral("step_1"));
+
+	const QJsonValue stored = intent.toJson().value(QStringLiteral("chain"));
+	QVERIFY(stored.isArray());
+	const QJsonArray branches = stored.toArray();
+	QCOMPARE(branches.size(), 2);
+	QVERIFY(branches.at(0).isArray());
+	QCOMPARE(branches.at(0).toArray().size(), 2);
+	QCOMPARE(branches.at(0).toArray().at(1).toObject().value(QStringLiteral("metadata")).toObject()
+		.value(QStringLiteral("defVar")).toArray().at(0).toObject().value(QStringLiteral("value")), QJsonValue(QJsonValue::Undefined));
+	QCOMPARE(branches.at(1).toArray().at(1).toObject().value(QStringLiteral("id")).toString(),
+		QStringLiteral("step_1"));
+
+	const Intent restored = Intent::fromJson(intent.toJson());
+	QCOMPARE(restored.chain.branches.size(), 2);
+	QCOMPARE(restored.chain.branches.at(1).steps.at(0).id, QStringLiteral("step_3"));
 }
 
 void TestUlinCoreTypes::isTemplateEmptyCoversShapes()

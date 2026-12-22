@@ -1,6 +1,6 @@
 ---
 name: ulincore-reusable-intent-core
-description: Core rules for defining or calling a reusable ULinCore Intent during Chat.
+description: Core rules for defining or fulfilling a reusable ULinCore Intent during Chat.
 ---
 
 # ULinCore Intent — core
@@ -16,7 +16,7 @@ A reusable task is not the current answer. Current inputs are one sample.
 
 Use `$ref` only. Never use `$param`, `{{name}}`, or `[name]`.
 
-Step outputs inside a saved chain are addressed as `steps.<stepId>.data.<field>` (or `.content`). Use the top-level `stepId` tool argument alongside `__ulincore_meta`. It becomes the saved step’s `id`.
+Use `steps.<stepId>.data.<field>` or `steps.<stepId>.content` for earlier step results.
 
 `$ref` is resolved while executing an Intent/chain or during generation. A plain Chat tool call does **not** resolve `$ref`; pass literal values there.
 Changing value → variable. Fixed value → constant.
@@ -39,7 +39,7 @@ Rules: no name collision; `defVar` references a prior/current step; reasoning us
 
 ### Step conditions (`when`)
 
-When defining a chain through `intent`, put optional `constraints` in `__ulincore_meta.Intent.chain.steps[].metadata`. Plain Chat calls cannot carry direct `__ulincore_meta.constraints`. That form is for work calls captured during generation.
+When defining a chain in `__ulincore_meta.Intent`, put optional `constraints` in the relevant step’s `metadata`. Plain Chat calls cannot carry direct `__ulincore_meta.constraints`.
 
 If changing an input or earlier result only changes an argument, use `$ref` and omit `constraints`. If it determines whether an action may run, put the condition on that action, even if it holds for the current sample. For example, after reading an index, read details only if the index contains the requested marker:
 
@@ -63,6 +63,7 @@ Use literals allowed by the rules or `$ref` to inputs, constants (including this
 
 ## Chain / native
 
+- Use `"chain": [[step, ...]]`.
 - Steps run in order; unique `id`; `metadata.caller` is `"chain"`.
 - Step `arguments` may use `$ref`; resolve before execution.
 - Native Intent sets `executor` and omits `chain`.
@@ -76,7 +77,8 @@ Use literals allowed by the rules or `$ref` to inputs, constants (including this
 {"name":"tool","arguments":{},"__ulincore_meta":{"tags":["save"],"Intent":{"name":"tool","description":"...","parameters":[]}}}
 ```
 
-Use a dedicated tool when it exists. Use `intent` for dynamic Intents or authoring.
+Prefer dedicated tools with business parameters at the top level. For dynamic Intents or authoring, use `intent` with business parameters in `arguments`.
+During generation, both forms accept `defConst`, `defVar` and `constraints` in top-level `__ulincore_meta` alongside `stepId`.
 `Intent.name` must equal the outer `name`.
 `save` persists; `save` + `defineOnly` does not execute. Never mix `save` with execution tags.
 
@@ -99,6 +101,6 @@ Use it for pure in-memory computation/transformation only; it has no filesystem/
 
 1. Changing value is a variable, not a constant.
 2. Every `$ref` is defined before use.
-3. Chain ids unique; caller is `chain`.
-4. Intent has a callable form.
+3. Step IDs are unique. Each step uses `metadata.caller: "chain"`.
+4. Intent can be fulfilled.
 5. Final answer uses the Intent result.

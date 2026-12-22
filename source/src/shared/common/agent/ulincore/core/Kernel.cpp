@@ -1,15 +1,15 @@
 #include "common/agent/ulincore/core/Kernel.h"
 
 #include "common/agent/ulincore/intent/resolve/Binding.h"
-#include "common/agent/ulincore/intent/runner/CallScheduler.h"
+#include "common/agent/ulincore/intent/runner/FulfilmentScheduler.h"
 #include "common/agent/ulincore/intent/runner/RunnerSet.h"
 #include "common/agent/ulincore/intent/runner/FillerRunner.h"
-#include "common/agent/ulincore/intent/runner/TurnInvoker.h"
+#include "common/agent/ulincore/intent/runner/TurnFulfiller.h"
 #include "common/agent/ulincore/intent/resolve/IntentPlanner.h"
 #include "common/agent/ulincore/intent/IntentStore.h"
 #include "common/agent/ulincore/core/Journal.h"
 #include "common/agent/ulincore/executor/BuiltinIntents.h"
-#include "common/agent/ulincore/intent/resolve/InvocationParser.h"
+#include "common/agent/ulincore/intent/resolve/FulfilmentParser.h"
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
 
 #include <QDebug>
@@ -281,7 +281,7 @@ UlinCoreKernel::UlinCoreKernel(QObject* parent)
 {
 	m_executors.addBuiltins();
 	installBuiltinIntents();
-	m_turnInvoker = std::make_unique<UlinCoreTurnInvoker>(this);
+	m_turnFulfiller = std::make_unique<UlinCoreTurnFulfiller>(this);
 	m_shapeRunner = std::make_unique<UlinCoreShapeRunner>(this, &m_executors, m_options.toolThreads);
 	m_directRunner = std::make_unique<UlinCoreDirectExecutionRunner>(this);
 	m_fillRunner = std::make_unique<UlinCoreFillRunner>(this);
@@ -293,12 +293,12 @@ UlinCoreKernel::~UlinCoreKernel() = default;
 
 bool UlinCoreKernel::running() const
 {
-	return m_turnInvoker && m_turnInvoker->running();
+	return m_turnFulfiller && m_turnFulfiller->running();
 }
 
 void UlinCoreKernel::setModel(std::shared_ptr<UlinCoreModel> model)
 {
-	if (m_turnInvoker->m_running)
+	if (m_turnFulfiller->m_running)
 		cancel();
 	m_model = std::move(model);
 }
@@ -320,7 +320,6 @@ void UlinCoreKernel::setJournalPath(const QString& filePath)
 
 void UlinCoreKernel::setIntentsPath(const QString& filePath)
 {
-	m_intentsPath = filePath;
 	m_intents.setFilePath(filePath);
 	QString error;
 	if (!m_intents.load(&error))
@@ -330,39 +329,47 @@ void UlinCoreKernel::setIntentsPath(const QString& filePath)
 
 void UlinCoreKernel::run(const QString& userText)
 {
-	const QString text = userText.trimmed();
-	if (text.isEmpty()) {
-		emit errorOccurred(QStringLiteral("empty prompt"));
-		return;
-	}
-	if (m_turnInvoker->m_running) {
+	if (running()) {
 		emit errorOccurred(QStringLiteral("kernel is already running"));
 		return;
 	}
-	m_turnInvoker->m_lastToolError.clear();
-	m_turnInvoker->m_toolErrorRepeats = 0;
-	m_turnInvoker->m_toolErrorTotal = 0;
+	if (!m_turnFulfiller->beginTurn(userText))
+		return;
+	if (userText.trimmed().isEmpty()) {
+		m_turnFulfiller->fail(QStringLiteral("empty prompt"));
+		return;
+	}
 
-	auto invocation = IntentInvocationParser::parse(userText);
+	auto fulfilment = IntentFulfilmentParser::parse(userText);
 	UlinCoreModelRunner modelRunner(this);
 	UlinCoreDefinitionRunner definitionRunner(this);
 	UlinCoreRunnerSet runners{ &modelRunner, m_generationRunner.get(), &definitionRunner, m_shapeRunner.get() };
 	UlinCoreIntentPlanner planner(&m_intents);
-	planner.dispatch(invocation, runners);
+	planner.dispatch(fulfilment, runners);
 }
 
-void UlinCoreKernel::addIntent(const Intent& intent, bool persist)
+bool UlinCoreKernel::addIntent(const Intent& intent, bool persist, QString* error)
 {
-	if (intent.name.trimmed().isEmpty())
-		return;
-
-	// 先写内存；需要持久化且配置了路径时再落盘。
-	m_intents.add(intent);
-	if (persist && !m_intentsPath.isEmpty()) {
-		QString error;
-		if (!m_intents.save(&error))
-			qWarning().noquote() << "[UlinCore] intent store save failed:" << error;
+	if (intent.name.trimmed().isEmpty()) {
+		*error = QStringLiteral("intent name is empty");
+		return false;
 	}
+	if (!persist) {
+		m_intents.add(intent);
+		return true;
+	}
+	if (m_intents.filePath().isEmpty()) {
+		*error = QStringLiteral("cannot save intent %1: no intent store path configured").arg(intent.name);
+		return false;
+	}
+
+	// 先提交副本，避免写盘失败后覆盖内存中的旧定义或在下次保存时夹带失败的修改。
+	auto pending = m_intents;
+	pending.add(intent);
+	if (!pending.save(error))
+		return false;
+	m_intents = std::move(pending);
+	return true;
 }
 
 void UlinCoreKernel::installBuiltinIntents()
@@ -392,7 +399,6 @@ QString UlinCoreKernel::askModel(const QString& systemPrompt, const QString& pro
 	request.messages = { Message::user(prompt) };
 	request.tools = QJsonArray();
 	request.fullToolMetadata = false;
-	request.maxTokens = 4096;
 
 	QString answer;
 	QString failure;
@@ -440,7 +446,7 @@ QString UlinCoreKernel::askModel(const QString& systemPrompt, const QString& pro
 QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeIntentBridge) const
 {
 	QJsonArray intents;
-	// 只把可读取/可执行的 Intent 暴露给模型：prompt/chain/native/skill 都算可调用形态。
+	// 只把可读取/可执行的 Intent 暴露给模型：prompt/chain/native/skill 都算可履行形态。
 	for (const Intent& intent : m_intents.all()) {
 		if (m_hiddenIntents.contains(intent.name))
 			continue;
@@ -463,12 +469,13 @@ QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeI
 		const QJsonObject function{
 			{ QStringLiteral("name"), QStringLiteral("intent") },
 			{ QStringLiteral("description"),
-				QStringLiteral("Invoke or author a ULinCore Intent by name. Mirrors `/it <name> {arguments} -> {metadata}`. "
-					"Use this for Intents that are not exposed as dedicated tools, or when defining/saving a new Intent. "
-					"metadata.__ulincore_meta may carry Intent, tags, defConst, defVar. "
+				QStringLiteral("Fulfil or author a ULinCore Intent by name. Mirrors `/it <name> {arguments} -> {metadata}`. "
+					"Use for dynamic Intents or to define/save an Intent. Put business parameters in arguments. "
+					"Place stepId and __ulincore_meta (Intent, tags) alongside name and arguments. "
+					"During generation both tool forms accept defConst, defVar and constraints in __ulincore_meta. "
 					"Native executors include builtin.web_search for public web search, and builtin.js for reusable JavaScript (full access required). "
-					"During execution, metadata.tags:[\"getDef\"] returns an existing Intent definition; it must be the only tag; caller may be present but is ignored. "
-					"Intent.name in metadata must equal name; a definition without save is not persisted.") },
+					"__ulincore_meta.tags:[\"getDef\"] reads a saved definition. Use this tag alone; only caller may accompany it and is ignored. "
+					"Intent.name must equal name. Persistence requires save.") },
 			{ QStringLiteral("parameters"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("object") },
 				{ QStringLiteral("properties"), QJsonObject{
@@ -496,18 +503,18 @@ QJsonArray UlinCoreKernel::executableIntentSchemas(bool allowRefs, bool includeI
 
 void UlinCoreKernel::cancel()
 {
-	if (!m_turnInvoker->m_running)
+	if (!m_turnFulfiller->m_running)
 		return;
 
 	// 先让旧代次的回调全部失效，再调模型的 cancel；否则 cancel 同步触发 onError
 	// 会把这一轮写成失败而不是 cancelled。
-	++m_turnInvoker->m_generation;
+	++m_turnFulfiller->m_generation;
 	m_fillRunner->cancel();
 	if (m_shapeRunner)
 		m_shapeRunner->clear();   // 丢弃排队中的工具；正在跑的那个无法中断，回包会因代次失效被丢弃
 	if (m_model)
 		m_model->cancel();
-	m_turnInvoker->cancelTurn(QStringLiteral("cancelled"));
+	m_turnFulfiller->cancelTurn(QStringLiteral("cancelled"));
 }
 
 void UlinCoreKernel::journal(const QString& type, const QJsonObject& payload)

@@ -8,6 +8,8 @@ Qt Test 单元测试。目录结构与 `source/` 一一对应：自己的 `CMake
 
 ## 目录
 
+ULinCore 的真实模型与复用测试单独见[黑盒实测手册](ulincore-eval/README.md)，包含业务提示、合成夹具、验收及成本对照。
+
 ```
 misc/tests/
 ├── CMake/
@@ -36,6 +38,36 @@ pwsh -File misc/CI/run-tests.ps1 -Filter TestTerminalVt
 用 vswhere 进 DevShell）、ninja 与 cmake（PATH 没有就取 `<Qt>/Tools`），
 失败即非零退出。GitHub Actions 的 `test` job 就是调这一行。
 
+### 测试控制台（C++ 可执行文件内）
+
+测试控制台就是 `ULin Hub.Tests.exe` 本身：菜单、模块注册、行为用例发现和分发都在
+`src/shared/TestConsole.cpp`，不再依赖 PowerShell 菜单或 Python。测试类由 C++ 的
+`TestEntry` 注册；行为用例由 `QMetaObject` 自动发现，`TestConsole.cpp` 只补中文显示名。
+
+```powershell
+pwsh -File misc/CI/run-tests.ps1 -Console          # 配置 + 编译 + 启动 C++ 交互式控制台
+
+# 已经构建过时，直接运行（在 VS 里启动也会自动带上 Qt 的 PATH）
+.\build\tests\ULin Hub.Tests.exe
+.\build\tests\ULin Hub.Tests.exe --list-suites
+.\build\tests\ULin Hub.Tests.exe --suite ulincore
+.\build\tests\ULin Hub.Tests.exe --suite ulincore fillerReasoningValue
+.\build\tests\ULin Hub.Tests.exe --suite plugin-market
+.\build\tests\ULin Hub.Tests.exe --suite plugin-market installPluginThenRestartLoadsIt
+.\build\tests\ULin Hub.Tests.exe --unit TestTerminalVt
+```
+
+交互菜单：1 单元测试（可再选单个 QTest 类或全部）、2 ULinCore 行为测试（10 项）、
+3 插件市场行为测试（6 项）、4 预留给其他系统的复杂测试。无参数运行等于 `--menu`；
+`ctest` 仍然传具体 QTest 类名，兼容原有直接调用方式。
+
+`2` 对应 `TestUlinCoreBehavior`：用脚本化模型驱动真实的 `UlinCoreKernel` 和临时工作区，
+覆盖回合、原生工具边界、链定义与重启复用、约束、多分支、变量填充、规则生成、
+rawGen、非法定义和取消。`3` 对应 `TestPluginMarketBehavior`：真实
+`PluginMarketController` / `PluginMarketClient` / `DshApiClient` 对接本机
+`QTcpServer` 模拟的 `/dsh-market/*` 服务，覆盖加载列表、安装、重启加载、构建脚本
+批准重试、安装失败、升级/卸载和 pnpm store 自愈。
+
 ### CMake（命令行，预设）
 
 已经自己配好工具链时可以直接用预设：
@@ -43,7 +75,7 @@ pwsh -File misc/CI/run-tests.ps1 -Filter TestTerminalVt
 ```bash
 cmake --preset tests-windows-ninja          # 产物在 build/tests/
 cmake --build --preset tests-windows
-ctest --preset tests-windows                # 22 个测试类，一个类一条记录
+ctest --preset tests-windows                # 26 个测试类，一个类一条记录
 ctest --test-dir build/tests -R TestThunk --output-on-failure   # 只跑一个类
 ```
 
@@ -94,11 +126,15 @@ VS 用 `LocalDebuggerEnvironment`；在命令行里直接跑 exe 时要自己把
 | TestTranslationManager | 语言包选择与回退 | 共用 |
 | TestPluginMarketModel | 插件市场模型、预设默认值的 patch 形状 | 共用 |
 | TestDshApiClient | 基址/令牌处理、流开关的默认行为 | 共用 |
-| TestInvocationParser | `/it` 语法：名字/参数/`->` 元数据/`Intent` 定义块/错误分支 | 共用 |
+| TestFulfilmentParser | `IntentFulfilmentParser::parse` 解析 `/it` 履行请求，覆盖名称、参数、`->` 元数据、`Intent` 定义块及错误分支 | 共用 |
 | TestBinding | `$ref` 值池、模板渲染、`when` 条件、参数绑定、Schema、链引用静态校验 | 共用 |
 | TestUlinCoreTypes | Message/IntentCall/Usage/IntentResult 的 JSON 契约、结果截断 | 共用 |
 | TestUlinCoreStorage | IntentStore（原子写、坏文件、catalogText）与 Journal（JSONL） | 共用 |
 | TestUlinCoreSession | 消息账本追加、用量累计、快照/恢复、信号 | 共用 |
+| TestUlinCoreTurn | 回合开始与结束、定义保存失败、重试用量、取消与迟到回包 | 共用 |
+| TestUlinCoreFiller | Filler 只读调查、类型校验、取消预算与嵌套链填充 | 共用 |
+| TestUlinCoreBehavior | ULinCore 端到端行为：Chat、原生工具安全、链定义复用、约束、多分支、填充、生成、rawGen、非法定义、取消 | 共用 |
+| TestPluginMarketBehavior | 插件市场端到端行为：列表加载、安装、重启加载、构建脚本批准、安装失败、升级/卸载、pnpm store 自愈 | 共用 |
 | TestMarkdownSegmenter | `split()` 的代码围栏切分（流式未闭合围栏、多块、语言标注） | 共用 |
 | TestSessionCommands | DSH RPC 载荷形状：必填/可省键、事件归一化与去重 | 共用 |
 | TestTerminalVt | VT 字节 → 网格：SGR/光标/标题/回滚/改尺寸/键盘回写/宽字符 | 共用 |

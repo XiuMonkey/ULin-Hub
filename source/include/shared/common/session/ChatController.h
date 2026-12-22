@@ -16,6 +16,7 @@
 #include "common/session/TraceModel.h"
 
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QObject>
 #include <QSet>
 #include <QString>
@@ -28,7 +29,6 @@ class DshApiClient;
 class MasterCoreHub;
 class AgentSessionClient;
 class QJsonArray;
-class QJsonObject;
 class QTimer;
 
 class ChatController : public QObject, public VirtualChatHost
@@ -160,7 +160,7 @@ public:
 	bool hasModels() const;
 	bool modelCatalogMissing() const { return m_catalogLoaded && m_directory.groups.isEmpty(); }
 
-	// 服务端模型目录（session/modelCatalog，全局端点）；会话/新增模型后重拉
+	// 服务端模型目录（models/catalog，全局端点）；会话/新增模型后重拉
 	void refreshModelCatalog();
 
 	// 选模型（reasoningEffort 清空，交给新模型的默认档位）与选档位
@@ -293,7 +293,7 @@ private:
 	// 记录本身不丢，靠「加载更多」重新拼回；上翻页重建时传 enforceRowCap=false。
 	void enforceRowCap();
 	int trimRowsToKeep();
-	static QVector<MessageListModel::ImageRef> extractEventImages(const QJsonObject& event);
+	QVector<MessageListModel::ImageRef> extractEventImages(const QJsonObject& event);
 	static QVector<MessageListModel::DeliverableRef> extractEventDeliverables(const QJsonObject& event);
 	void applyDeliverablesEvent(const QJsonObject& event, bool deferUntilTurnEnd = false);
 	void applyStreamEvent(const QJsonObject& event);
@@ -330,6 +330,7 @@ private:
 
 	QVariantList m_pendingImages;
 	QHash<QString, QString> m_attachmentSources;
+	QHash<QString, QJsonObject> m_attachmentRefs;
 	QSet<QString> m_attachmentInFlight;
 
 	MasterCoreHub* m_hub = nullptr;

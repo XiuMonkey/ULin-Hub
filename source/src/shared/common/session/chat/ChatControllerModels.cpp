@@ -57,7 +57,7 @@ void ChatController::refreshModelCatalog()
 		},
 		[this](const DshApiClient::RpcError& error) {
 			// 失败不拦发送（未知，不是"没有模型"）；只清空目录让 chip 隐藏
-			qWarning().noquote() << "[Chat] session/modelCatalog failed:" << error.code << error.message;
+			qWarning().noquote() << "[Chat] models/catalog failed:" << error.code << error.message;
 			m_directory = SessionModelDirectory();
 			m_catalogLoaded = false;
 			rebuildCatalog();
@@ -179,4 +179,3 @@ void ChatController::applySessionModelSelection(const QString& provider, const Q
 	if (!provider.isEmpty() && !model.isEmpty())
 		refreshModelCatalog();
 }
-

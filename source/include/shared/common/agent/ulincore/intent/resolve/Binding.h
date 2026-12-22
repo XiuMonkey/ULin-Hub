@@ -10,7 +10,7 @@
 
 namespace UlinCore
 {
-// 一次 Intent 调用的值池/作用域。
+// 一次 Intent 履行的值池/作用域。
 // 上层只按 JSON 结构处理；类型严格性由 executor 自己负责。
 struct UlinCoreScope
 {

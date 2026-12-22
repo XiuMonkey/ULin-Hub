@@ -8,8 +8,8 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: root.hovered ? 12 : root.current ? 10 : 6
-        height: root.current ? 3 : 2
+        width: root.current ? 14 : root.hovered ? 12 : 6
+        height: root.current ? 2.4 : 1.6
         radius: 1
         color: root.current || root.hovered ? Theme.color.textPrimary : Theme.color.textSecondary
         opacity: root.hovered ? 1 : root.current ? 0.93 : 0.23

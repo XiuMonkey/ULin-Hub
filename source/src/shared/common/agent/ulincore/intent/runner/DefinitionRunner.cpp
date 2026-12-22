@@ -5,7 +5,7 @@
 #include "common/agent/ulincore/intent/resolve/IntentPlanner.h"
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
 #include "common/agent/ulincore/intent/runner/RunnerSupport.h"
-#include "common/agent/ulincore/intent/runner/TurnInvoker.h"
+#include "common/agent/ulincore/intent/runner/TurnFulfiller.h"
 
 #include <QEventLoop>
 #include <QMetaObject>
@@ -17,9 +17,16 @@
 namespace UlinCore
 {
 using namespace RunnerSupport;
-void UlinCoreDefinitionRunner::add(const Intent& intent, bool persist)
+bool UlinCoreDefinitionRunner::add(const Intent& intent, const IntentFulfilmentRequest& fulfilment)
 {
-	m_kernel->addIntent(intent, persist);
+	QString error;
+	if (!m_kernel->addIntent(intent, fulfilment.save(), &error)) {
+		m_kernel->m_turnFulfiller->fail(error);
+		return false;
+	}
+	if (fulfilment.defineOnly())
+		m_kernel->m_turnFulfiller->respond(fulfilment.rawText, QStringLiteral("intent %1 saved").arg(intent.name));
+	return true;
 }
 
 UlinCoreShapeRunner::UlinCoreShapeRunner(UlinCoreKernel* kernel,

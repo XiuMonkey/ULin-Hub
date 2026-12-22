@@ -7,7 +7,7 @@
 
 namespace UlinCore
 {
-// 调用一棵 Intent（Native 或 Chain）。call 是 Intent 语义，不是原生 execute。
+// 履行 Intent（Native 或 Chain）。
 class UlinCoreIntentRunner
 {
 public:
@@ -18,7 +18,7 @@ public:
 	UlinCoreIntentRunner(Intent intent, UlinCoreNativeRegistry* executors,
 		IntentResolver resolver, VariableFiller filler = {});
 
-	IntentResult call(const QJsonObject& arguments, const ExecutorContext& context);
+	IntentResult fulfil(const QJsonObject& arguments, const ExecutorContext& context);
 
 private:
 	Intent m_intent;

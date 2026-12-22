@@ -844,7 +844,7 @@ Item {
                             }
                         }
 
-                        Row {   // 5 最大输出
+                        Row {   // 5 最大输出（留空 = 不发送 max_tokens）
                             visible: !page.isCustomProvider
                             width: parent.width
                             spacing: 8
@@ -863,7 +863,7 @@ Item {
                                 id: maxTokensField
                                 width: parent.width - page.labelWidth - parent.spacing
                                 placeholder: qsTrId("model_max_output_hint")
-                                numeric: true   // 同上：空值即不写回 maxTokens
+                                numeric: true
                             }
                         }
 

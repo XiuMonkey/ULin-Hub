@@ -44,7 +44,7 @@ struct Message
 	Role role = Role::User;
 	QString text;
 	QString thinking;
-	QList<IntentCall> intentCalls;   // Assistant 消息里的 Intent 调用
+	QList<IntentCall> intentCalls;   // Assistant 消息里的 Intent 履行请求
 	QString intentCallId;          // Tool 消息对应哪次调用
 	QString intentName;
 	bool isError = false;

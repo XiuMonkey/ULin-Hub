@@ -16,7 +16,7 @@ struct OpenAiModelConfig
 	QString apiKey;
 	QString model;         // 例：deepseek-chat
 	double temperature = 0.2;
-	int maxTokens = 4096;
+	int maxTokens = 0;     // 0 = 不发送 max_tokens，由模型/供应商默认决定
 };
 
 // OpenAI 兼容的流式模型适配器：/chat/completions + SSE。

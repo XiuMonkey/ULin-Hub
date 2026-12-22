@@ -23,9 +23,11 @@ QJsonObject definitionJson(const Intent& intent)
 {
 	QJsonObject definition = intent.toJson();
 	QJsonArray dependencies;
-	for (const ChainStep& step : intent.chain.steps) {
-		if (!step.intent.isEmpty())
-			dependencies.append(step.intent);
+	for (const ChainBranch& branch : intent.chain.branches) {
+		for (const ChainStep& step : branch.steps) {
+			if (!step.intent.isEmpty())
+				dependencies.append(step.intent);
+		}
 	}
 	definition.insert(QStringLiteral("dependencies"), dependencies);
 	definition.insert(QStringLiteral("editable"), true);
@@ -33,15 +35,65 @@ QJsonObject definitionJson(const Intent& intent)
 }
 } // namespace
 
-UlinCoreIntentPlanner::UlinCoreIntentPlanner(const UlinCoreIntentStore* store)
+UlinCoreIntentPlanner::UlinCoreIntentPlanner(const UlinCoreIntentStore* store,
+	const QSet<QString>& hidden, bool allowJs)
 	: m_store(store)
+	, m_hidden(hidden)
+	, m_allowJs(allowJs)
 {
 }
 
-void UlinCoreIntentPlanner::dispatch(const IntentInvocation& invocation,
+bool UlinCoreIntentPlanner::canInvestigate(const Intent& intent) const
+{
+	QSet<QString> path, verified;
+	return intent.name != QStringLiteral("null") && intent.executor != QStringLiteral("builtin.output")
+		&& canInvestigate(intent, path, verified);
+}
+
+bool UlinCoreIntentPlanner::canInvestigate(const Intent& intent, QSet<QString>& path,
+	QSet<QString>& verified) const
+{
+	if (intent.name.isEmpty() || m_hidden.contains(intent.name) || path.contains(intent.name) || path.size() >= 32)
+		return false;
+	if (verified.contains(intent.name))
+		return true;
+	if (intent.hasNative()) {
+		// 按实际执行器授权，兼顾别名和链内的输出步骤。
+		static const QSet<QString> readOnly{
+			QStringLiteral("builtin.read_file"), QStringLiteral("builtin.list_dir"), QStringLiteral("builtin.search_text"),
+			QStringLiteral("builtin.web_search"), QStringLiteral("builtin.output")
+		};
+		const auto& id = intent.executor;
+		return !m_hidden.contains(id.mid(QStringLiteral("builtin.").size()))
+			&& (readOnly.contains(id) || (m_allowJs && id == QStringLiteral("builtin.js")));
+	}
+	if (!intent.hasChain())
+		return intent.hasPrompt() || intent.hasSkill();
+	if (!m_store)
+		return false;
+	path.insert(intent.name);
+	for (const ChainBranch& branch : intent.chain.branches) {
+		for (const ChainStep& step : branch.steps) {
+			// 调查链不能再次请求模型填充。
+			for (const auto& def : step.metadata.value(QStringLiteral("defVar")).toArray()) {
+				const auto source = def.toObject().value(QStringLiteral("source")).toObject();
+				if (source.value(QStringLiteral("kind")) == QStringLiteral("reasoning"))
+					return false;
+			}
+			const auto target = m_store->find(step.intent);
+			if (!isReviewStep(step.intent, step.metadata, &target) && !canInvestigate(target, path, verified))
+				return false;
+		}
+	}
+	path.remove(intent.name);
+	verified.insert(intent.name);
+	return true;
+}
+
+void UlinCoreIntentPlanner::dispatch(const IntentFulfilmentRequest& fulfilment,
 	const UlinCoreRunnerSet& runners)
 {
-	const InvocationPlan plan = this->plan(invocation);
+	const FulfilmentPlan plan = this->plan(fulfilment);
 
 	if (plan.route == DispatchRoute::Error) {
 		runners.model->fail(plan.error.isEmpty()
@@ -50,30 +102,25 @@ void UlinCoreIntentPlanner::dispatch(const IntentInvocation& invocation,
 		return;
 	}
 	if (plan.route == DispatchRoute::Prompt) {
-		QString prompt = invocation.promptText;
+		QString prompt = fulfilment.promptText;
 		if (prompt.trimmed().isEmpty())
-			prompt = invocation.rawText;
-		runners.model->prompt(invocation.rawText, prompt);
+			prompt = fulfilment.rawText;
+		runners.model->prompt(prompt);
 		return;
 	}
 	if (plan.route == DispatchRoute::DefinitionQuery) {
-		runners.model->definition(invocation.rawText, plan.definition);
+		runners.model->definition(fulfilment.rawText, plan.definition);
 		return;
 	}
 	if (plan.route == DispatchRoute::Generation) {
-		runners.generation->run(invocation);
+		runners.generation->run(fulfilment);
 		return;
 	}
-	if (plan.route == DispatchRoute::DefinitionOnly) {
-		runners.definition->add(plan.intent, invocation.save());
-		return;
+	if (plan.route == DispatchRoute::DefinitionOnly || plan.route == DispatchRoute::DefinitionAndExecute) {
+		if (!runners.definition->add(plan.intent, fulfilment) || plan.route == DispatchRoute::DefinitionOnly)
+			return;
 	}
-	if (plan.route == DispatchRoute::DefinitionAndExecute) {
-		runners.definition->add(plan.intent, invocation.save());
-		runners.shape->run(plan.execution, plan.intent, invocation);
-		return;
-	}
-	runners.shape->run(plan.execution, plan.intent, invocation);
+	runners.shape->run(plan.execution, plan.intent, fulfilment);
 }
 
 bool UlinCoreIntentPlanner::validateTags(const QStringList& tags, QString* error)
@@ -156,21 +203,21 @@ bool UlinCoreIntentPlanner::validateTags(const QStringList& tags, QString* error
 	return true;
 }
 
-bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocation, QString* error)
+bool UlinCoreIntentPlanner::validateFulfilment(const IntentFulfilmentRequest& fulfilment, QString* error)
 {
-	const QStringList& tags = invocation.tags;
+	const QStringList& tags = fulfilment.tags;
 
-	if (!invocation.getDef() && invocation.hasCaller
-		&& invocation.caller != QStringLiteral("user")
-		&& invocation.caller != QStringLiteral("agent")) {
-		*error = invocation.caller == QStringLiteral("chain")
+	if (!fulfilment.getDef() && fulfilment.hasCaller
+		&& fulfilment.caller != QStringLiteral("user")
+		&& fulfilment.caller != QStringLiteral("agent")) {
+		*error = fulfilment.caller == QStringLiteral("chain")
 			? QStringLiteral("caller=chain only applies to chain steps")
-			: QStringLiteral("unknown caller: %1").arg(invocation.caller);
+			: QStringLiteral("unknown caller: %1").arg(fulfilment.caller);
 		return false;
 	}
 
-	if (invocation.hasGenerationMode) {
-		const QString& mode = invocation.generationMode;
+	if (fulfilment.hasGenerationMode) {
+		const QString& mode = fulfilment.generationMode;
 		if (mode != QStringLiteral("snapshot")
 			&& mode != QStringLiteral("ruleDependent")
 			&& mode != QStringLiteral("agentDependent")) {
@@ -179,7 +226,7 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 		}
 	}
 
-	if (invocation.defineOnly() && !invocation.hasDefinition) {
+	if (fulfilment.defineOnly() && !fulfilment.hasDefinition) {
 		*error = QStringLiteral("definition payload required for defineOnly");
 		return false;
 	}
@@ -196,21 +243,21 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 	const bool tagRawGen = tags.contains(QStringLiteral("rawGen"));
 	const bool executionTag = tagAsPrompt || tagAsSkill || tagWithSkill;
 
-	if (invocation.hasGenerationMode
-		&& (executionTag || tagDefineOnly || invocation.hasDefinition)) {
-		*error = QStringLiteral("generationMode only applies to generation calls");
+	if (fulfilment.hasGenerationMode
+		&& (executionTag || tagDefineOnly || fulfilment.hasDefinition)) {
+		*error = QStringLiteral("generationMode only applies to generation requests");
 		return false;
 	}
-	if (tagGenerateOnly && invocation.hasGenerationMode
-		&& invocation.generationMode != QStringLiteral("agentDependent")) {
+	if (tagGenerateOnly && fulfilment.hasGenerationMode
+		&& fulfilment.generationMode != QStringLiteral("agentDependent")) {
 		*error = QStringLiteral("generateOnly requires generationMode=agentDependent when generationMode is explicit");
 		return false;
 	}
-	if (tagGenSkill && !invocation.agentDependent()) {
+	if (tagGenSkill && !fulfilment.agentDependent()) {
 		*error = QStringLiteral("genSkill requires generationMode=agentDependent");
 		return false;
 	}
-	if (tagRawGen && !invocation.agentDependent()) {
+	if (tagRawGen && !fulfilment.agentDependent()) {
 		*error = QStringLiteral("rawGen requires generationMode=agentDependent");
 		return false;
 	}
@@ -218,72 +265,72 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 		*error = QStringLiteral("rawGen cannot be combined with execution tags");
 		return false;
 	}
-	if (tagRawGen && (invocation.hasDefinition || tagDefineOnly)) {
+	if (tagRawGen && (fulfilment.hasDefinition || tagDefineOnly)) {
 		*error = QStringLiteral("rawGen cannot be combined with definition tags");
 		return false;
 	}
-	if (invocation.agentDependent() && !invocation.hasPromptOverride) {
+	if (fulfilment.agentDependent() && !fulfilment.hasPromptOverride) {
 		*error = QStringLiteral("generationMode=agentDependent requires prompt");
 		return false;
 	}
-	if (tagAsPrompt && invocation.hasPromptOverride) {
+	if (tagAsPrompt && fulfilment.hasPromptOverride) {
 		*error = QStringLiteral("asPrompt rejects external prompt");
 		return false;
 	}
-	if (tagAsPrompt && invocation.hasSkillOverride && !tagWithSkill) {
+	if (tagAsPrompt && fulfilment.hasSkillOverride && !tagWithSkill) {
 		*error = QStringLiteral("asPrompt rejects external skill unless withSkill is set");
 		return false;
 	}
-	if (tagAsSkill && !invocation.hasPromptOverride) {
+	if (tagAsSkill && !fulfilment.hasPromptOverride) {
 		*error = QStringLiteral("asSkill requires an external prompt");
 		return false;
 	}
-	if (tagWithSkill && invocation.hasPromptOverride) {
+	if (tagWithSkill && fulfilment.hasPromptOverride) {
 		*error = QStringLiteral("withSkill rejects external prompt");
 		return false;
 	}
-	if (tagGenSkill && !invocation.hasPromptOverride) {
+	if (tagGenSkill && !fulfilment.hasPromptOverride) {
 		*error = QStringLiteral("genSkill requires prompt");
 		return false;
 	}
-	if (tagGenSkill && invocation.hasSkillOverride) {
+	if (tagGenSkill && fulfilment.hasSkillOverride) {
 		*error = QStringLiteral("genSkill forbids external skill");
 		return false;
 	}
-	if ((invocation.agentDependent() || tagGenSkill) && executionTag) {
+	if ((fulfilment.agentDependent() || tagGenSkill) && executionTag) {
 		*error = QStringLiteral("agentDependent generation cannot be combined with execution tags");
 		return false;
 	}
-	if (tagGenerateOnly && !invocation.hasPromptOverride) {
+	if (tagGenerateOnly && !fulfilment.hasPromptOverride) {
 		*error = QStringLiteral("generateOnly requires prompt");
 		return false;
 	}
-	if (tagGenerateOnly && invocation.hasDefinition) {
+	if (tagGenerateOnly && fulfilment.hasDefinition) {
 		*error = QStringLiteral("generateOnly cannot be combined with definition/execution");
 		return false;
 	}
-	if (invocation.hasDefinition
-		&& (invocation.hasPromptOverride || invocation.hasSkillOverride)) {
+	if (fulfilment.hasDefinition
+		&& (fulfilment.hasPromptOverride || fulfilment.hasSkillOverride)) {
 		*error = QStringLiteral("Intent definition rejects external prompt/skill");
 		return false;
 	}
-	if (tagDefineOnly && invocation.agentDependent()) {
+	if (tagDefineOnly && fulfilment.agentDependent()) {
 		*error = QStringLiteral("defineOnly cannot be combined with execution/agent/generation tags");
 		return false;
 	}
-	if (invocation.hasDefinition
-		&& (executionTag || invocation.agentDependent() || tagGenSkill || tagGenerateOnly)) {
+	if (fulfilment.hasDefinition
+		&& (executionTag || fulfilment.agentDependent() || tagGenSkill || tagGenerateOnly)) {
 		*error = QStringLiteral("Intent definition cannot be combined with execution/agent/generation tags");
 		return false;
 	}
-	if (invocation.getDef()) {
-		if (invocation.tags.size() != 1) {
+	if (fulfilment.getDef()) {
+		if (fulfilment.tags.size() != 1) {
 			*error = QStringLiteral("getDef cannot be combined with other tags");
 			return false;
 		}
 		bool metadataOk = false;
 		bool hasTags = false;
-		for (auto it = invocation.rawMetadata.constBegin(); it != invocation.rawMetadata.constEnd(); ++it) {
+		for (auto it = fulfilment.rawMetadata.constBegin(); it != fulfilment.rawMetadata.constEnd(); ++it) {
 			if (it.key().compare(QStringLiteral("tags"), Qt::CaseInsensitive) == 0) {
 				hasTags = true;
 				metadataOk = true;
@@ -299,37 +346,37 @@ bool UlinCoreIntentPlanner::validateInvocation(const IntentInvocation& invocatio
 			*error = QStringLiteral("getDef cannot be combined with other metadata");
 			return false;
 		}
-		if (invocation.hasDefinition || invocation.hasGenerationMode
-			|| invocation.hasPromptOverride || invocation.hasSkillOverride
-			|| invocation.save() || invocation.defineOnly()) {
-			*error = QStringLiteral("getDef is only valid for an execution-phase intent call");
+		if (fulfilment.hasDefinition || fulfilment.hasGenerationMode
+			|| fulfilment.hasPromptOverride || fulfilment.hasSkillOverride
+			|| fulfilment.save() || fulfilment.defineOnly()) {
+			*error = QStringLiteral("getDef is only valid for an execution-phase intent fulfilment request");
 			return false;
 		}
 	}
 	return true;
 }
 
-InvocationPlan UlinCoreIntentPlanner::plan(const IntentInvocation& invocation) const
+FulfilmentPlan UlinCoreIntentPlanner::plan(const IntentFulfilmentRequest& fulfilment) const
 {
-	InvocationPlan plan;
+	FulfilmentPlan plan;
 
-	if (invocation.kind == InvocationKind::Error) {
-		plan.error = invocation.error.isEmpty()
+	if (fulfilment.kind == FulfilmentKind::Error) {
+		plan.error = fulfilment.error.isEmpty()
 			? QStringLiteral("invalid intent syntax")
-			: invocation.error;
+			: fulfilment.error;
 		return plan;
 	}
 
-	if (invocation.kind == InvocationKind::Prompt || invocation.kind == InvocationKind::Empty) {
+	if (fulfilment.kind == FulfilmentKind::Prompt || fulfilment.kind == FulfilmentKind::Empty) {
 		plan.route = DispatchRoute::Prompt;
 		return plan;
 	}
 
-	const QString name = invocation.intentName;
-	if (!validateInvocation(invocation, &plan.error))
+	const QString name = fulfilment.intentName;
+	if (!validateFulfilment(fulfilment, &plan.error))
 		return plan;
 
-	if (invocation.getDef()) {
+	if (fulfilment.getDef()) {
 		if (!m_store || !m_store->contains(name)) {
 			plan.error = QStringLiteral("unknown intent: %1").arg(name);
 			return plan;
@@ -340,12 +387,12 @@ InvocationPlan UlinCoreIntentPlanner::plan(const IntentInvocation& invocation) c
 		return plan;
 	}
 
-	if (invocation.hasDefinition) {
+	if (fulfilment.hasDefinition) {
 		if (name.trimmed().isEmpty()) {
 			plan.error = QStringLiteral("intent definition requires a name");
 			return plan;
 		}
-		Intent definition = invocation.definition;
+		Intent definition = fulfilment.definition;
 		definition.name = name;
 		if (!definition.hasPrompt() && !definition.hasSkill()
 			&& !definition.hasChain() && !definition.hasNative()) {
@@ -354,12 +401,12 @@ InvocationPlan UlinCoreIntentPlanner::plan(const IntentInvocation& invocation) c
 		}
 		QString error;
 		if (!validateIntentReferences(definition, &error)
-			|| !validateRuleDependent(definition, invocation.generationRules, &error)) {
+			|| !validateRuleDependent(definition, fulfilment.generationRules, &error)) {
 			plan.error = error;
 			return plan;
 		}
 		plan.intent = definition;
-		if (invocation.defineOnly()) {
+		if (fulfilment.defineOnly()) {
 			plan.route = DispatchRoute::DefinitionOnly;
 			return plan;
 		}
@@ -369,7 +416,7 @@ InvocationPlan UlinCoreIntentPlanner::plan(const IntentInvocation& invocation) c
 			plan.error = QStringLiteral("intent %1 has no executable form; use defineOnly").arg(name);
 			return plan;
 		}
-		plan.execution = planExecution(definition, invocation);
+		plan.execution = planExecution(definition, fulfilment);
 		if (!plan.execution.error.isEmpty()) {
 			plan.error = plan.execution.error;
 			return plan;
@@ -384,13 +431,13 @@ InvocationPlan UlinCoreIntentPlanner::plan(const IntentInvocation& invocation) c
 		return plan;
 	}
 
-	if (invocation.save()) {
+	if (fulfilment.save()) {
 		plan.error = QStringLiteral("intent %1 already exists; save requires definition/generation mode").arg(name);
 		return plan;
 	}
 
 	plan.intent = m_store->find(name);
-	plan.execution = planExecution(plan.intent, invocation);
+	plan.execution = planExecution(plan.intent, fulfilment);
 	if (!plan.execution.error.isEmpty()) {
 		plan.error = plan.execution.error;
 		return plan;
@@ -399,71 +446,101 @@ InvocationPlan UlinCoreIntentPlanner::plan(const IntentInvocation& invocation) c
 	return plan;
 }
 
-ExecutionPlan UlinCoreIntentPlanner::planCall(const IntentInvocation& invocation, const Intent& target,
-	CallSource source) const
+ExecutionPlan UlinCoreIntentPlanner::planFulfilment(const IntentFulfilmentRequest& fulfilment, const Intent& target,
+	FulfilmentSource source) const
 {
 	ExecutionPlan plan;
 	QString error;
 
-	if (source == CallSource::Agent) {
-		if (invocation.hasCaller && invocation.caller != QStringLiteral("agent")) {
-			plan.error = QStringLiteral("agent intent call caller must be agent");
+	if (source == FulfilmentSource::UserText && fulfilment.hasCaller && fulfilment.caller == QStringLiteral("filler")) {
+		plan.error = QStringLiteral("caller=filler requires an active fill request");
+		return plan;
+	}
+	if (source == FulfilmentSource::Filler) {
+		const bool submitting = target.name == QStringLiteral("null");
+		if ((fulfilment.hasCaller && fulfilment.caller != QStringLiteral("filler"))
+			|| (submitting && !fulfilment.hasCaller)) {
+			plan.error = QStringLiteral("filler calls require caller=filler");
 			return plan;
 		}
-		if (invocation.hasGenerationMode || invocation.genSkill() || invocation.generateOnly() || invocation.rawGen()) {
+		if (!fulfilment.tags.isEmpty() || fulfilment.hasDefinition || fulfilment.hasGenerationMode
+			|| fulfilment.hasPromptOverride || fulfilment.hasSkillOverride) {
+			plan.error = QStringLiteral("filler cannot define, save or generate intents or use tags");
+			return plan;
+		}
+		for (auto it = fulfilment.rawMetadata.begin(); it != fulfilment.rawMetadata.end(); ++it) {
+			if (it.key() != QStringLiteral("caller") && !(submitting && it.key() == QStringLiteral("defVar"))) {
+				plan.error = QStringLiteral("unsupported filler metadata: %1").arg(it.key());
+				return plan;
+			}
+		}
+		if (submitting) {
+			plan.shape = ExecutionShape::Empty; // 值由 FillRunner 提交，不执行 null。
+			return plan;
+		}
+		if (!canInvestigate(target)) {
+			plan.error = QStringLiteral("intent unavailable for filler investigation: %1").arg(fulfilment.intentName);
+			return plan;
+		}
+	} else if (source == FulfilmentSource::Agent) {
+		if (fulfilment.hasCaller && fulfilment.caller != QStringLiteral("agent")) {
+			plan.error = QStringLiteral("agent intent fulfilment requires caller=agent");
+			return plan;
+		}
+		if (fulfilment.hasGenerationMode || fulfilment.genSkill() || fulfilment.generateOnly() || fulfilment.rawGen()) {
 			plan.error = QStringLiteral("agent cannot request generation metadata/tags");
 			return plan;
 		}
-		if (invocation.hasPromptOverride || invocation.hasSkillOverride) {
-			plan.error = QStringLiteral("agent intent call rejects external prompt/skill");
+		if (fulfilment.hasPromptOverride || fulfilment.hasSkillOverride) {
+			plan.error = QStringLiteral("agent intent fulfilment rejects external prompt/skill");
 			return plan;
 		}
-	} else if (source == CallSource::Chain) {
-		if (invocation.hasCaller && invocation.caller != QStringLiteral("chain")) {
+	} else if (source == FulfilmentSource::Chain) {
+		if (fulfilment.hasCaller && fulfilment.caller != QStringLiteral("chain")) {
 			plan.error = QStringLiteral("chain step caller must be chain");
 			return plan;
 		}
-		if (invocation.hasGenerationMode || invocation.genSkill() || invocation.generateOnly() || invocation.rawGen()) {
+		if (fulfilment.hasGenerationMode || fulfilment.genSkill() || fulfilment.generateOnly() || fulfilment.rawGen()) {
 			plan.error = QStringLiteral("chain step cannot request generation metadata/tags");
 			return plan;
 		}
-		if (invocation.hasDefinition || invocation.defineOnly() || invocation.save()) {
+		if (fulfilment.hasDefinition || fulfilment.defineOnly() || fulfilment.save()) {
 			plan.error = QStringLiteral("chain step cannot define or save an Intent");
 			return plan;
 		}
-		if (invocation.hasPromptOverride || invocation.hasSkillOverride) {
+		if (fulfilment.hasPromptOverride || fulfilment.hasSkillOverride) {
 			plan.error = QStringLiteral("chain step rejects external prompt/skill");
 			return plan;
 		}
 	}
 
-	if (!validateTags(invocation.tags, &error)) {
+	if (!validateTags(fulfilment.tags, &error)) {
 		plan.error = error;
 		return plan;
 	}
 
-	return planExecution(target, invocation);
+	return planExecution(target, fulfilment);
 }
 
-ExecutionPlan UlinCoreIntentPlanner::planExecution(const Intent& intent, const IntentInvocation& invocation) const
+ExecutionPlan UlinCoreIntentPlanner::planExecution(const Intent& intent, const IntentFulfilmentRequest& fulfilment) const
 {
 	ExecutionPlan plan;
 
 	// Agent 只能“读内容”，不能带外部 prompt/skill；内容模式优先于执行。
-	if (invocation.caller == QStringLiteral("agent")) {
-		if (invocation.hasPromptOverride || invocation.hasSkillOverride) {
-			plan.error = QStringLiteral("agent intent call rejects external prompt/skill");
+	if (fulfilment.caller == QStringLiteral("agent") || fulfilment.caller == QStringLiteral("filler")) {
+		if (fulfilment.hasPromptOverride || fulfilment.hasSkillOverride) {
+			plan.error = QStringLiteral("agent intent fulfilment rejects external prompt/skill");
 			return plan;
 		}
-		const bool contentMode = invocation.asPrompt() || invocation.asSkill() || invocation.withSkill()
+		const bool contentMode = fulfilment.asPrompt() || fulfilment.asSkill() || fulfilment.withSkill()
 			|| (!intent.hasChain() && !intent.hasNative() && (intent.hasPrompt() || intent.hasSkill()));
 		if (contentMode) {
 			plan.shape = ExecutionShape::Content;
-			if (invocation.asSkill())
+			if (fulfilment.asSkill())
 				plan.content = ContentPick::Skill;
-			else if (invocation.withSkill())
+			else if (fulfilment.withSkill())
 				plan.content = ContentPick::PromptAndSkill;
-			else if (invocation.asPrompt())
+			else if (fulfilment.asPrompt())
 				plan.content = ContentPick::Prompt;
 			else
 				plan.content = defaultContentPick(intent);
@@ -472,8 +549,8 @@ ExecutionPlan UlinCoreIntentPlanner::planExecution(const Intent& intent, const I
 	}
 
 	// 用户 /it 的 asSkill：外部 prompt + skill，最终起一轮模型回合。
-	if (invocation.asSkill()) {
-		if (!invocation.hasPromptOverride) {
+	if (fulfilment.asSkill()) {
+		if (!fulfilment.hasPromptOverride) {
 			plan.error = QStringLiteral("intent %1 asSkill requires an external prompt").arg(intent.name);
 			return plan;
 		}
@@ -483,12 +560,12 @@ ExecutionPlan UlinCoreIntentPlanner::planExecution(const Intent& intent, const I
 	}
 
 	// 用户 /it 的 withSkill：内置 prompt + 内置/外部 skill，必须叠加 asPrompt。
-	if (invocation.withSkill()) {
-		if (invocation.hasPromptOverride) {
+	if (fulfilment.withSkill()) {
+		if (fulfilment.hasPromptOverride) {
 			plan.error = QStringLiteral("intent %1 withSkill rejects external prompt").arg(intent.name);
 			return plan;
 		}
-		if (!invocation.asPrompt()) {
+		if (!fulfilment.asPrompt()) {
 			plan.error = QStringLiteral("intent %1 withSkill requires asPrompt").arg(intent.name);
 			return plan;
 		}
@@ -497,7 +574,7 @@ ExecutionPlan UlinCoreIntentPlanner::planExecution(const Intent& intent, const I
 		return plan;
 	}
 
-	if (invocation.asPrompt() || intent.defaultPromptMode()) {
+	if (fulfilment.asPrompt() || intent.defaultPromptMode()) {
 		plan.shape = ExecutionShape::PromptTurn;
 		plan.content = ContentPick::Prompt;
 		return plan;

@@ -145,7 +145,9 @@ void UlinCoreSettings::ensureLoaded()
 			model.name = modelObject.value(QStringLiteral("name")).toString();
 			if (model.name.isEmpty())
 				model.name = model.id;
-			model.maxTokens = modelObject.value(QStringLiteral("maxTokens")).toInt(4096);
+			// 旧版 maxTokens 是固定默认上限（4096/8192）；新语义只认显式的 maxOutputTokens，
+			// 未填写即 0 = 不发送 max_tokens，由模型/供应商决定默认上限。
+			model.maxTokens = qMax(0, modelObject.value(QStringLiteral("maxOutputTokens")).toInt(0));
 			model.temperature = modelObject.value(QStringLiteral("temperature")).toDouble(0.2);
 			provider.models.append(model);
 		}
@@ -169,7 +171,10 @@ void UlinCoreSettings::ensureLoaded()
 	if (!workspace.isEmpty())
 		m_workspaceRoot = workspace;
 	m_toolThreads = root.value(QStringLiteral("toolThreads")).toInt(m_toolThreads);
-	m_maxSteps = root.value(QStringLiteral("maxSteps")).toInt(m_maxSteps);
+	// v1 的 maxSteps 是旧范围 1..64 内的硬上限（默认 48，测试配置为 64）。
+	// v2 起 0 = 不限制，默认不限制；旧配置不继承该值，避免升级后仍被 64 步截断。
+	const int settingsVersion = root.value(QStringLiteral("settingsVersion")).toInt(1);
+	m_maxSteps = settingsVersion >= 2 ? qMax(0, root.value(QStringLiteral("maxSteps")).toInt(0)) : 0;
 	m_allowWrites = root.value(QStringLiteral("allowWrites")).toBool(m_allowWrites);
 	m_allowFullAccess = root.value(QStringLiteral("allowFullAccess")).toBool(m_allowFullAccess);
 }
@@ -234,9 +239,9 @@ int UlinCoreSettings::selectedMaxTokens() const
 {
 	const ProviderEntry* provider = providerById(m_selectedProvider);
 	if (!provider)
-		return 4096;
+		return 0;
 	const ModelEntry* model = modelById(*provider, m_selectedModel);
-	return model ? model->maxTokens : 4096;
+	return model ? model->maxTokens : 0;
 }
 
 double UlinCoreSettings::selectedTemperature() const
@@ -328,8 +333,8 @@ void UlinCoreSettings::addModel(const QString& providerId, const QString& id, co
 	model.id = unique;
 	model.name = name.trimmed().isEmpty() ? model.id : name.trimmed();
 
-	// 模型参数写入前做范围夹取。
-	model.maxTokens = qBound(128, maxTokens, 65536);
+	// maxTokens=0 表示不发送 max_tokens；正数作为可选的软上限。
+	model.maxTokens = qMax(0, maxTokens);
 	model.temperature = temperature;
 	provider->models.append(model);
 
@@ -348,7 +353,7 @@ void UlinCoreSettings::updateModel(const QString& providerId, const QString& mod
 			if (model.id != modelId)
 				continue;
 			model.name = name.trimmed().isEmpty() ? model.id : name.trimmed();
-			model.maxTokens = qBound(128, maxTokens, 65536);
+			model.maxTokens = qMax(0, maxTokens);
 			model.temperature = temperature;
 			emit changed();
 			save();
@@ -515,7 +520,7 @@ bool UlinCoreSettings::writeFile(QString* error) const
 			models.append(QJsonObject{
 				{ QStringLiteral("id"), model.id },
 				{ QStringLiteral("name"), model.name },
-				{ QStringLiteral("maxTokens"), model.maxTokens },
+				{ QStringLiteral("maxOutputTokens"), model.maxTokens },
 				{ QStringLiteral("temperature"), model.temperature }
 			});
 		}
@@ -529,6 +534,7 @@ bool UlinCoreSettings::writeFile(QString* error) const
 	}
 
 	const QJsonObject body{
+		{ QStringLiteral("settingsVersion"), 2 },
 		{ QStringLiteral("providers"), providers },
 		{ QStringLiteral("selectedProvider"), m_selectedProvider },
 		{ QStringLiteral("selectedModel"), m_selectedModel },
@@ -572,7 +578,7 @@ void UlinCoreSettings::resetToDefaults()
 {
 	m_providers.clear();
 
-	// 默认配置：DeepSeek 两个模型、4 线程、24 步、默认禁写。
+	// 默认配置：DeepSeek 两个模型、4 线程、步数不限制、默认禁写。
 	ProviderEntry provider;
 	provider.id = QStringLiteral("deepseek");
 	provider.name = QStringLiteral("DeepSeek");
@@ -581,14 +587,14 @@ void UlinCoreSettings::resetToDefaults()
 	ModelEntry chat;
 	chat.id = QStringLiteral("deepseek-chat");
 	chat.name = QStringLiteral("DeepSeek Chat");
-	chat.maxTokens = 4096;
+	chat.maxTokens = 0;
 	chat.temperature = 0.2;
 	provider.models.append(chat);
 
 	ModelEntry reasoner;
 	reasoner.id = QStringLiteral("deepseek-reasoner");
 	reasoner.name = QStringLiteral("DeepSeek Reasoner");
-	reasoner.maxTokens = 8192;
+	reasoner.maxTokens = 0;
 	reasoner.temperature = 0.2;
 	provider.models.append(reasoner);
 
@@ -598,7 +604,7 @@ void UlinCoreSettings::resetToDefaults()
 	m_systemPrompt = UlinCorePromptBuilder::defaultSystemPrompt();
 	m_workspaceRoot = QStringLiteral("launch-root");
 	m_toolThreads = 4;
-	m_maxSteps = 48;
+	m_maxSteps = 0;
 	m_allowWrites = false;
 	m_allowFullAccess = false;
 	m_loaded = true;
@@ -642,10 +648,11 @@ void UlinCoreSettings::setToolThreads(int value)
 
 void UlinCoreSettings::setMaxSteps(int value)
 {
-	const int clamped = qBound(1, value, 64);
-	if (m_maxSteps == clamped)
+	// 0 = 不限制；正数为 1..无上限的可选软上限。
+	const int normalized = qMax(0, value);
+	if (m_maxSteps == normalized)
 		return;
-	m_maxSteps = clamped;
+	m_maxSteps = normalized;
 	emit changed();
 }
 

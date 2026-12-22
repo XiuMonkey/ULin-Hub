@@ -16,7 +16,7 @@ Current version `alpha-0.1.4a` (`source/include/*/common/ClientInfo.h`). The mai
 
 ### How shell and kernel connect
 
-The default kernel is DeepSeek Harness. Release packages contain `node.exe` and `node_modules/@deepseek-ai/dsh`; neither is tracked. `ServerManager` starts the process, discovers the port and writes the harness profile.
+The default kernel is DeepSeek Harness. Release packages contain `node.exe` and `node_modules/@deepseek-ai/dsh`; neither is tracked. The bundled DSH is `0.3.0-rc.4` and the Node runtime is `24.24.0` (DSH 0.3.0 requires Node `^24.22.3 || >=26.13.1`). `ServerManager` starts the process, discovers the port and writes the harness profile.
 
 `ClientRuntime` registers `ulincore` as a master agent in the same registry as the Codex and WorkBuddy kernels registered by extensions. Once a kernel is selected, `session/prompt` is handled by it. During takeover, `DshApiClient` routes its RPC and data stream through `VirtualApiHost` and `VirtualApiSink` to the extension. The session catalog, message list and trace view contain no kernel-specific code, so a kernel switch requires no change there.
 
@@ -87,15 +87,15 @@ The dispatch chain is named pipe → thread pool → caller → reply.
 
 `ulincore` is an in-house kernel. It does not use the DSH session protocol.
 
-A call is represented as an `Intent`. Its form is determined by the non-empty field.
+The Planner selects an execution shape from the `Intent` definition and the fulfilment request. When a user fulfils an existing Intent through `/it`, the Planner defaults to the first non-empty field in this order.
 
 | Field | Form | Behaviour |
 |---|---|---|
-| `chain.steps` | Chain | Executes a chain of steps |
 | `executor` | Native | Calls a local executor |
-| `prompt` | Prompt | Passes the request to the model |
+| `chain.steps` | Chain | Executes a chain of steps |
+| `prompt` | PromptTurn | Passes the request to the model |
 
-A Planner selects the route, a Runner executes it, and `TurnInvoker` drives the multi-step loop over model and tools.
+A Planner selects the route, a Runner executes it, and `TurnFulfiller` drives the multi-step loop over model and tools.
 
 Cancellation and new turns use a generation counter, which invalidates older callbacks. Each turn has a step limit, and results are truncated when too long.
 
@@ -115,7 +115,7 @@ Past a drag threshold the panel becomes a frameless temporary window that follow
 
 VT parsing is performed by an embedded libvterm: nine C99 translation units with no external dependencies. The result is a cell grid passed to `TerminalVtModel`, which `TerminalView.qml` paints cell by cell. Wide-character continuation cells, scrollback and 256-colour indices are handled in C++.
 
-The data source is the DSH `terminal/follow` frame stream. Constraints:
+The data source is the DSH `terminal/attach` frame stream. Constraints:
 
 - The first frame must be a snapshot.
 - The pending queue is capped at 8 MB; beyond that the connection is dropped and a new snapshot is requested.
@@ -282,6 +282,7 @@ On failure the test step reports the last 8 lines of output as an annotation via
 - [Extension (.ext) development](misc/docs/Archive/EXTENSION_DEV.zh-CN.md): package layout, `info.json5`, `regulation.json5`, tool registration
 - [UlinCore architecture and usage](misc/docs/ULINCORE-GUIDE.zh-CN.md), [kernel notes](source/src/shared/common/agent/ulincore/README.md)
 - [UlinCore dictionary](misc/docs/Dictionary/ULINCORE-DICTIONARY.zh-CN.md)
+- [UlinCore black-box evaluation result (2026-12-20)](misc/docs/ULINCORE-EVAL-RESULT-20261220.zh-CN.md): 43-round results, failure attribution, source locations, and checks
 - [Style packs and previews](assets/style-packs/README.md)
 - [CI and checkers](misc/CI/README.md), [test project](misc/tests/README.md)
 - [Code style](misc/docs/Regulation/CODE-STYLE.md)

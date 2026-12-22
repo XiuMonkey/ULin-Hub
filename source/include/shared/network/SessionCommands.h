@@ -14,7 +14,7 @@
 
 namespace SessionCommands
 {
-	// 无参端点的 args：session/modelCatalog、agentPresets/list、llm/listProviders、
+	// 无参端点的 args：models/catalog、agentPresets/list、llm/listProviders、
 	// llm/listConfigurableProviders、settings/describe 等
 	inline QJsonObject emptyArgs()
 	{
@@ -303,12 +303,13 @@ namespace SessionCommands
 		return args;
 	}
 
-	// session/attachment -> args { request: { sessionId, attachmentId } }；回包 data 是 base64。
-	inline QJsonObject sessionAttachment(const QString& sessionId, const QString& attachmentId)
+	// session/attachment -> args { request: { sessionId, attachment: ImageAttachmentRef } }；
+	// 0.3.0 起不再接收扁平的 attachmentId；回包 data 是 base64。
+	inline QJsonObject sessionAttachment(const QString& sessionId, const QJsonObject& attachment)
 	{
 		QJsonObject request;
 		request.insert(QStringLiteral("sessionId"), sessionId);
-		request.insert(QStringLiteral("attachmentId"), attachmentId);
+		request.insert(QStringLiteral("attachment"), attachment);
 		QJsonObject args;
 		args.insert(QStringLiteral("request"), request);
 		return args;

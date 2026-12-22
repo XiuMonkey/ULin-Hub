@@ -43,6 +43,15 @@ QString compactJson(const QJsonValue& value)
 		return QString::fromUtf8(QJsonDocument(value.toArray()).toJson(QJsonDocument::Compact));
 	return QString();
 }
+
+// 结构升级过渡期：先按分支顺序线性检查全部步骤，后续改为按真实跳转路径校验。
+QVector<ChainStep> flattenedSteps(const IntentChain& chain)
+{
+	QVector<ChainStep> result;
+	for (const ChainBranch& branch : chain.branches)
+		result += branch.steps;
+	return result;
+}
 } // namespace
 
 QJsonValue UlinCoreScope::resolve(const QString& path, QString* error) const
@@ -396,7 +405,7 @@ bool validateIntentReferences(const Intent& intent, QString* error)
 	if (!check(intent.prompt, QSet<QString>()) || !check(intent.skill, QSet<QString>()))
 		return false;
 
-	for (const ChainStep& step : intent.chain.steps) {
+	for (const ChainStep& step : flattenedSteps(intent.chain)) {
 		if (step.id.trimmed().isEmpty()) {
 			setError(error, QStringLiteral("chain step id is empty"));
 			return false;
@@ -563,7 +572,7 @@ bool validateRuleDependent(const Intent& intent, const QJsonObject& rules, QStri
 		return false;
 	};
 
-	for (const ChainStep& step : intent.chain.steps) {
+	for (const ChainStep& step : flattenedSteps(intent.chain)) {
 		// output 的 template 是展示文本，不是传给 executor 的裸数据。
 		if (step.intent == QStringLiteral("output"))
 			continue;

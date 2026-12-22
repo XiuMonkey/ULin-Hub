@@ -29,7 +29,7 @@ import { homedir } from "node:os";
  * Config lives beside the session artifact as `ToolsFilterConfig.json`, so the
  * config file is the single source of truth for both the filter below and the
  * ULin Hub UI that writes it. The HTTP endpoint reads and writes that same file
- * because DSH exposes no `tools.*` RPC — without a scope, `ctx.tools.schemas()`
+ * because DSH exposes no `tools.*` RPC — without a scope, `ctx.tools.getAll()`
  * answers from the global layer, which in a preset-composed deployment (every
  * web profile) is empty.
  */
@@ -866,7 +866,7 @@ function registerEndpoint(ctx) {
           if (!sessionId) { sendJson(res, 400, { error: "missing session query param" }, origin); return; }
           try {
             const { scope, source, preset } = await resolveToolScope(ctx, sessionId);
-            const catalog = ctx.tools.schemas(scope);
+            const catalog = ctx.tools.getAll(scope);
             const directoryByTool = automaticDirectoryByTool(ctx, catalog);
             const stored = await readConfig(sessionId);
             const config = stored ?? compileDocument({});
@@ -944,7 +944,7 @@ function registerEndpoint(ctx) {
           try {
             const { scope, source } = await resolveToolScope(ctx, sessionId);
             if (source !== "global") {
-              const catalogNames = new Set(ctx.tools.schemas(scope).map((tool) => tool.name));
+              const catalogNames = new Set(ctx.tools.getAll(scope).map((tool) => tool.name));
               unknownTools = [...config.rules.keys()].filter((toolName) => !catalogNames.has(toolName));
             }
           } catch { /* the write already landed; the report is best-effort */ }
@@ -1086,7 +1086,7 @@ function discoveryToolDefinition(ctx) {
       const turn = currentTurnOf(ctx, agent);
       if (turn === undefined) throw new Error("gettools requires an open turn");
 
-      const catalog = ctx.tools.schemas(agent);
+      const catalog = ctx.tools.getAll(agent);
       const requested = typeof args?.directory === "string" ? args.directory.trim() : "all";
       if (requested.length === 0) {
         throw new Error('gettools directory must be "all" or a non-empty directory name');

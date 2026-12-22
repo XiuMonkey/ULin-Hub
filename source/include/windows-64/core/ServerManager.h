@@ -42,6 +42,10 @@ public:
 	// 出厂 settings.yaml：只在缺失时写；留空配置以使用服务端适配器自带的模型目录
 	static bool ensureFactorySettings(const QString& dshHome);
 
+	// 按给定的 preset 目录和 DSH 版本迁移 profile（旧行清理、Token Provider、managed presets）。
+	// 单独抽出来便于单元测试，不依赖 applicationDirPath。
+	static bool migrateProfileForDsh03(const QString& profileDir, const QString& presetDir, const QString& revision);
+
 signals:
 	void baseUrlReady(const QUrl& url);
 	void outputLine(const QString& line);

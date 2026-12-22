@@ -16,7 +16,7 @@ ULin Hub 是一个基于 Qt 6 的桌面 Agent 工作台。程序由外壳、扩�
 
 ### 外壳与内核的连接
 
-默认内核为 DeepSeek Harness。发布包内含 `node.exe` 与 `node_modules/@deepseek-ai/dsh`，两者不入版本库。`ServerManager` 启动该进程，探测端口，写入 harness profile。
+默认内核为 DeepSeek Harness。发布包内含 `node.exe` 与 `node_modules/@deepseek-ai/dsh`，两者不入版本库。当前内置 DSH 为 `0.3.0-rc.4`，Node 运行时为 `24.24.0`（DSH 0.3.0 要求 Node `^24.22.3 || >=26.13.1`）。`ServerManager` 启动该进程，探测端口，写入 harness profile。
 
 `ClientRuntime` 将 `ulincore` 注册为 Master Agent，与扩展注册的 Codex、WorkBuddy 位于同一张注册表。选中一个内核后，`session/prompt` 交由该内核处理。接管期间，`DshApiClient` 的 RPC 与数据流经 `VirtualApiHost`、`VirtualApiSink` 转交扩展。会话目录、消息列表、轨迹视图的代码与内核无关，切换内核时无需修改。
 
@@ -87,15 +87,15 @@ Windows 侧依据参数与返回值的描述，在运行时生成 x64 thunk 机�
 
 `ulincore` 为自研内核，不使用 DSH 会话协议。
 
-一次调用表示为 `Intent`，形态由非空字段决定。
+Planner 根据 `Intent` 定义和履行请求选择执行形态。用户通过 `/it` 履行已有 Intent 时，默认按表中顺序选取首个非空字段。
 
 | 字段 | 形态 | 行为 |
 |---|---|---|
-| `chain.steps` | Chain | 按步骤链执行 |
 | `executor` | Native | 调用本地执行器 |
-| `prompt` | Prompt | 交给模型 |
+| `chain.steps` | Chain | 按步骤链执行 |
+| `prompt` | PromptTurn | 交给模型 |
 
-Planner 选择路由，Runner 执行，`TurnInvoker` 驱动模型与工具的多步循环。
+Planner 选择路由，Runner 执行，`TurnFulfiller` 驱动模型与工具的多步循环。
 
 取消与新一轮使用 generation 代次号，旧回调整体失效。单轮设步数上限，结果超长时截断。
 
@@ -115,7 +115,7 @@ Planner 选择路由，Runner 执行，`TurnInvoker` 驱动模型与工具的多
 
 VT 解析由内嵌 libvterm 完成，共 9 个 C99 编译单元，无外部依赖。解析结果为单元格网格，交给 `TerminalVtModel`，由 `TerminalView.qml` 逐格绘制。宽字符续格、回滚行、256 色索引在 C++ 侧处理。
 
-数据来源为 DSH 的 `terminal/follow` 帧流。约束如下：
+数据来源为 DSH 的 `terminal/attach` 帧流。约束如下：
 
 - 首帧必须为 snapshot。
 - 待投队列上限 8 MB，超出时断开并重新取快照。
@@ -282,6 +282,7 @@ pwsh -File misc/CI/run-tests.ps1 -Filter TestTerminalVt     # 只跑一个类
 - [扩展（.ext）开发](misc/docs/Archive/EXTENSION_DEV.zh-CN.md)：包结构、`info.json5`、`regulation.json5`、工具注册
 - [UlinCore 架构与使用](misc/docs/ULINCORE-GUIDE.zh-CN.md)、[内核内嵌说明](source/src/shared/common/agent/ulincore/README.md)
 - [UlinCore 名词词典](misc/docs/Dictionary/ULINCORE-DICTIONARY.zh-CN.md)
+- [UlinCore 黑盒实测结果（2026-12-20）](misc/docs/ULINCORE-EVAL-RESULT-20261220.zh-CN.md)：43 轮结果、失败归因、源码落点与检查建议
 - [风格包说明与预览](assets/style-packs/README.md)
 - [CI 与检查器](misc/CI/README.md)、[测试工程](misc/tests/README.md)
 - [代码规范](misc/docs/Regulation/CODE-STYLE.md)

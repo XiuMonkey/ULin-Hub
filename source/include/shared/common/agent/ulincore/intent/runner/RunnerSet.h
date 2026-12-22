@@ -1,9 +1,11 @@
 #pragma once
 
 #include "common/agent/ulincore/intent/Intent.h"
-#include "common/agent/ulincore/intent/IntentInvocation.h"
+#include "common/agent/ulincore/intent/IntentFulfilmentRequest.h"
 #include "common/agent/ulincore/intent/resolve/Binding.h"
-#include "common/agent/ulincore/intent/runner/CallScheduler.h"
+#include "common/agent/ulincore/intent/runner/FulfilmentScheduler.h"
+#include "common/agent/ulincore/intent/resolve/IntentPlanner.h"
+#include "common/agent/ulincore/model/Model.h"
 
 #include <QMetaObject>
 #include <QString>
@@ -14,14 +16,13 @@ class QEventLoop;
 namespace UlinCore
 {
 class UlinCoreKernel;
-struct ExecutionPlan;
 
 // Runner 声明汇总；实现分散在 intent/runner/*.cpp。
 class UlinCoreModelRunner
 {
 public:
 	explicit UlinCoreModelRunner(UlinCoreKernel* kernel) : m_kernel(kernel) {}
-	void prompt(const QString& rawText, const QString& promptText);
+	void prompt(const QString& promptText);
 	void definition(const QString& rawText, const QJsonObject& definition);
 	void fail(const QString& error);
 
@@ -33,21 +34,21 @@ class UlinCoreGenerationRunner
 {
 public:
 	explicit UlinCoreGenerationRunner(UlinCoreKernel* kernel) : m_kernel(kernel) {}
-	void run(const IntentInvocation& invocation);
-	void finishGeneratedTurn(const QString& rawText, const QString& text);
+	void run(const IntentFulfilmentRequest& fulfilment);
 	QString finishPendingGeneration(bool ok);
 
 private:
-	friend class UlinCoreTurnInvoker;
+	friend class UlinCoreTurnFulfiller;
 
-	void runGeneration(const IntentInvocation& invocation);
-	void runAgentAuthoring(const IntentInvocation& invocation);
-	void runRawAuthoring(const IntentInvocation& invocation, const QString& feedback, int attempt);
-	void beginRawExecution(const IntentInvocation& invocation, const Intent& intent, const QJsonObject& args, const QString& rawText, int attempt);
-	void finishRawExecution(const IntentInvocation& invocation, int attempt, const QString& error);
+	void runGeneration(const IntentFulfilmentRequest& fulfilment);
+	void startAuthoring(int generation, const ModelRequest& request, const ModelCallbacks& callbacks);
+	void runAgentAuthoring(const IntentFulfilmentRequest& fulfilment);
+	void runRawAuthoring(const IntentFulfilmentRequest& fulfilment, const QString& feedback, int attempt);
+	void beginRawExecution(const IntentFulfilmentRequest& fulfilment, const Intent& intent, const QJsonObject& args, const QString& rawText, int attempt);
+	bool storeGenerated(const Intent& intent, bool persist);
 	void executeAuthoredIntent(const Intent& intent, const QJsonObject& args,
 		const QString& rawText);
-	void runSkillAuthoring(const IntentInvocation& invocation);
+	void runSkillAuthoring(const IntentFulfilmentRequest& fulfilment);
 
 	UlinCoreKernel* m_kernel = nullptr;
 
@@ -65,15 +66,13 @@ private:
 	int m_generationWorkSteps = 0;
 	int m_generationStepCounter = 0;
 	QList<IntentCall> m_generationCalls;
-	bool m_rawAwaitingResult = false;
-	QMetaObject::Connection m_rawTurnConnection;
 };
 
 class UlinCoreDefinitionRunner
 {
 public:
 	explicit UlinCoreDefinitionRunner(UlinCoreKernel* kernel) : m_kernel(kernel) {}
-	void add(const Intent& intent, bool persist);
+	bool add(const Intent& intent, const IntentFulfilmentRequest& fulfilment);
 
 private:
 	UlinCoreKernel* m_kernel = nullptr;
@@ -83,22 +82,22 @@ class UlinCoreShapeRunner
 {public:
 	UlinCoreShapeRunner(UlinCoreKernel* kernel, UlinCoreNativeRegistry* registry, int threads);
 	void run(const ExecutionPlan& plan, const Intent& intent,
-		const IntentInvocation& invocation);
+		const IntentFulfilmentRequest& fulfilment);
 
-	void execute(const Intent& intent, const QJsonObject& arguments,
-		const ExecutorContext& context,
-		UlinCoreCallScheduler::IntentResolver resolver,
-		UlinCoreCallScheduler::VariableFiller filler,
-		UlinCoreCallScheduler::Completion completion);
+	void executeTool(const ExecutionPlan& plan, const Intent& intent, const QJsonObject& arguments,
+		FulfilmentSource source, UlinCoreFulfilmentScheduler::Completion completion);
+	void execute(const Intent& intent, const QJsonObject& arguments, const ExecutorContext& context,
+		FulfilmentSource source,
+		UlinCoreFulfilmentScheduler::Completion completion);
 	void setThreadCount(int threads);
 	void clear();
 
 private:
 	UlinCoreKernel* m_kernel = nullptr;
-	UlinCoreCallScheduler m_scheduler;
+	UlinCoreFulfilmentScheduler m_scheduler;
 };
 
-// /it 直接执行：开回合、跑一次 Intent、收结果、结束回合。
+// /it 直接执行：跑一次 Intent，收结果并交给回合统一收尾。
 class UlinCoreDirectExecutionRunner
 {
 public:
@@ -122,22 +121,20 @@ public:
 	void cancel();
 
 private:
-	void startFillStep(int generation);
-	void handleFillComplete(int generation, const QList<IntentCall>& calls);
-	void finishFillSuccess();
-	void finishFillFailure(const QString& error);
+	void startFillStep();
+	void handleFillComplete(const QList<IntentCall>& calls, const QString& text);
+	void investigate(const QList<IntentCall>& calls, int index);
+	void finish(const QString& error, const QJsonValue& value = {});
+	bool active(quint64 round) const;
 
 	UlinCoreKernel* m_kernel = nullptr;
-	bool m_fillPending = false;
-	QJsonArray m_fillRequests;
-	QJsonObject m_fillEvidence;
-	QJsonObject m_fillValues;
-	QString m_fillReminder;
+	ModelRequest m_request;
+	QJsonObject m_target;
 	QJsonValue m_fillBlockingValue;
 	QString m_fillBlockingError;
 	QEventLoop* m_fillLoop = nullptr;
-	int m_fillRounds = 0;
-	int m_fillIdleRounds = 0;
+	int m_generation = 0;
+	quint64 m_round = 0;
 };
 
 struct UlinCoreRunnerSet

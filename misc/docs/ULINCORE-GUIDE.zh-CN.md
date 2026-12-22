@@ -1,33 +1,22 @@
 # ULinCore 架构与使用指南
 
-> 本指南解释 ULinCore 的分层、调用链和扩展点；名词定义见 `Dictionary/ULINCORE-DICTIONARY.zh-CN.md`。
+> 本指南介绍 ULinCore 的分层、意图履行流程和扩展点。术语见[词典](Dictionary/ULINCORE-DICTIONARY.zh-CN.md)。
 > 当前代码状态：Kernel 只保留装配、Store、信号与生命周期；模型回合、形态执行、渲染、填充、生成由 `intent/runner/` 承担，Native / Chain 语义执行由 `intent/IntentRunner` 承担。
 
 ---
 
 ## 1. 心智模型
 
-先把四个东西分开：
-
 | 名字 | 含义 |
 |---|---|
 | `Intent` | 能力定义：prompt / skill / executor / chain |
-| `IntentInvocation` | 一次调用的归一化请求 |
-| `IntentCall` | `types/Types.h` 的结构体：模型侧一次工具调用；TurnInvoker 会转成 IntentInvocation |
-| `IntentResult` | 一次执行的结果 |
+| `IntentFulfilmentRequest` | 归一化的履行请求 |
+| `IntentCall` | 模型侧的一次工具调用记录 |
+| `IntentResult` | 一次 Intent 履行的结果 |
 
-`IntentCall` 只存在于模型边界；用户 `/it` 和链步骤直接构造 `IntentInvocation`。
+用户输入由 `IntentFulfilmentParser` 解析为 `IntentFulfilmentRequest`。`Planner::plan` 生成顶层 `FulfilmentPlan`，由 `Planner::dispatch` 按 `DispatchRoute` 分派。
 
-一次调用只做三件事：
-
-```text
-谁发起（Invoker）
-  → 问 Planner：这次怎么走
-  → 按计划调 Runner 执行
-  → 结果回到发起者消化
-```
-
-Planner 决定顶层 DispatchRoute；Runner 仍做步骤级分支（如 Native/Chain、复核跳过）和 planCall 校验。
+模型工具调用和链步骤在确定目标 Intent 后，由 `TurnFulfiller` 或 `IntentRunner` 构造履行请求。`Planner::planFulfilment` 按来源校验请求，返回 `ExecutionPlan`。
 
 ---
 
@@ -48,16 +37,16 @@ ulincore/
     BuiltinIntents.{h,cpp}    内置 Intent（含 terminal）
   intent/
     Intent.{h,cpp}            能力定义
-    IntentInvocation.h        调用请求（纯头文件）
+    IntentFulfilmentRequest.h 履行请求（纯头文件）
     IntentRunner.{h,cpp}      执行 Native / Chain
     IntentStore.{h,cpp}       定义持久化
     resolve/
-      InvocationParser.{h,cpp}  /it 文本 → IntentInvocation
-      IntentPlanner.{h,cpp}     plan / dispatch / planCall
+      FulfilmentParser.{h,cpp}  /it 文本 → IntentFulfilmentRequest
+      IntentPlanner.{h,cpp}     plan / dispatch / planFulfilment
       Binding.{h,cpp}           参数、$ref、模板
     runner/
-      TurnInvoker.{h,cpp}       模型回合与工具循环
-      CallScheduler.{h,cpp}     线程池调度
+      TurnFulfiller.{h,cpp}     模型回合与工具循环
+      FulfilmentScheduler.{h,cpp} 线程池调度
       ContentRunner.{h,cpp}     渲染 prompt / skill
       FillerRunner.{h,cpp}      跨线程 filler 适配
       RunnerSet.h               ShapeRunner / DirectExecutionRunner / FillRunner /
@@ -91,10 +80,10 @@ ulincore/
 | `Kernel` | 装配、run/cancel、Store、Session、Journal、信号 | 模型循环、工具执行、渲染、填充、生成 |
 | `IntentPlanner` | 路由、形态、内容选择 | 执行、落盘、会话 |
 | `IntentRunner` | Native / Chain 语义执行 | 解析输入、起模型回合 |
-| `CallScheduler` | 把 `IntentRunner` 放到线程池 | 决策、解析 |
-| `TurnInvoker` | 模型回合、工具循环、回合状态 | 生成固化、填充、渲染 |
+| `FulfilmentScheduler` | 把 `IntentRunner` 放到线程池 | 决策、解析 |
+| `TurnFulfiller` | 模型回合、工具循环、回合状态 | 生成固化、填充、渲染 |
 | `ShapeRunner` | 按 shape 调具体执行者 | 决定 shape |
-| `DirectExecutionRunner` | `/it` 直接执行的回合生命周期 | 模型 tool call |
+| `DirectExecutionRunner` | `/it` 直接执行与结果回传 | 模型 tool call |
 | `ContentRunner` | 渲染 prompt / skill / 模板 | 执行 Native |
 | `FillRunner` | 变量填充回合与状态 | 执行 Intent |
 | `GenerationRunner` | 生成、作者化、固化 | 普通对话循环 |
@@ -106,27 +95,24 @@ ulincore/
 
 ```text
 Kernel::run(text)
-  → InvocationParser::parse(text) → IntentInvocation
-  → Planner::dispatch(invocation, runners)
+  → TurnFulfiller::beginTurn(text)
+  → IntentFulfilmentParser::parse(text) → IntentFulfilmentRequest
+  → Planner::dispatch(fulfilment, runners)
 ```
 
-`Planner::dispatch` 先 `plan()`，再按 `DispatchRoute` 调 runner：
+`Planner::dispatch` 先通过 `plan(fulfilment)` 取得履行计划，再按 `DispatchRoute` 分派。
 
 | route | 去向 |
 |---|---|
-| `Error` | `ModelRunner::fail` → `errorOccurred` |
-| `Prompt` | `ModelRunner::prompt` → `TurnInvoker::runPromptText` |
-| `DefinitionOnly` | `DefinitionRunner::add` |
+| `Error` | `ModelRunner::fail` → `TurnFulfiller::fail` |
+| `Prompt` | `ModelRunner::prompt` → `TurnFulfiller::runPromptText` |
+| `DefinitionQuery` | `ModelRunner::definition` → `TurnFulfiller::respond` |
+| `DefinitionOnly` | `DefinitionRunner::add` → `TurnFulfiller::respond` |
 | `DefinitionAndExecute` | `DefinitionRunner::add` → `ShapeRunner::run` |
 | `Generation` | `GenerationRunner::run` |
 | `Execution` | `ShapeRunner::run` |
 
-`Planner::plan` 会做：
-
-1. `InvocationParser` 已给的结构；
-2. 标签、caller、generationMode、definition 冲突校验；
-3. 查 `IntentStore`；
-4. 产出 `InvocationPlan { route, intent, execution, error }`。
+对 Intent 履行请求，`Planner::plan` 通过 `validateFulfilment` 校验标签、`caller`、生成模式和内联定义，按需查询 `IntentStore`。`FulfilmentPlan` 中的 `definition` 保存查询结果，`execution` 保存执行计划。
 
 ---
 
@@ -136,11 +122,11 @@ Kernel::run(text)
 
 | shape | 执行 |
 |---|---|
-| `Content` | `ContentRunner::renderContent` → `GenerationRunner::finishGeneratedTurn` |
-| `PromptTurn` | `ShapeRunner` 拼文本 → `TurnInvoker::runPromptText` |
+| `Content` | `ContentRunner::renderContent` → `TurnFulfiller::respond` |
+| `PromptTurn` | `ShapeRunner` 拼文本 → `TurnFulfiller::runPromptText` |
 | `Native` | `DirectExecutionRunner::run` |
 | `Chain` | `DirectExecutionRunner::run` |
-| `Empty` | `TurnInvoker::runEmpty` |
+| `Empty` | `TurnFulfiller::runEmpty` |
 | `None` | 报错 |
 
 `ContentPick` 决定取哪几段：
@@ -149,15 +135,19 @@ Kernel::run(text)
 Prompt / Skill / PromptAndSkill / ExternalPromptAndSkill / None
 ```
 
-`ContentPick` 由 `ShapeRunner` / `TurnInvoker` 读取；`ContentRunner` 只接收 `asSkill` / `withSkill` 两个布尔并渲染单段。PromptTurn 的 `prompt + "\n\n[Skill]\n" + skill` 拼接在 `ShapeRunner`。
+`ContentPick` 由 `ShapeRunner` / `TurnFulfiller` 读取；`ContentRunner` 只接收 `asSkill` / `withSkill` 两个布尔并渲染单段。PromptTurn 的 `prompt + "\n\n[Skill]\n" + skill` 拼接在 `ShapeRunner`。
 
-用户侧和模型侧的区别由 `planExecution` 按 `invocation.caller` 判定；`CallSource` 只用于 `planCall` 的来源校验。复核步骤由 `IntentRunner.cpp` 内的 `isReviewStep(...)` 自由函数判断，条件是 `target.name == "null"`、tags 含 `asPrompt` / `asSkill` / `withSkill`，或目标只有 prompt / skill 且无 native / chain。
+用户侧和模型侧的区别由 `planExecution` 按 `fulfilment.caller` 判定；内核指定 `FulfilmentSource`，用于 `planFulfilment` 校验身份和权限，执行调查链时据此禁用递归填充。复核步骤由 `Intent.cpp` 内的 `isReviewStep(...)` 自由函数判断，条件是 `target.name == "null"`、tags 含 `asPrompt` / `asSkill` / `withSkill`，或目标只有 prompt / skill 且无 native / chain。
 
 ---
 
 ## 5. 模型回合与工具循环
 
-`TurnInvoker` 持有回合状态：
+`Kernel::run` 在解析前通过 `TurnFulfiller::beginTurn` 建立顶层回合。已接受的请求只产生一对 `turn/start` 和 `turn/end`。仅保存、查询、参数错误和取消也通过 `finishTurn` 收尾。嵌套工具失败先向模型回传错误，`rawGen` 内部纠错沿用同一回合并累计用量。并发请求在开启新回合前被拒绝。
+
+显式请求 `save` 时，内核先将更新后的定义副本写入配置的意图库，提交成功后才替换内存定义。未配置路径或写盘失败会回传错误，保留原定义，并停止依赖本次保存的后续执行。不带 `save` 时仅更新内存。
+
+`TurnFulfiller` 持有以下回合状态。
 
 ```text
 running / cancelled / generation / turnId / steps
@@ -167,13 +157,11 @@ pendingText / pendingThinking / toolError* / turnUsage
 ### 5.1 起一步
 
 ```text
-TurnInvoker::runPromptText
+TurnFulfiller::runPromptText
   → Session 追加用户消息
-  → 重置回合状态
-  → journal turn/start
   → startStep
 
-TurnInvoker::startStep
+TurnFulfiller::startStep
   → PromptBuilder::buildSystemPrompt
   → 过滤孤立 IntentResponse
   → tools = executableIntentSchemas
@@ -184,33 +172,35 @@ TurnInvoker::startStep
 
 ```text
 onComplete
-  → TurnInvoker::handleComplete
+  → TurnFulfiller::handleComplete
       ├ 记录 assistant 消息 + usage
       ├ 无 calls → finishTurn
-      └ 有 calls → callIntent(0)
+      └ 有 calls → fulfilIntent(generation, calls, 0)
 ```
 
 ### 5.3 逐个执行工具
 
 ```text
-TurnInvoker::callIntent(i)
+TurnFulfiller::fulfilIntent(generation, calls, index)
+  ├ 统一工具 intent 的 getDef → 校验并返回定义
   ├ 校验 tags / caller / generation
   ├ 生成期记账：stepId / output 检查 → 临时 defConst → constraints → resolveArguments
   ├ 解析目标 Intent（内联或 Store）
   ├ null → 提前成功
-  ├ 构造 IntentInvocation
-  ├ Planner::planCall
-  ├ Content      → ContentRunner
-  ├ Native/Chain → ShapeRunner::execute
-  └ Empty        → 成功空结果
+  ├ 构造 IntentFulfilmentRequest
+  ├ Planner::planFulfilment → ExecutionPlan
+  └ ShapeRunner::executeTool
+      ├ Content      → ContentRunner
+      ├ Native/Chain → ShapeRunner::execute
+      └ Empty        → 成功空结果
 
-TurnInvoker::completeIntentCall
+TurnFulfiller::completeIntentFulfilment
   ├ 截断结果
   ├ 生成期 scope / defVar
   ├ 写 IntentResponse
   ├ journal / emit
   ├ 失败计数
-  └ 下一个 call 或 startStep
+  └ 下一次工具调用或 startStep
 ```
 
 工具结果以结构化 envelope 回给模型：
@@ -219,25 +209,29 @@ TurnInvoker::completeIntentCall
 { "ok": true, "data": { }, "error": null }
 ```
 
-`CallScheduler` 只负责把 `IntentRunner` 放到线程池；完成回调在 worker 线程触发，由发起方切回主线程。
+`FulfilmentScheduler` 只负责把 `IntentRunner` 放到线程池；完成回调在 worker 线程触发，由发起方切回主线程。
 
 ---
 
 ## 6. 链执行与变量填充
 
-`IntentRunner` 执行一棵链：
+`IntentRunner::fulfil` 负责履行 Native 或 Chain 形态的 Intent。
+
+当前 `IntentChain` 持有 `QVector<ChainBranch> branches`，每个 `ChainBranch` 再持有最终的
+`QVector<ChainStep> steps`；`chain[0]` 是入口分支。JSON 对应 `chain: [[step, ...], ...]`。
+执行器当前只走入口分支，跨分支跳转（`onFalse`）仍待实现。
 
 ```text
-IntentRunner::call
+IntentRunner::fulfil
   ├ Native → NativeRegistry → NativeExecutor
-  └ Chain  → 遍历 steps
+  └ Chain  → 从 branches[0] 进入，遍历入口分支的 steps
        ├ applyStepConstants（defConst）
        ├ metadata.constraints 全部成立才继续
        ├ 复核步骤？应用 defVar 后跳过执行
-       ├ Planner::planCall（只校验错误，shape 未使用）
+       ├ Planner::planFulfilment（只校验错误，shape 未使用）
        ├ referencesStep 检查
        ├ resolveArguments（$ref）
-       ├ nested.call（Native / Chain）
+       ├ nested.fulfil（Native / Chain）
        └ applyStepVariables（defVar）
 ```
 
@@ -251,22 +245,18 @@ IntentRunner
   → FillerRunner::fill
       ├ Kernel 线程：FillRunner::runFillBlocking
       └ worker 线程：BlockingQueuedConnection 切回 Kernel
-  → FillRunner 在当前 Turn 内直接 model->start
-      → QEventLoop 同步等待
-      → 模型只允许发 null IntentCall
-      → metadata.caller = "filler"
-      → metadata.defVar = [{ name, value }]
-  → 值回到本次变量池
+  → FillRunner 在当前 Turn 内等待模型，使用当前变量独立的消息列表
+      ├ 按需调查 → Planner 鉴权 → ShapeRunner 执行 → 结果回到填充上下文
+      └ 单独调用 null → 校验 caller、目标名称、value 和类型
+  → 值回到本次变量池，原链继续
 ```
 
-其它缺值直接报错。模型 tool call 路径的 filler 为空，只把 `_fillRequests` 回传给模型，不在本步填充。
+用户通过 `/it`、Agent 通过工具请求履行链式 Intent 时，都可以触发填充。其它缺值直接报错。等待时工作线程让出线程池额度，单线程配置也能执行调查工具。
 
-约束：
-
-- 只填当前目标；
-- 最多 32 轮；
-- 连续 2 轮没有产出会追加提醒；
-- 填充结果不落盘。
+- 优先使用已有输入、常量、步骤结果与变量。需要调查时可以直接调用工具或使用统一 `intent` 入口。允许会话可见的 `read_file`、`list_dir`、`search_text`、`web_search`、纯内容 Intent 与符合权限的只读链。`js` 计算沿用 `allowShell` 开关，`output` 仅供链内使用。
+- 按执行器和链依赖检查权限。禁止写入、终端、`ask`、定义或保存 Intent、使用标签和递归填充。调查记录不加入外层对话或生成链。
+- 最终必须单独调用 `null`。例如填充布尔变量 `found` 时，参数为 `{"__ulincore_meta":{"caller":"filler","defVar":[{"name":"found","value":false}]}}`。即使值为 `false`、`0` 或空字符串，也必须显式提供 `value`。
+- 纯文本、错误目标、类型不符或混合提交会得到纠错反馈。每个变量最多请求模型 32 轮，同时受原回合剩余步数限制。取消或超限时填充失败，不能把未赋值当作成功。填充值只进入本次变量池。
 
 ---
 
@@ -278,9 +268,9 @@ IntentRunner
 
 | generationMode | 行为 |
 |---|---|
-| `snapshot` | 直接按模型给出的调用固化 |
+| `snapshot` | 按模型成功完成的工具调用固化步骤 |
 | `ruleDependent` | 允许规则对象，要求 output 引用 steps / variables |
-| `agentDependent` | 先用工具工作并捕获调用，再固定成 Intent；`rawGen` 才走纯 authoring；`generateOnly` 只落库 |
+| `agentDependent` | 先捕获成功的工具调用，再固化为 Intent；`rawGen` 才走纯 authoring；`generateOnly` 只落库 |
 
 ### 7.2 生成回合
 
@@ -290,21 +280,21 @@ GenerationRunner::run
   │     → runSkillAuthoring
   │     → 模型写 skill 文本
   │     → addIntent
-  │     → generateOnly ? finishGeneratedTurn : runPromptText
+  │     → generateOnly ? TurnFulfiller::respond : runPromptText
 ├ agentDependent → 工具工作 → finishPendingGeneration（固定 Intent）
 ├ agentDependent + rawGen → runAgentAuthoring（纯 authoring）
   │     → 模型返回 Intent JSON
   │     → parseIntentJson / 校验
   │     → addIntent
-  │     → generateOnly ? finishGeneratedTurn : executeAuthoredIntent
-  ├ generateOnly（带 prompt、不能带 definition）→ addIntent → finishGeneratedTurn
-  └ 默认 → 设置 generationPending → TurnInvoker::runPromptText
+  │     → generateOnly ? TurnFulfiller::respond : executeAuthoredIntent
+  ├ generateOnly（带 prompt、不能带 definition）→ addIntent → TurnFulfiller::respond
+  └ 默认 → 设置 generationPending → TurnFulfiller::runPromptText
 ```
 
 ### 7.3 固化
 
 ```text
-TurnInvoker::finishTurn
+TurnFulfiller::finishTurn
   → GenerationRunner::finishPendingGeneration(ok)
       ├ 把 calls 转成 ChainStep
       ├ 非 snapshot：参数化成 $ref + 补 defConst
@@ -328,19 +318,19 @@ snapshot 原样保留 arguments，不参数化、不补 defConst；output 检查
 
 #### tags
 
-- 含义：一次调用或一个链步骤的修饰标签数组。
+- 含义：一次履行或一个链步骤的修饰标签数组。
 - 依赖于：取值属于标签词表；同一标签最多出现一次。
 - 冲突项：未知标签、重复标签。
 
 #### caller
 
-- 含义：调用方标记，取值为 `user`、`agent`、`chain`、`filler`。
-- 依赖于：同一次调用只能取一个值。
+- 含义：请求发起方标记，取值为 `user`、`agent`、`chain`、`filler`。
+- 依赖于：同一次履行只能取一个值。
 - 冲突项：无（具体取值的限制见 8.4）。
 
 #### Intent
 
-- 含义：定义型调用的内联 Intent 定义。
+- 含义：定义型履行请求的内联 Intent 定义。
 - 依赖于：定义型。
 - 冲突项：执行型（asPrompt / asSkill / withSkill）；生成型（generationMode / generationRules / generateOnly / genSkill / agentDependent）；外置 prompt / skill；caller=chain。
 
@@ -358,25 +348,25 @@ snapshot 原样保留 arguments，不参数化、不补 defConst；output 检查
 
 #### prompt（外置）
 
-- 含义：本次调用临时覆盖目标 prompt 的模板。
+- 含义：本次履行请求临时覆盖目标 prompt 的模板。
 - 依赖于：无。
 - 冲突项：asPrompt、withSkill、`Intent`、caller=agent、caller=chain。
 
 #### skill（外置）
 
-- 含义：本次调用临时覆盖目标 skill 的模板。
+- 含义：本次履行请求临时覆盖目标 skill 的模板。
 - 依赖于：无。
 - 冲突项：asPrompt（除非同时有 withSkill）、genSkill、`Intent`、caller=agent、caller=chain。
 
 #### defConst
 
-- 含义：链步骤或生成期调用中的常量数组。
+- 含义：链步骤或生成期工具调用中的常量数组。
 - 依赖于：无。
 - 冲突项：无（name/value/forceConst 的取值约束见词条含义）。
 
 #### defVar
 
-- 含义：链步骤或生成期调用中的变量数组。
+- 含义：链步骤或生成期工具调用中的变量数组。填充时仅用于 `null` 提交当前目标的 `name`、`value`。
 - 依赖于：无。
 - 冲突项：无（name/source/description 的取值约束见词条含义）。
 
@@ -388,7 +378,7 @@ snapshot 原样保留 arguments，不参数化、不补 defConst；output 检查
 
 ### 8.1.2 步骤约束 constraints
 
-生成时，只在前提变化会改变动作选择时给该动作加约束。独立工具和统一工具都使用 `__ulincore_meta.constraints`，保存时原样写入 `chain.steps[i].metadata.constraints`。例如，先读取日志，仅在发现 ERROR 后搜索上下文。
+生成时，只在前提变化会改变动作选择时给该动作加约束。独立工具和统一工具都使用 `__ulincore_meta.constraints`，保存时原样写入入口分支的 `chain[0][i].metadata.constraints`。例如，先读取日志，仅在发现 ERROR 后搜索上下文。
 
 ```json
 {
@@ -406,20 +396,25 @@ snapshot 原样保留 arguments，不参数化、不补 defConst；output 检查
 
 - 省略数组或传空数组均无条件。每项必须有一个 `when` 比较对象，业务依据难以看出时才在同一项加 `because` 字符串。理由不参与判断。
 - 两侧可用字面量或引用。支持 `== != contains > < >= <=`。本步 `defConst`、输入和之前产生的变量、步骤结果可用。本步的结果和变量尚不可用。复核步骤不产生可引用的结果。
-- 先校验整个数组的结构，再按顺序求值，全部成立才执行。生成时未命中会将原因反馈给当前 Agent，失败调用及其常量不进入链。复用时未命中会停止，返回步骤、约束下标和该项理由。引用缺失、操作数类型错误单独报告。
+- 先校验整个数组的结构，再按顺序求值，全部成立才执行。生成时未命中会将原因反馈给当前 Agent，失败的工具调用及其常量不进入链。复用时未命中会停止，返回步骤、约束下标和该项理由。引用缺失、操作数类型错误单独报告。
 - 旧步骤外层 `constraints.when` 数组在读取时迁移。单条件继承原理由，整组说明保留在 `metadata.legacyBecause`。内外两处同时声明约束时校验失败。
 
 ### 8.2 Intent 模式
 
 ULinCore 顶层只有三种 Intent 模式，不单独立词条：
 
-- **定义型**：调用带内联 `Intent` 定义。`DefinitionOnly` 只落库；`DefinitionAndExecute` 落库后继续执行。
+- **定义型**：履行请求带内联 `Intent` 定义。`DefinitionOnly` 只落库；`DefinitionAndExecute` 落库后继续执行。
 - **生成型**：目标名字不存在，由 GenerationRunner 生成。`generationMode`、`generateOnly`、`genSkill` 属于这一类。
-- **执行型**：目标已存在，由 ShapeRunner 执行。`asPrompt`、`asSkill`、`withSkill` 属于这一类。
+- **执行型**：目标已存在。`getDef` 只查询定义，其余请求由 `ShapeRunner` 按执行计划处理。
 
-对应入口 `DispatchRoute` 的 `DefinitionOnly` / `DefinitionAndExecute`、`Generation`、`Execution`。执行型内部的 Content / PromptTurn / Native / Chain / Empty 是 `ExecutionShape`，这里不展开为词条。
+对应入口 `DispatchRoute` 的 `DefinitionOnly` / `DefinitionAndExecute`、`Generation`、`DefinitionQuery` / `Execution`。执行型内部的 Content / PromptTurn / Native / Chain / Empty 是 `ExecutionShape`，这里不展开为词条。
 
 ### 8.3 标签
+
+#### getDef
+
+- `tags: ["getDef"]` 只返回已有 Intent 的定义，不执行目标。目标不存在时返回错误。
+- 元数据除 `tags` 外只允许可选的 `caller`。通过统一工具 `intent` 查询时，`arguments` 必须为空对象。
 
 #### asPrompt
 
@@ -468,7 +463,7 @@ ULinCore 顶层只有三种 Intent 模式，不单独立词条：
 - 含义：`agentDependent` 下跳过工具工作，改为纯思考 authoring。
 - 依赖于：`generationMode=agentDependent`。
 - 冲突项：asPrompt / asSkill / withSkill；Intent 定义；defineOnly。
-- 行为：不带 generateOnly 时 authoring → 调用 → 失败迭代；带 generateOnly 时只做初始生成。
+- 行为：默认执行新生成的 Intent，失败时迭代。带 `generateOnly` 时只生成，不执行、不迭代。
 ### 8.4 caller
 
 #### user
@@ -491,8 +486,8 @@ ULinCore 顶层只有三种 Intent 模式，不单独立词条：
 
 #### filler
 
-- 含义：变量填充回合。
-- 依赖于：无。
+- 含义：内核启动的变量填充回合。调查时可省略 `caller`，提交时必须指定 `caller="filler"`。
+- 依赖于：当前链中的推理变量，见第 6.1 节。
 - 冲突项：与 `user` / `agent` / `chain` 互斥。
 
 ## 9. 状态与持久化
@@ -502,9 +497,9 @@ ULinCore 顶层只有三种 Intent 模式，不单独立词条：
 | 状态 | 归属 |
 |---|---|
 | Store / Session / Journal / Model / Options | `Kernel` |
-| 回合：running / cancelled / generation / turnId / steps / usage / pending / toolError | `TurnInvoker` |
+| 回合：running / cancelled / generation / turnId / steps / usage / pending / toolError | `TurnFulfiller` |
 | 生成：pending / name / prompt / skill / rules / scope / calls / stepCounter 等 | `GenerationRunner` |
-| 填充：requests / values / loop / rounds / blocking | `FillRunner` |
+| 填充：当前目标 / 调查上下文 / 等待循环 / 轮次 / 赋值结果 | `FillRunner` |
 
 ### 9.2 本地数据
 
@@ -608,8 +603,8 @@ void cancel();
 
 检查：
 
-- `CallScheduler` 是否还在跑；
-- `TurnInvoker::completeIntentCall` 的代次号是否失效；
+- `FulfilmentScheduler` 是否还在跑；
+- `TurnFulfiller::completeIntentFulfilment` 的代次号是否失效；
 - `cancel()` 是否已经清掉排队任务。
 
 ### 生成没有落盘
@@ -622,7 +617,7 @@ void cancel();
 
 ### 取消后还有旧输出
 
-回合用 `generation` 代次号隔离；旧回调应被丢弃。检查是否绕过 `TurnInvoker` 直接发信号。
+回合用 `generation` 代次号隔离；旧回调应被丢弃。检查是否绕过 `TurnFulfiller` 直接发信号。
 
 ### 日志
 

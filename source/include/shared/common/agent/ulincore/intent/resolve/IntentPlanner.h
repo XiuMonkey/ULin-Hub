@@ -1,9 +1,10 @@
 #pragma once
 
 #include "common/agent/ulincore/intent/Intent.h"
-#include "common/agent/ulincore/intent/IntentInvocation.h"
+#include "common/agent/ulincore/intent/IntentFulfilmentRequest.h"
 
 #include <QJsonObject>
+#include <QSet>
 
 namespace UlinCore
 {
@@ -29,7 +30,7 @@ enum class ExecutionShape
 	Content,     // 只把 prompt/skill 当内容返回（Agent 读取）
 	PromptTurn,  // 拼出文本，起一轮模型回合
 	Native,      // 走原生执行器
-	Chain,       // 走调用链
+	Chain,       // 走履行链
 	Empty        // 没有可执行体，走空回合
 };
 
@@ -50,7 +51,7 @@ struct ExecutionPlan
 	QString error;
 };
 
-struct InvocationPlan
+struct FulfilmentPlan
 {
 	DispatchRoute route = DispatchRoute::Error;
 	Intent intent;          // Execution / DefinitionAndExecute 的目标
@@ -59,12 +60,13 @@ struct InvocationPlan
 	QString error;
 };
 
-// 调用来源：决定允许的路由与信任级别。
-enum class CallSource
+// 履行请求来源：决定允许的路由与信任级别。
+enum class FulfilmentSource
 {
 	UserText,
 	Agent,
-	Chain
+	Chain,
+	Filler
 };
 
 // 只做策略判定，不执行、不落盘、不碰会话。
@@ -72,28 +74,35 @@ enum class CallSource
 class UlinCoreIntentPlanner
 {
 public:
-	explicit UlinCoreIntentPlanner(const UlinCoreIntentStore* store);
+	explicit UlinCoreIntentPlanner(const UlinCoreIntentStore* store,
+		const QSet<QString>& hidden = {}, bool allowJs = false);
 
-	InvocationPlan plan(const IntentInvocation& invocation) const;
+	// 调查工具清单与实际履行共用同一套权限判定。
+	bool canInvestigate(const Intent& intent) const;
+
+	FulfilmentPlan plan(const IntentFulfilmentRequest& fulfilment) const;
 
 	// 入口：按计划调 runner 模块。
-	void dispatch(const IntentInvocation& invocation, const UlinCoreRunnerSet& runners);
+	void dispatch(const IntentFulfilmentRequest& fulfilment, const UlinCoreRunnerSet& runners);
 
-	// 目标 Intent 已解析的调用（模型 tool call / 链步骤）。
-	// 不查 Store，可在工作线程调用。
-	ExecutionPlan planCall(const IntentInvocation& invocation, const Intent& target,
-		CallSource source) const;
+	// 目标 Intent 已解析的履行请求（模型 tool call / 链步骤）。
+	// Filler 在内核线程检查链依赖，普通 Agent 与链步骤只检查目标和元数据。
+	ExecutionPlan planFulfilment(const IntentFulfilmentRequest& fulfilment, const Intent& target,
+		FulfilmentSource source) const;
 
 	// 单独给“已确定要执行某个 Intent”的场景用（定义后执行也走这里）。
-	ExecutionPlan planExecution(const Intent& intent, const IntentInvocation& invocation) const;
+	ExecutionPlan planExecution(const Intent& intent, const IntentFulfilmentRequest& fulfilment) const;
 
 	// 标签词表与组合合法性。模型 tool call 也复用它。
 	static bool validateTags(const QStringList& tags, QString* error);
 
 	// 一次 /it 的全部语义校验：caller、generationMode、标签组合、definition 冲突。
-	static bool validateInvocation(const IntentInvocation& invocation, QString* error);
+	static bool validateFulfilment(const IntentFulfilmentRequest& fulfilment, QString* error);
 
 private:
+	bool canInvestigate(const Intent& intent, QSet<QString>& path, QSet<QString>& verified) const;
 	const UlinCoreIntentStore* m_store = nullptr;
+	QSet<QString> m_hidden;
+	bool m_allowJs;
 };
 } // namespace UlinCore

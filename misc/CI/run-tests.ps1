@@ -36,6 +36,9 @@
 .PARAMETER BuildOnly
     只配置 + 编译，不跑 ctest。
 
+.PARAMETER Console
+    配置 + 编译后直接启动 C++ 测试控制台（ULin Hub.Tests.exe，无参数即交互菜单）。
+
 .PARAMETER NoDevShell
     不改动当前进程环境，要求 cl.exe 已经在 PATH 里。
 
@@ -55,6 +58,7 @@ param(
     [string] $Jobs = "",
     [switch] $SkipConfigure,
     [switch] $BuildOnly,
+    [switch] $Console,
     [switch] $NoDevShell
 )
 
@@ -351,6 +355,17 @@ try {
         Write-Host ""
         Write-Host "编译完成（-BuildOnly，未运行测试）。" -ForegroundColor Green
         exit 0
+    }
+
+    if ($Console) {
+        $testExe = Join-Path $BuildDir "ULin Hub.Tests.exe"
+        if (-not (Test-Path -LiteralPath $testExe)) {
+            throw "找不到测试程序：$testExe"
+        }
+        Write-Step "启动测试控制台"
+        $env:PATH = (Join-Path $qtPrefix "bin") + [System.IO.Path]::PathSeparator + $env:PATH
+        & $testExe
+        exit $LASTEXITCODE
     }
 
     Write-Step "运行 ctest"

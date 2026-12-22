@@ -5,7 +5,7 @@
 #include "common/agent/ulincore/intent/resolve/IntentPlanner.h"
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
 #include "common/agent/ulincore/intent/runner/RunnerSupport.h"
-#include "common/agent/ulincore/intent/runner/TurnInvoker.h"
+#include "common/agent/ulincore/intent/runner/TurnFulfiller.h"
 
 #include <QEventLoop>
 #include <QHash>
@@ -19,59 +19,60 @@
 namespace UlinCore
 {
 using namespace RunnerSupport;
-void UlinCoreGenerationRunner::run(const IntentInvocation& invocation)
+void UlinCoreGenerationRunner::run(const IntentFulfilmentRequest& fulfilment)
 {
-	runGeneration(invocation);
+	runGeneration(fulfilment);
 }
 
-void UlinCoreGenerationRunner::runGeneration(const IntentInvocation& invocation)
+void UlinCoreGenerationRunner::runGeneration(const IntentFulfilmentRequest& fulfilment)
 {
-	if (isTemplateEmpty(invocation.promptOverride)) {
-		emit m_kernel->errorOccurred(QStringLiteral("generation requires prompt"));
+	if (isTemplateEmpty(fulfilment.promptOverride)) {
+		m_kernel->m_turnFulfiller->fail(QStringLiteral("generation requires prompt"));
 		return;
 	}
-	if (invocation.asPrompt() || invocation.asSkill() || invocation.withSkill()) {
-		emit m_kernel->errorOccurred(QStringLiteral("generation mode cannot use execution tags"));
+	if (fulfilment.asPrompt() || fulfilment.asSkill() || fulfilment.withSkill()) {
+		m_kernel->m_turnFulfiller->fail(QStringLiteral("generation mode cannot use execution tags"));
 		return;
 	}
 	// 生成结果按标签分流：只生成、生成后继续对话，或边跑边收集来固化 steps。
 	Intent generated;
-	generated.name = invocation.intentName;
+	generated.name = fulfilment.intentName;
 	generated.description = QStringLiteral("Generated intent");
-	generated.prompt = invocation.promptOverride;
-	generated.skill = invocation.hasSkillOverride ? QJsonValue(invocation.skillOverride) : QJsonValue(QString());
-	generated.parameters = inferParameters(invocation.args);
+	generated.prompt = fulfilment.promptOverride;
+	generated.skill = fulfilment.hasSkillOverride ? QJsonValue(fulfilment.skillOverride) : QJsonValue(QString());
+	generated.parameters = inferParameters(fulfilment.args);
 
-	if (invocation.agentDependent() && invocation.rawGen()) {
+	if (fulfilment.agentDependent() && fulfilment.rawGen()) {
 		// rawGen: pure authoring. generateOnly only authors; otherwise author+execute.
-		runAgentAuthoring(invocation);
+		runAgentAuthoring(fulfilment);
 		return;
 	}
 
-	if (invocation.genSkill() && isTemplateEmpty(generated.skill)) {
-		runSkillAuthoring(invocation);
+	if (fulfilment.genSkill() && isTemplateEmpty(generated.skill)) {
+		runSkillAuthoring(fulfilment);
 		return;
 	}
 
-	if (!invocation.agentDependent() && invocation.generateOnly()) {
-		m_kernel->addIntent(generated, invocation.save());
-		finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 generated").arg(generated.name));
+	if (!fulfilment.agentDependent() && fulfilment.generateOnly()) {
+		if (!storeGenerated(generated, fulfilment.save()))
+			return;
+		m_kernel->m_turnFulfiller->respond(fulfilment.rawText, QStringLiteral("intent %1 generated").arg(generated.name));
 		return;
 	}
 
-	// 默认生成：先执行生成回合，行为链在 finishTurn 时固化成 chain.steps。
+	// 默认生成：先执行生成回合，行为链在 finishTurn 时固化成 chain[0] 的步骤。
 	m_generationPending = true;
-	m_generationSave = invocation.save();
+	m_generationSave = fulfilment.save();
 	m_generationName = generated.name;
 	m_generationPrompt = generated.prompt;
 	m_generationSkill = generated.skill;
-	m_generationRules = invocation.generationRules;
-	m_generationMode = invocation.generationMode;
+	m_generationRules = fulfilment.generationRules;
+	m_generationMode = fulfilment.generationMode;
 	m_generationParameters = generated.parameters;
-	m_generationInputs = invocation.args;
+	m_generationInputs = fulfilment.args;
 	m_generationScope = UlinCoreScope();
 	m_pendingConstants = QJsonObject();
-	m_generationScope.inputs = invocation.args;
+	m_generationScope.inputs = fulfilment.args;
 	m_generationWorkSteps = 0;
 	m_generationStepCounter = 0;
 	m_generationCalls.clear();
@@ -81,63 +82,65 @@ void UlinCoreGenerationRunner::runGeneration(const IntentInvocation& invocation)
 	} else {
 		prompt = QString::fromUtf8(QJsonDocument(generated.prompt.toArray()).toJson(QJsonDocument::Compact));
 	}
-	const QString inputHint = QStringLiteral(
-		"\n\nGoal template:\n%1\n\nGeneration inputs:\n%2\n"
-		"Use {\"$ref\":\"inputs.<name>\"} in tool arguments. "
-		"Never replace an input value with a bare literal or a defConst.")
-		.arg(prompt,
-			QString::fromUtf8(QJsonDocument(invocation.args).toJson(QJsonDocument::Compact)));
-	m_kernel->m_turnInvoker->runPromptText(invocation.rawText, inputHint);
+	const QString inputHint = QStringLiteral("\n\nGoal template:\n%1\n\nGeneration inputs:\n%2\n%3")
+		.arg(prompt, QString::fromUtf8(QJsonDocument(fulfilment.args).toJson(QJsonDocument::Compact)),
+			fulfilment.generationMode == QLatin1String(PromptContract::kSnapshot)
+				? QStringLiteral("Use {\"$ref\":\"inputs.<name>\"} for arguments that should follow an input on replay.")
+				: QStringLiteral("Use {\"$ref\":\"inputs.<name>\"} in tool arguments. "
+					"Never replace an input value with a bare literal or a defConst."));
+	m_kernel->m_turnFulfiller->runPromptText(inputHint);
 }
 
-void UlinCoreGenerationRunner::runAgentAuthoring(const IntentInvocation& invocation)
+void UlinCoreGenerationRunner::startAuthoring(int generation, const ModelRequest& request,
+	const ModelCallbacks& callbacks)
 {
-	runRawAuthoring(invocation, QString(), 0);
+	// 等上一请求清理完回调再开始下一次尝试。
+	QTimer::singleShot(0, m_kernel, [this, generation, request, callbacks, model = m_kernel->m_model] {
+		if (m_kernel->running() && generation == m_kernel->m_turnFulfiller->m_generation)
+			model->start(request, callbacks);
+	});
 }
 
-void UlinCoreGenerationRunner::runRawAuthoring(const IntentInvocation& invocation,
+void UlinCoreGenerationRunner::runAgentAuthoring(const IntentFulfilmentRequest& fulfilment)
+{
+	runRawAuthoring(fulfilment, QString(), 0);
+}
+
+void UlinCoreGenerationRunner::runRawAuthoring(const IntentFulfilmentRequest& fulfilment,
 	const QString& feedback, int attempt)
 {
 	if (!m_kernel->m_model) {
-		emit m_kernel->errorOccurred(QStringLiteral("generationMode=agentDependent needs a model"));
+		m_kernel->m_turnFulfiller->fail(QStringLiteral("generationMode=agentDependent needs a model"));
 		return;
 	}
 
 	UlinCoreScope scope;
-	scope.inputs = invocation.args;
+	scope.inputs = fulfilment.args;
 	QString renderError;
-	const QString goal = renderTemplate(invocation.promptOverride, scope, &renderError);
+	const QString goal = renderTemplate(fulfilment.promptOverride, scope, &renderError);
 	if (!renderError.isEmpty()) {
-		emit m_kernel->errorOccurred(renderError);
+		m_kernel->m_turnFulfiller->fail(renderError);
 		return;
 	}
 
-	m_kernel->m_turnInvoker->m_running = true;
-	m_kernel->m_turnInvoker->m_cancelled = false;
-	m_kernel->m_turnInvoker->m_steps = 0;
-	m_kernel->m_turnInvoker->m_turnUsage = Usage();
-	++m_kernel->m_turnInvoker->m_generation;
-	const int generation = m_kernel->m_turnInvoker->m_generation;
+	const int generation = ++m_kernel->m_turnFulfiller->m_generation;
 
 	ModelRequest request;
 	PromptContext promptContext;
 	promptContext.phase = PromptContract::Phase::Authoring;
 	promptContext.baseSystemPrompt = m_kernel->m_options.systemPrompt;
 	promptContext.generationMode = QStringLiteral("agentDependent");
-	promptContext.rules = invocation.generationRules;
+	promptContext.rules = fulfilment.generationRules;
 	promptContext.intentCatalog = m_kernel->m_intents.catalogText();
 	promptContext.workflowSkill = m_kernel->m_options.workflowSkill;
 	request.systemPrompt = UlinCorePromptBuilder::buildSystemPrompt(promptContext);
 	request.temperature = 0.2;
-	request.maxTokens = 4096;
 	Message user;
 	user.role = Role::User;
-	user.text = QStringLiteral("Goal:\n%1\n\nArguments:\n%2\n\nBuiltin executors:\n"
-		"builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, "
-		"builtin.output, builtin.js, builtin.terminal, builtin.web_search, builtin.ask\n"
-		"Available intents are listed in the system prompt.")
+	user.text = QStringLiteral("Goal:\n%1\n\nArguments:\n%2\n\n"
+		"Available intents and executors are listed in the system prompt.")
 		.arg(goal,
-			QString::fromUtf8(QJsonDocument(invocation.args).toJson(QJsonDocument::Compact)));
+			QString::fromUtf8(QJsonDocument(fulfilment.args).toJson(QJsonDocument::Compact)));
 	if (!feedback.trimmed().isEmpty()) {
 		user.text += QStringLiteral("\n\nPrevious attempt failed:\n%1\n"
 			"Return a corrected complete Intent JSON only.").arg(feedback);
@@ -146,125 +149,105 @@ void UlinCoreGenerationRunner::runRawAuthoring(const IntentInvocation& invocatio
 
 	ModelCallbacks callbacks;
 	callbacks.onDelta = [](const QString&, const QString&) {};
-	callbacks.onComplete = [this, generation, invocation, attempt](const QList<IntentCall>&, const QString& text,
+	callbacks.onComplete = [this, generation, fulfilment, attempt](const QList<IntentCall>&, const QString& text,
 		const QString&, const Usage& usage, const QString&) {
-		if (generation != m_kernel->m_turnInvoker->m_generation || !m_kernel->m_turnInvoker->m_running)
+		if (generation != m_kernel->m_turnFulfiller->m_generation || !m_kernel->m_turnFulfiller->m_running)
 			return;
-		m_kernel->m_turnInvoker->m_turnUsage.add(usage);
+		auto* turn = m_kernel->m_turnFulfiller.get();
+		if (!turn->recordUsage(++turn->m_generation, usage))
+			return;
 
 		Intent authored;
 		QString error;
 		if (!parseIntentJson(text, &authored, &error)) {
-			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
-				runRawAuthoring(invocation, error, attempt + 1);
+			if (fulfilment.rawGen() && !fulfilment.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(fulfilment, error, attempt + 1);
 				return;
 			}
-			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(error);
+			m_kernel->m_turnFulfiller->fail(error);
 			return;
 		}
-		authored.name = invocation.intentName;
+		authored.name = fulfilment.intentName;
 		// rawGen 允许把固定脚本等字面量保留为参数默认值；当前输入值仍不应写死。
 
 		if (!authored.hasPrompt() && !authored.hasChain() && !authored.hasNative()) {
 			error = QStringLiteral("authored Intent has no executable form");
-			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
-				runRawAuthoring(invocation, error, attempt + 1);
+			if (fulfilment.rawGen() && !fulfilment.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(fulfilment, error, attempt + 1);
 				return;
 			}
-			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(error);
+			m_kernel->m_turnFulfiller->fail(error);
 			return;
 		}
 		if (authored.hasNative() && !m_kernel->m_executors.contains(authored.executor)) {
 			error = QStringLiteral("authored Intent uses unknown executor: %1").arg(authored.executor);
-			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
-				runRawAuthoring(invocation, error, attempt + 1);
+			if (fulfilment.rawGen() && !fulfilment.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(fulfilment, error, attempt + 1);
 				return;
 			}
-			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(error);
+			m_kernel->m_turnFulfiller->fail(error);
 			return;
 		}
-		for (const ChainStep& step : authored.chain.steps) {
-			if (step.intent == authored.name || !m_kernel->m_intents.contains(step.intent)) {
-				error = QStringLiteral("authored chain references unknown intent: %1").arg(step.intent);
-				if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
-					runRawAuthoring(invocation, error, attempt + 1);
+		for (const ChainBranch& branch : authored.chain.branches) {
+			for (const ChainStep& step : branch.steps) {
+				if (step.intent == authored.name || !m_kernel->m_intents.contains(step.intent)) {
+					error = QStringLiteral("authored chain references unknown intent: %1").arg(step.intent);
+					if (fulfilment.rawGen() && !fulfilment.generateOnly() && attempt + 1 < 3) {
+						runRawAuthoring(fulfilment, error, attempt + 1);
+						return;
+					}
+					m_kernel->m_turnFulfiller->fail(error);
 					return;
 				}
-				m_kernel->m_turnInvoker->m_running = false;
-				emit m_kernel->errorOccurred(error);
-				return;
 			}
 		}
 		if (!validateIntentReferences(authored, &error)
-			|| !validateRuleDependent(authored, invocation.generationRules, &error)) {
-			if (invocation.rawGen() && !invocation.generateOnly() && attempt + 1 < 3) {
-				runRawAuthoring(invocation, error, attempt + 1);
+			|| !validateRuleDependent(authored, fulfilment.generationRules, &error)) {
+			if (fulfilment.rawGen() && !fulfilment.generateOnly() && attempt + 1 < 3) {
+				runRawAuthoring(fulfilment, error, attempt + 1);
 				return;
 			}
-			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(error);
+			m_kernel->m_turnFulfiller->fail(error);
 			return;
 		}
 
-		m_kernel->addIntent(authored, invocation.save());
-		if (invocation.generateOnly()) {
-			finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 authored").arg(authored.name));
+		if (!storeGenerated(authored, fulfilment.save()))
+			return;
+		if (fulfilment.generateOnly()) {
+			m_kernel->m_turnFulfiller->respond(fulfilment.rawText, QStringLiteral("intent %1 authored").arg(authored.name));
 			return;
 		}
-		beginRawExecution(invocation, authored, invocation.args, invocation.rawText, attempt);
+		beginRawExecution(fulfilment, authored, fulfilment.args, fulfilment.rawText, attempt);
 	};
 	callbacks.onError = [this, generation](const QString& error) {
-		if (generation != m_kernel->m_turnInvoker->m_generation)
+		if (generation != m_kernel->m_turnFulfiller->m_generation)
 			return;
-		m_kernel->m_turnInvoker->m_running = false;
-		emit m_kernel->errorOccurred(error);
+		m_kernel->m_turnFulfiller->fail(error);
 	};
-	m_kernel->m_model->start(request, callbacks);
+	startAuthoring(generation, request, callbacks);
 }
 
-void UlinCoreGenerationRunner::beginRawExecution(const IntentInvocation& invocation,
+void UlinCoreGenerationRunner::beginRawExecution(const IntentFulfilmentRequest& fulfilment,
 	const Intent& intent, const QJsonObject& args, const QString& rawText, int attempt)
 {
-	if (m_rawTurnConnection) {
-		QObject::disconnect(m_rawTurnConnection);
-		m_rawTurnConnection = QMetaObject::Connection();
+	if (attempt + 1 < 3) {
+		m_kernel->m_turnFulfiller->m_retryRaw = [this, fulfilment, attempt](const QString& feedback) {
+			runRawAuthoring(fulfilment, feedback, attempt + 1);
+		};
 	}
-	m_rawAwaitingResult = true;
-	m_rawTurnConnection = QObject::connect(m_kernel, &UlinCoreKernel::turnFinished,
-		m_kernel, [this, invocation, attempt](const TurnResult& result) {
-			if (!m_rawAwaitingResult)
-				return;
-			m_rawAwaitingResult = false;
-			if (m_rawTurnConnection) {
-				QObject::disconnect(m_rawTurnConnection);
-				m_rawTurnConnection = QMetaObject::Connection();
-			}
-			if (result.cancelled || result.ok)
-				return;
-			const QString feedback = result.error.isEmpty() ? result.finalText : result.error;
-			if (attempt + 1 < 3)
-				runRawAuthoring(invocation, feedback, attempt + 1);
-		});
 	executeAuthoredIntent(intent, args, rawText);
 }
+
 void UlinCoreGenerationRunner::executeAuthoredIntent(const Intent& intent, const QJsonObject& args, const QString& rawText)
 {
 	QJsonObject bound;
 	QString error;
 	if (!bindParameters(intent, args, &bound, &error)) {
-		m_kernel->m_turnInvoker->m_running = false;
-		emit m_kernel->errorOccurred(error);
+		m_kernel->m_turnFulfiller->fail(error);
 		return;
 	}
 
-	if (intent.hasNative()) {
-		m_kernel->m_directRunner->run(intent, bound, rawText);
-		return;
-	}
-	if (intent.hasChain()) {
+	if (intent.hasNative() || intent.hasChain()) {
 		m_kernel->m_directRunner->run(intent, bound, rawText);
 		return;
 	}
@@ -272,41 +255,33 @@ void UlinCoreGenerationRunner::executeAuthoredIntent(const Intent& intent, const
 		QString renderError;
 		QString text = m_kernel->m_contentRunner.renderValue(intent.prompt, bound, &renderError);
 		if (!renderError.isEmpty()) {
-			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(renderError);
+			m_kernel->m_turnFulfiller->fail(renderError);
 			return;
 		}
 		if (intent.hasSkill()) {
 			const QString skill = m_kernel->m_contentRunner.renderValue(intent.skill, bound, &renderError);
 			if (!renderError.isEmpty()) {
-				m_kernel->m_turnInvoker->m_running = false;
-				emit m_kernel->errorOccurred(renderError);
+				m_kernel->m_turnFulfiller->fail(renderError);
 				return;
 			}
 			if (!skill.trimmed().isEmpty())
 				text += QStringLiteral("\n\n[Skill]\n") + skill;
 		}
-		m_kernel->m_turnInvoker->runPromptText(rawText, text);
+		m_kernel->m_turnFulfiller->runPromptText(text);
 		return;
 	}
 
-	m_kernel->m_turnInvoker->m_running = false;
-	emit m_kernel->errorOccurred(QStringLiteral("authored Intent has no executable form"));
+	m_kernel->m_turnFulfiller->fail(QStringLiteral("authored Intent has no executable form"));
 }
 
-void UlinCoreGenerationRunner::runSkillAuthoring(const IntentInvocation& invocation)
+void UlinCoreGenerationRunner::runSkillAuthoring(const IntentFulfilmentRequest& fulfilment)
 {
 	if (!m_kernel->m_model) {
-		emit m_kernel->errorOccurred(QStringLiteral("genSkill needs a model"));
+		m_kernel->m_turnFulfiller->fail(QStringLiteral("genSkill needs a model"));
 		return;
 	}
 
-	m_kernel->m_turnInvoker->m_running = true;
-	m_kernel->m_turnInvoker->m_cancelled = false;
-	m_kernel->m_turnInvoker->m_steps = 0;
-	m_kernel->m_turnInvoker->m_turnUsage = Usage();
-	++m_kernel->m_turnInvoker->m_generation;
-	const int generation = m_kernel->m_turnInvoker->m_generation;
+	const int generation = ++m_kernel->m_turnFulfiller->m_generation;
 
 	// genSkill：先让模型写出 skill 文本，再进入生成/执行流程。
 	ModelRequest request;
@@ -315,14 +290,12 @@ void UlinCoreGenerationRunner::runSkillAuthoring(const IntentInvocation& invocat
 	promptContext.baseSystemPrompt = m_kernel->m_options.systemPrompt;
 	request.systemPrompt = UlinCorePromptBuilder::buildSystemPrompt(promptContext);
 	request.temperature = 0.2;
-	request.maxTokens = 512;
 	UlinCoreScope scope;
-	scope.inputs = invocation.args;
+	scope.inputs = fulfilment.args;
 	QString renderError;
-	const QString goal = renderTemplate(invocation.promptOverride, scope, &renderError);
+	const QString goal = renderTemplate(fulfilment.promptOverride, scope, &renderError);
 	if (!renderError.isEmpty()) {
-		m_kernel->m_turnInvoker->m_running = false;
-		emit m_kernel->errorOccurred(renderError);
+		m_kernel->m_turnFulfiller->fail(renderError);
 		return;
 	}
 
@@ -333,67 +306,53 @@ void UlinCoreGenerationRunner::runSkillAuthoring(const IntentInvocation& invocat
 
 	ModelCallbacks callbacks;
 	callbacks.onDelta = [](const QString&, const QString&) {};
-	callbacks.onComplete = [this, generation, invocation](const QList<IntentCall>&, const QString& text, const QString&, const Usage& usage, const QString&) {
-		if (generation != m_kernel->m_turnInvoker->m_generation || !m_kernel->m_turnInvoker->m_running)
+	callbacks.onComplete = [this, generation, fulfilment](const QList<IntentCall>&, const QString& text, const QString&, const Usage& usage, const QString&) {
+		if (generation != m_kernel->m_turnFulfiller->m_generation || !m_kernel->m_turnFulfiller->m_running)
 			return;
-		m_kernel->m_turnInvoker->m_turnUsage.add(usage);
+		auto* turn = m_kernel->m_turnFulfiller.get();
+		if (!turn->recordUsage(++turn->m_generation, usage))
+			return;
 		const QString skill = text.trimmed();
 		if (skill.isEmpty()) {
-			m_kernel->m_turnInvoker->m_running = false;
-			emit m_kernel->errorOccurred(QStringLiteral("skill generation returned empty"));
+			m_kernel->m_turnFulfiller->fail(QStringLiteral("skill generation returned empty"));
 			return;
 		}
 		Intent generated;
-		generated.name = invocation.intentName;
+		generated.name = fulfilment.intentName;
 		generated.description = QStringLiteral("Generated intent");
-		generated.prompt = invocation.promptOverride;
+		generated.prompt = fulfilment.promptOverride;
 		generated.skill = QJsonValue(skill);
-		generated.parameters = inferParameters(invocation.args);
-		m_kernel->addIntent(generated, invocation.save());
+		generated.parameters = inferParameters(fulfilment.args);
+		if (!storeGenerated(generated, fulfilment.save()))
+			return;
 
-		if (invocation.generateOnly()) {
-			finishGeneratedTurn(invocation.rawText, QStringLiteral("intent %1 generated").arg(generated.name));
+		if (fulfilment.generateOnly()) {
+			m_kernel->m_turnFulfiller->respond(fulfilment.rawText, QStringLiteral("intent %1 generated").arg(generated.name));
 			return;
 		}
 		QString renderError;
-		const QString prompt = m_kernel->m_contentRunner.renderValue(generated.prompt, invocation.args, &renderError);
+		const QString prompt = m_kernel->m_contentRunner.renderValue(generated.prompt, fulfilment.args, &renderError);
 		if (!renderError.isEmpty()) {
-			emit m_kernel->errorOccurred(renderError);
+			m_kernel->m_turnFulfiller->fail(renderError);
 			return;
 		}
-		m_kernel->m_turnInvoker->runPromptText(invocation.rawText, prompt);
+		m_kernel->m_turnFulfiller->runPromptText(prompt);
 	};
 	callbacks.onError = [this, generation](const QString& error) {
-		if (generation != m_kernel->m_turnInvoker->m_generation)
+		if (generation != m_kernel->m_turnFulfiller->m_generation)
 			return;
-		m_kernel->m_turnInvoker->m_running = false;
-		emit m_kernel->errorOccurred(error);
+		m_kernel->m_turnFulfiller->fail(error);
 	};
-	m_kernel->m_model->start(request, callbacks);
+	startAuthoring(generation, request, callbacks);
 }
 
-void UlinCoreGenerationRunner::finishGeneratedTurn(const QString& rawText, const QString& text)
+bool UlinCoreGenerationRunner::storeGenerated(const Intent& intent, bool persist)
 {
-	m_kernel->m_session->appendUserText(rawText);
-	m_kernel->m_turnInvoker->m_running = true;
-	m_kernel->m_turnInvoker->m_cancelled = false;
-	m_kernel->m_turnInvoker->m_steps = 0;
-	m_kernel->m_turnInvoker->m_turnUsage = Usage();
-	m_kernel->m_turnInvoker->m_turnId = QUuid::createUuid().toString(QUuid::WithoutBraces);
-	++m_kernel->m_turnInvoker->m_generation;
-	m_kernel->journal(QStringLiteral("turn/start"), QJsonObject{
-		{ QStringLiteral("turnId"), m_kernel->m_turnInvoker->m_turnId },
-		{ QStringLiteral("text"), rawText }
-	});
-	emit m_kernel->turnStarted(m_kernel->m_turnInvoker->m_turnId);
-
-	Message message;
-	message.role = Role::Assistant;
-	message.text = text;
-	message.createdAt = QDateTime::currentMSecsSinceEpoch();
-	m_kernel->m_session->append(message);
-	emit m_kernel->assistantMessage(message);
-	m_kernel->m_turnInvoker->finishTurn(m_kernel->m_turnInvoker->m_generation, true, QString(), text, false);
+	QString error;
+	if (m_kernel->addIntent(intent, persist, &error))
+		return true;
+	m_kernel->m_turnFulfiller->fail(error);
+	return false;
 }
 
 QString UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
@@ -423,7 +382,7 @@ QString UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 	m_generationWorkSteps = 0;
 	m_generationCalls.clear();
 
-	// 只有整轮成功才把命中的工具调用固化成 chain.steps。
+	// 只有整轮成功才把命中的工具调用固化成入口分支 chain[0] 的步骤。
 	if (!ok || name.trimmed().isEmpty())
 		return {};
 
@@ -438,6 +397,9 @@ QString UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 	QJsonObject constants;
 	int constantIndex = 0;
 	QHash<QString, int> stepIndexById;
+	generated.chain.branches.clear();
+	generated.chain.branches.append(ChainBranch{});
+	QVector<ChainStep>& generatedSteps = generated.chain.branches.first().steps;
 	for (const IntentCall& call : calls) {
 		if (call.name.trimmed().isEmpty())
 			continue;
@@ -446,7 +408,7 @@ QString UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 
 		// 允许 null 定义步骤复用生产步骤的 stepId：折叠进生产步骤，而不是产生重复 id。
 		if (call.name == QStringLiteral("null") && stepIndexById.contains(step.id)) {
-			ChainStep& target = generated.chain.steps[stepIndexById.value(step.id)];
+			ChainStep& target = generatedSteps[stepIndexById.value(step.id)];
 			for (const QString& key : { QStringLiteral("defConst"), QStringLiteral("defVar") }) {
 				QJsonArray merged = target.metadata.value(key).toArray();
 				for (const QJsonValue& value : call.metadata.value(key).toArray())
@@ -479,13 +441,13 @@ QString UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 			if (!defs.isEmpty())
 				step.metadata.insert(QStringLiteral("defConst"), defs);
 		}
-		generated.chain.steps.append(step);
+		generatedSteps.append(step);
 		if (!stepIndexById.contains(step.id))
-			stepIndexById.insert(step.id, generated.chain.steps.size() - 1);
+			stepIndexById.insert(step.id, generatedSteps.size() - 1);
 	}
 	bool hasOutput = false;
 	bool dynamicOutput = false;
-	for (const ChainStep& step : generated.chain.steps) {
+	for (const ChainStep& step : generatedSteps) {
 		if (step.intent != QStringLiteral("output"))
 			continue;
 		hasOutput = true;
@@ -502,7 +464,9 @@ QString UlinCoreGenerationRunner::finishPendingGeneration(bool ok)
 	if (!validateIntentReferences(generated, &referenceError)
 		|| !validateRuleDependent(generated, generationRules, &referenceError))
 		return QStringLiteral("generated intent rejected: %1").arg(referenceError);
-	m_kernel->addIntent(generated, save);
+	QString saveError;
+	if (!m_kernel->addIntent(generated, save, &saveError))
+		return saveError;
 	return {};
 }
 

@@ -85,10 +85,11 @@ void UlinCoreModelSettings::submitModelForm(const QString& provider, const QStri
 	if (!typedKey.isEmpty())
 		saveApiKey(provider, typedKey);
 
-	int tokens = 4096;
+	// 最大输出可选：留空或非法值都按 0（不限制，不发送 max_tokens）处理。
+	int tokens = 0;
 	bool ok = false;
 	const int parsed = maxTokens.trimmed().toInt(&ok);
-	if (ok)
+	if (ok && parsed > 0)
 		tokens = parsed;
 	UlinCoreSettings::instance().addModel(provider, id.trimmed(), name.trimmed(), tokens, 0.2);
 	setFormFeedback(qtTrId("model_added_fmt").arg(id.trimmed()));
@@ -121,7 +122,7 @@ void UlinCoreModelSettings::createCustomProvider(const QString& route, const QSt
 	const QVariantList rows = UlinCoreSettings::instance().providers();
 	if (!rows.isEmpty() && !modelId.trimmed().isEmpty()) {
 		const QString providerId = rows.last().toMap().value(QStringLiteral("id")).toString();
-		UlinCoreSettings::instance().addModel(providerId, modelId, modelName, 4096, 0.2);
+		UlinCoreSettings::instance().addModel(providerId, modelId, modelName, 0, 0.2);
 	}
 	setFormFeedback(qtTrId("ulincore_model_provider_added_fmt").arg(providerName));
 }
@@ -186,8 +187,9 @@ void UlinCoreModelSettings::rebuildRows()
 			modelRow.insert(QStringLiteral("description"), QString());
 			modelRow.insert(QStringLiteral("hasContextWindow"), false);
 			modelRow.insert(QStringLiteral("contextWindow"), 0);
-			modelRow.insert(QStringLiteral("hasMaxTokens"), true);
-			modelRow.insert(QStringLiteral("maxTokens"), model.value(QStringLiteral("maxTokens")));
+			const int maxTokens = model.value(QStringLiteral("maxTokens")).toInt();
+			modelRow.insert(QStringLiteral("hasMaxTokens"), maxTokens > 0);
+			modelRow.insert(QStringLiteral("maxTokens"), maxTokens);
 			modelRow.insert(QStringLiteral("temperature"), model.value(QStringLiteral("temperature")));
 			modelRow.insert(QStringLiteral("declared"), true);
 			modelRow.insert(QStringLiteral("userDeclared"), true);

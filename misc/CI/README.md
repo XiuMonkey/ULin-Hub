@@ -26,6 +26,12 @@ python misc/CI/check_style.py --ci            # Windows 上等价，不用 bash
 # 单元测试
 pwsh -NoProfile -ExecutionPolicy Bypass -File misc/CI/run-tests.ps1
 pwsh -File misc/CI/run-tests.ps1 -Config Release -Filter TestTerminalVt
+
+# 编译后启动 C++ 测试控制台（菜单在 ULin Hub.Tests.exe 内）
+pwsh -File misc/CI/run-tests.ps1 -Console
+# 非交互：运行插件市场行为测试或全部 ULinCore 行为测试
+.\build\tests\ULin Hub.Tests.exe --suite plugin-market
+.\build\tests\ULin Hub.Tests.exe --suite ulincore
 ```
 
 `--ci` 的基线怎么选：

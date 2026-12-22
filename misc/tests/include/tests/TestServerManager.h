@@ -21,4 +21,5 @@ private slots:
 	void dshHomeDefault();
 	// 出厂 settings.yaml 的契约：写出"不随附模型"的声明、幂等、且绝不覆盖用户配置
 	void factorySettingsCreatedOnlyWhenMissing();
+	void migrateProfileForDsh03RewritesLegacyProfile();
 };

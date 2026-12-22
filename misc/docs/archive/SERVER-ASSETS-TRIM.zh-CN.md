@@ -1,5 +1,32 @@
 # 服务端资源裁剪记录
 
+## 2026-12-22 更新（DSH 0.3.0-rc.4）
+
+服务端升级到 `@deepseek-ai/dsh@0.3.0-rc.4`，Node 运行时更新到 `24.24.0`
+（DSH 0.3.0 要求 `^24.22.3 || >=26.13.1`），路径仍以 `assets/storage/server` 为准。
+下面 2026-10-24 的记录保留作为历史；当时列出的脚本已不在工作树，目录名也变了。
+
+使用 `misc/tools/prune-server-assets.py` 重新裁剪 `assets/storage/server`：
+
+| 项目 | 结果 |
+|---|---|
+| `@deepseek-ai/dsh-client-ui-*` | 74 个包，92.3 MB |
+| `@deepseek-ai/libreoffice-kit-win32-x64` | 189.8 MB |
+| `.d.ts` / `.d.mts` / `.d.cts` / `.map` / `.pdb` | 12,934 个文件，74.0 MB |
+| `@deepseek-ai/*/src` | 312 个目录，19.8 MB |
+| `node_modules` | 607.2 MB → 231.2 MB（含保留的 `pnpm` 约 23 MB） |
+
+注意：顶层 `node_modules/*/src` 不能一起删（`debug`、`node-fetch` 等包的
+`main` 直接指向 `src/index.js`）；脚本只删 `@deepseek-ai/*/src`，并逐个检查
+`main`/`module`。`pnpm` 是新 npm 依赖树里没有、但插件市场、插件管理器和
+`stage-runtime.sh` 需要的，必须单独保留；`npm ci` 后要重新放入。
+
+新增的迁移脚本 `ServerManager::migrateProfileForDsh03` 会在启动时清理旧
+`api-account-controller`/`url-printer` 行、补 `authentication-token`，并按
+`dsh-web-app` 版本刷新 managed presets（`standard/chat/ptc/minimal/cordis`）。
+
+---
+
 日期：2026-10-24
 对象：`assets/resources/server`、`x64/Release/resources/server`、`misc/release-build/bin/resources/server`
 目的：去掉只有官方 DSH Web 版才用、ULin Hub Qt 客户端从不加载的内容。

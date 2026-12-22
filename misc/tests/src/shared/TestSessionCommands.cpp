@@ -127,6 +127,24 @@ void TestSessionCommands::sessionSelectModelOmitsEmptyEffort()
 	QCOMPARE(with.value(QStringLiteral("reasoningEffort")).toString(), QStringLiteral("high"));
 }
 
+void TestSessionCommands::sessionAttachmentUsesReferenceObject()
+{
+	// 0.3.0：request 里是完整的 ImageAttachmentRef，不再有扁平的 attachmentId。
+	const QJsonObject attachment{
+		{ QStringLiteral("attachmentId"), QStringLiteral("att1") },
+		{ QStringLiteral("mediaType"), QStringLiteral("image/png") },
+		{ QStringLiteral("bytes"), 123 },
+		{ QStringLiteral("width"), 10 },
+		{ QStringLiteral("height"), 20 }
+	};
+	const QJsonObject request = SessionCommands::sessionAttachment(QStringLiteral("s1"), attachment)
+		.value(QStringLiteral("request")).toObject();
+
+	QCOMPARE(request.value(QStringLiteral("sessionId")).toString(), QStringLiteral("s1"));
+	QVERIFY(!request.contains(QStringLiteral("attachmentId")));
+	QCOMPARE(request.value(QStringLiteral("attachment")).toObject(), attachment);
+}
+
 void TestSessionCommands::agentPresetSelectIsFlat()
 {
 	// agentPresets/select 是平铺的 agentId + agentPreset，不包 request。

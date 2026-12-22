@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // ToolsFilter —— 工具过滤器（对应 DSH 侧 `ulin-kit` 暴露的 `/api/tools-filter`）。
 // 数据层（HTTP/JSON）+ 视图模型（QAbstractListModel）：插件目录 + 已存配置 → 目录树 → QML 行。
@@ -53,6 +53,9 @@ public:
 
 	// 基地址：只借 scheme/host/port（带启动令牌的 URL 直接拼会落到 GET / 拿回 HTML）
 	void setBaseUrl(const QUrl& url);
+
+	// 复用 DshApiClient 的已鉴权 NAM：DSH 0.3.0 起自定义路由默认要求鉴权 cookie
+	void setNetworkAccessManager(QNetworkAccessManager* nam);
 
 	bool busy() const { return m_busy; }
 	QString status() const { return m_status; }

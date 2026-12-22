@@ -29,6 +29,13 @@ ChainStep step(const QString& id, const QString& intent, const QJsonObject& argu
 	item.arguments = arguments;
 	return item;
 }
+
+QVector<ChainStep>& entrySteps(Intent& intent)
+{
+	if (intent.chain.branches.isEmpty())
+		intent.chain.branches.append(ChainBranch{});
+	return intent.chain.branches.first().steps;
+}
 } // namespace
 
 void TestBinding::scopeResolvesNamespaces()
@@ -288,20 +295,20 @@ void TestBinding::constraintsValidateBeforeEvaluation()
 void TestBinding::constraintsCheckReferenceOrder()
 {
 	Intent intent;
-	intent.chain.steps = {step("read", "read_file"), step("save", "write_file")};
-	auto& meta = intent.chain.steps.last().metadata;
+	entrySteps(intent) = {step("read", "read_file"), step("save", "write_file")};
+	auto& meta = entrySteps(intent).last().metadata;
 	meta = QJsonDocument::fromJson(R"({"defConst":[{"name":"mark","value":"ERROR"}],
 		"constraints":[{"when":{"left":{"$ref":"steps.read.content"},"op":"contains","right":{"$ref":"constants.mark"}}}]})").object();
 	QString error;
 	QVERIFY2(validateIntentReferences(intent, &error), qPrintable(error));
-	intent.chain.steps.first().intent = "null";
+	entrySteps(intent).first().intent = "null";
 	QVERIFY(!validateIntentReferences(intent, &error));
 	QVERIFY(error.contains("skipped"));
-	intent.chain.steps.first().intent = "read_file";
-	intent.chain.steps.first().id = "other";
+	entrySteps(intent).first().intent = "read_file";
+	entrySteps(intent).first().id = "other";
 	QVERIFY(!validateIntentReferences(intent, &error));
 	QVERIFY(error.contains("steps.read"));
-	intent.chain.steps.first().id = "read";
+	entrySteps(intent).first().id = "read";
 	meta.remove("defConst");
 	QVERIFY(!validateIntentReferences(intent, &error));
 	QVERIFY(error.contains("constants.mark"));
@@ -452,7 +459,7 @@ void TestBinding::validateRuleDependentRejectsBareLiteral()
 {
 	Intent intent;
 	intent.name = QStringLiteral("t");
-	intent.chain.steps.append(step(QStringLiteral("s1"), QStringLiteral("echo"),
+	entrySteps(intent).append(step(QStringLiteral("s1"), QStringLiteral("echo"),
 		QJsonObject{ { QStringLiteral("x"), 1 } }));
 
 	QString error;
@@ -464,6 +471,16 @@ void TestBinding::validateRuleDependentRejectsBareLiteral()
 		&strictError));
 	QVERIFY2(strictError.contains(QStringLiteral("bare literal in step.arguments: s1.x")),
 		qPrintable(strictError));
+
+	Intent branched;
+	branched.name = QStringLiteral("t");
+	ChainBranch later;
+	later.steps.append(step(QStringLiteral("s2"), QStringLiteral("echo"), QJsonObject{ { QStringLiteral("x"), 1 } }));
+	branched.chain.branches.append(later);
+	QString branchError;
+	QVERIFY(!validateRuleDependent(branched, QJsonObject{ { QStringLiteral("allowBareLiterals"), false } },
+		&branchError));
+	QVERIFY2(branchError.contains(QStringLiteral("s2.x")), qPrintable(branchError));
 }
 
 void TestBinding::validateRuleDependentSkipsOutputStep()
@@ -471,7 +488,7 @@ void TestBinding::validateRuleDependentSkipsOutputStep()
 	// output 的 template 是展示文本，不是要传给 executor 的裸数据。
 	Intent intent;
 	intent.name = QStringLiteral("t");
-	intent.chain.steps.append(step(QStringLiteral("s1"), QStringLiteral("output"),
+	entrySteps(intent).append(step(QStringLiteral("s1"), QStringLiteral("output"),
 		QJsonObject{ { QStringLiteral("template"), QStringLiteral("done") } }));
 
 	QString error;
@@ -493,8 +510,8 @@ void TestBinding::validateIntentReferencesAcceptsPriorStep()
 			QJsonObject{ { QStringLiteral("name"), QStringLiteral("k") }, { QStringLiteral("value"), 1 } }
 		} }
 	};
-	intent.chain.steps.append(first);
-	intent.chain.steps.append(step(QStringLiteral("s1"), QStringLiteral("echo"), QJsonObject{
+	entrySteps(intent).append(first);
+	entrySteps(intent).append(step(QStringLiteral("s1"), QStringLiteral("echo"), QJsonObject{
 		{ QStringLiteral("fromStep"), QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("steps.s0.data.x") } } },
 		{ QStringLiteral("fromConst"), QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("constants.k") } } }
 	}));
@@ -513,16 +530,27 @@ void TestBinding::validateIntentReferencesRejectsUnknownInput()
 	QString error;
 	QVERIFY(!validateIntentReferences(intent, &error));
 	QVERIFY2(error.contains(QStringLiteral("unknown input in $ref: inputs.missing")), qPrintable(error));
+
+	Intent branched;
+	branched.name = QStringLiteral("t");
+	ChainBranch later;
+	later.steps.append(step(QStringLiteral("s0"), QStringLiteral("echo"), QJsonObject{
+		{ QStringLiteral("x"), QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("inputs.missing") } } }
+	}));
+	branched.chain.branches.append(later);
+	QString branchError;
+	QVERIFY(!validateIntentReferences(branched, &branchError));
+	QVERIFY2(branchError.contains(QStringLiteral("inputs.missing")), qPrintable(branchError));
 }
 
 void TestBinding::validateIntentReferencesRejectsForwardStepRef()
 {
 	Intent intent;
 	intent.name = QStringLiteral("t");
-	intent.chain.steps.append(step(QStringLiteral("s0"), QStringLiteral("echo"), QJsonObject{
+	entrySteps(intent).append(step(QStringLiteral("s0"), QStringLiteral("echo"), QJsonObject{
 		{ QStringLiteral("x"), QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("steps.s1.data") } } }
 	}));
-	intent.chain.steps.append(step(QStringLiteral("s1"), QStringLiteral("echo")));
+	entrySteps(intent).append(step(QStringLiteral("s1"), QStringLiteral("echo")));
 
 	QString error;
 	QVERIFY(!validateIntentReferences(intent, &error));
@@ -533,8 +561,8 @@ void TestBinding::validateIntentReferencesRejectsDuplicateStepId()
 {
 	Intent intent;
 	intent.name = QStringLiteral("t");
-	intent.chain.steps.append(step(QStringLiteral("dup"), QStringLiteral("echo")));
-	intent.chain.steps.append(step(QStringLiteral("dup"), QStringLiteral("echo")));
+	entrySteps(intent).append(step(QStringLiteral("dup"), QStringLiteral("echo")));
+	entrySteps(intent).append(step(QStringLiteral("dup"), QStringLiteral("echo")));
 
 	QString error;
 	QVERIFY(!validateIntentReferences(intent, &error));
@@ -552,7 +580,7 @@ void TestBinding::validateIntentReferencesRejectsDefVarWithoutDescription()
 			QJsonObject{ { QStringLiteral("name"), QStringLiteral("v") } }
 		} }
 	};
-	intent.chain.steps.append(producer);
+	entrySteps(intent).append(producer);
 
 	QString error;
 	QVERIFY(!validateIntentReferences(intent, &error));
@@ -568,8 +596,8 @@ void TestBinding::validateIntentReferencesRejectsSkippedStepRef()
 	review.metadata = QJsonObject{
 		{ QStringLiteral("tags"), QJsonArray{ QStringLiteral("asPrompt") } }
 	};
-	intent.chain.steps.append(review);
-	intent.chain.steps.append(step(QStringLiteral("s1"), QStringLiteral("echo"), QJsonObject{
+	entrySteps(intent).append(review);
+	entrySteps(intent).append(step(QStringLiteral("s1"), QStringLiteral("echo"), QJsonObject{
 		{ QStringLiteral("x"), QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("steps.s0.data") } } }
 	}));
 

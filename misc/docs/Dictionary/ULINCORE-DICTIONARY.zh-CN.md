@@ -7,47 +7,37 @@
 
 ### asPrompt
 
-- 定义：调用标签；只读取目标的 prompt 内容，不执行其 chain / native。
+- 定义：履行标签；只读取目标的 prompt 内容，不执行其 chain / native。
 - 差异：模型侧作为 Content 返回；用户侧作为 PromptTurn 起模型回合，且不接受外部 prompt。
 
 ### asSkill
 
-- 定义：调用标签；只读取目标的 skill 内容，不执行其 chain / native。
+- 定义：履行标签；只读取目标的 skill 内容，不执行其 chain / native。
 - 差异：用户侧必须同时提供外置 prompt，组合成 PromptTurn。
 
 ## B
 
 ### 变量填充
 
-- 定义：当链步骤的 defVar 没有现成值、且 source.kind=reasoning 时，FillRunner 在当前 Turn 内直接发起一次模型调用，用 QEventLoop 同步等待结果。
-- 边界：只填当前目标；结果进入本次变量池，不落盘；模型 tool call 路径的 filler 为空，只回传 `_fillRequests`，不填充。
+- 定义：当链步骤的 defVar 没有现成值、且 source.kind=reasoning 时，FillRunner 在当前 Turn 内按需履行只读 Intent 调查，最终通过一次独立的 `null` 调用提交 `name` 和 `value`。
+- 边界：用户通过 `/it` 或 Agent 通过工具履行链时都支持填充。只填当前目标，结果进入本次变量池。调查链禁止再次触发填充。
 
 ### 标签
 
-- 定义：IntentInvocation.tags、IntentCall.metadata.tags 与 ChainStep.metadata.tags 中的调用修饰。
-- 当前值：`asPrompt`、`asSkill`、`withSkill`、`save`、`defineOnly`、`generateOnly`、`genSkill`、`rawGen`。
-- 边界：标签组合由 Planner 校验；TurnInvoker / IntentRunner / GenerationRunner 仍会按标签决定分支。
+- 定义：IntentFulfilmentRequest.tags、IntentCall.metadata.tags 与 ChainStep.metadata.tags 中的履行请求修饰。
+- 当前值：`asPrompt`、`asSkill`、`withSkill`、`save`、`defineOnly`、`generateOnly`、`genSkill`、`rawGen`、`getDef`。
+- 边界：标签组合由 Planner 校验；TurnFulfiller / IntentRunner / GenerationRunner 仍会按标签决定分支。
 
 ## C
 
 ### caller
 
-- 定义：IntentInvocation.caller 与 IntentCall.metadata.caller 中的调用方字段，取值如 `user`、`agent`、`chain`、`filler`。
-- 边界：是协议字段，不是 Invoker 角色本身。
-
-### CallScheduler
-
-- 定义：线程调度器；把 IntentRunner 放到 QThreadPool 执行，并在完成后回调结果。
-- 边界：不决策、不解析、不执行语义；只负责线程与回调。
-
-### CallSource
-
-- 定义：调用来源枚举，取值为 `UserText`、`Agent`、`Chain`。
-- 作用：Planner 按来源限制允许的路由与标签。
+- 定义：IntentFulfilmentRequest.caller 与 IntentCall.metadata.caller 中的请求发起方字段，取值如 `user`、`agent`、`chain`、`filler`。
+- 边界：是协议字段，不是 Fulfiller 角色本身。
 
 ### 参数
 
-- 定义：一次 Intent 调用的输入对象，对应 IntentInvocation.args / IntentCall.arguments。
+- 定义：一次 Intent 履行的输入对象，对应 IntentFulfilmentRequest.args / IntentCall.arguments。
 - 边界：参数在绑定后进入执行上下文，不改变 Intent 定义。
 
 ### 参数绑定
@@ -62,8 +52,13 @@
 
 ### Chain Intent
 
-- 定义：chain.steps 非空的 Intent。
-- 边界：按步骤顺序执行；步骤可引用其它 Intent；Native 优先，只有无 Native 时才走 Chain。
+- 定义：chain 非空（至少一个分支含有步骤）的 Intent。
+- 边界：当前从入口分支 `chain[0]` 按步骤顺序执行；步骤可引用其它 Intent；Native 优先，只有无 Native 时才走 Chain。
+
+### ChainBranch
+
+- 定义：`IntentChain.branches` 中的一条平级链，持有该分支最终的 `QVector<ChainStep> steps`。
+- 边界：入口是 `branches[0]`；一条分支结束不会自动进入下一条，跨分支跳转待 `onFalse` 实现。
 
 ### ChainStep
 
@@ -73,7 +68,7 @@
 ### ContentPick
 
 - 定义：内容读取枚举，取值为 `Prompt`、`Skill`、`PromptAndSkill`、`ExternalPromptAndSkill`、`None`。
-- 作用：由 ShapeRunner / TurnInvoker 读取并决定内容组合；ContentRunner 只接收 asSkill / withSkill 两个布尔并渲染单段。
+- 作用：由 ShapeRunner / TurnFulfiller 读取并决定内容组合；ContentRunner 只接收 asSkill / withSkill 两个布尔并渲染单段。
 
 ### ContentRunner
 
@@ -89,7 +84,7 @@
 
 ### defineOnly
 
-- 定义：调用标签；只定义并落库，不执行。
+- 定义：履行标签；只定义并落库，不执行。
 - 边界：必须与 save 同用，并携带完整 Intent 定义。
 
 ### DefinitionRunner
@@ -99,7 +94,7 @@
 
 ### defVar
 
-- 定义：链步骤 metadata 中的变量数组，元素包含 `name`、`source`、`description`；生成期调用可临时带 `value`。
+- 定义：链步骤 metadata 中的变量数组，元素包含 `name`、`source`、`description`；生成期工具调用可临时带 `value`。
 - 作用：步骤成功后写入变量池；仅当没有 value / 当前步 / prefilled / bound，且 source.kind=reasoning 时才触发变量填充，其它缺值报错。
 
 ### DirectExecutionRunner
@@ -110,7 +105,7 @@
 ### DispatchRoute
 
 - 定义：一次 `/it` 的顶层路由枚举。
-- 取值：`Error`、`Prompt`、`DefinitionOnly`、`DefinitionAndExecute`、`Generation`、`Execution`。
+- 取值：`Error`、`Prompt`、`DefinitionQuery`、`DefinitionOnly`、`DefinitionAndExecute`、`Generation`、`Execution`。
 
 ## E
 
@@ -149,13 +144,36 @@
 ### FillRunner
 
 - 定义：变量填充回合的实现与状态持有者。
-- 边界：只产出变量值，不执行 Intent。
+- 边界：管理当前目标、调查记录、重试和提交，复用 ShapeRunner 执行调查工具。
+
+### Fulfiller
+
+- 负责组织意图履行的角色。用户入口由 `Kernel` 承担，模型回合由 `TurnFulfiller` 承担，链步骤由 `IntentRunner` 承担。
+
+### FulfilmentKind
+
+- `IntentFulfilmentRequest.kind` 的取值为 `Prompt`、`Intent`、`Empty` 或 `Error`。
+
+### FulfilmentPlan
+
+- 定义：`Planner::plan` 返回的顶层履行计划，包含 `route`、`intent`、`definition`、`execution` 和 `error`。
+- 边界：不执行、不落盘。
+
+### FulfilmentScheduler
+
+- 定义：线程调度器；把 IntentRunner 放到 QThreadPool 执行，并在完成后回调结果。
+- 边界：不决策、不解析、不执行语义；只负责线程与回调。
+
+### FulfilmentSource
+
+- 定义：履行请求来源枚举，取值为 `UserText`、`Agent`、`Chain`、`Filler`。
+- 作用：Planner 按来源限制允许的路由与标签。
 
 ## G
 
 ### generateOnly
 
-- 定义：调用标签；只生成并落库，不执行生成结果。
+- 定义：履行标签；只生成并落库，不执行生成结果。
 - 边界：必须与 save 同用；必须有 prompt；不能带 definition；显式给 generationMode 时要求 agentDependent。
 
 ### generationMode
@@ -171,74 +189,67 @@
 ### GenerationRunner
 
 - 定义：生成、agent authoring、skill authoring 与生成固化的 runner。
-- 边界：默认生成（snapshot / ruleDependent / agentDependent 工作回合）通过 TurnInvoker 起模型；rawGen 的 runAgentAuthoring / runSkillAuthoring 直接调用 model->start。
+- 边界：默认生成（snapshot / ruleDependent / agentDependent 工作回合）通过 TurnFulfiller 起模型；rawGen 的 runAgentAuthoring / runSkillAuthoring 直接调用 model->start。
 
 ### genSkill
 
-- 定义：调用标签；必须最终有 skill；prompt 仍保留并用于后续执行。
+- 定义：履行标签；必须最终有 skill；prompt 仍保留并用于后续执行。
 - 边界：需要模型；要求 generationMode=agentDependent；必须有 prompt；skill 缺失时先生成；禁止外部 skill。
+
+### getDef
+
+- 执行型履行请求的只读查询标签。用户入口走 `DefinitionQuery`，模型侧由 `TurnFulfiller` 处理统一工具 `intent` 的查询。两者均返回已有定义，不执行目标。
 
 ### rawGen
 
-- 定义：调用标签；在 `generationMode=agentDependent` 下跳过工具工作，改为纯思考 authoring。
-- 边界：必须配合 agentDependent；与 asPrompt / asSkill / withSkill / Intent 定义 / defineOnly 冲突；不带 generateOnly 时 authoring → 调用 → 失败迭代；带 generateOnly 时只做初始生成。
+- 定义：履行标签；在 `generationMode=agentDependent` 下跳过工具工作，改为纯思考 authoring。
+- 边界：必须配合 agentDependent；与 asPrompt / asSkill / withSkill / Intent 定义 / defineOnly 冲突；默认执行新生成的 Intent，失败时迭代。带 `generateOnly` 时只生成，不执行、不迭代。
 ## I
 
 ### Intent
 
-- 定义：ULinCore 的核心数据模型，描述一个可调用的能力。
+- 定义：ULinCore 的核心数据模型，描述一个可履行的意图。
 - 字段：name、description、parameters、prompt、skill、executor、chain。
-- 边界：Intent 是定义，不是一次调用。
+- 边界：Intent 是定义，不是一次履行。
 
 ### IntentCall
 
 - 定义：`types/Types.h` 中的结构体，表示模型侧一次工具调用，字段为 id、name、arguments、metadata、stepId。id 配对工具回包，stepId 标识生成链中的步骤。
-- 边界：只存在于模型边界；TurnInvoker 执行前会把它转成 IntentInvocation。
+- 边界：`TurnFulfiller` 保留工具调用记录，在需要规划执行形态时构造 `IntentFulfilmentRequest`。
 
 ### IntentChain
 
-- 定义：Intent 的链式执行体，包含 steps。
+- 定义：Intent 的链式执行体，包含平级链数组 `branches`；每个 `ChainBranch` 持有该分支的 `steps`。
 - 边界：与 Prompt、Native 可同时存在；Native 优先，只有无 Native 时才走 Chain。
 
-### IntentInvocation
+### IntentFulfilmentParser
 
-- 定义：一次 Intent 调用的归一化请求。
-- 字段：kind、rawText、promptText、intentName、args、tags、caller、generationMode、generationRules、definition、prompt/skill overrides、error。
-- 边界：Parser、模型 tool call、链步骤都归一到这个结构。
+- `FulfilmentParser.h` 中的解析器。`IntentFulfilmentParser::parse` 将用户输入解析为 `IntentFulfilmentRequest`。语义校验和路由由 Planner 负责。
+
+### IntentFulfilmentRequest
+
+- 定义：归一化的 Intent 履行请求。
+- 主要字段包括 `kind`、`rawText`、`promptText`、`intentName`、`args`、`rawMetadata`、`tags`、`caller`、`generationMode`、`generationRules`、`definition`、`promptOverride`、`skillOverride` 和 `error`。
+- 用户输入、模型工具调用、链步骤和变量填充共用这一请求结构。
 
 ### IntentResult
 
-- 定义：一次 Intent 执行的结果，包含 ok、content、data、error、errorCode、errorDetails、display、kind。
+- 定义：一次 Intent 履行的结果，包含 ok、content、data、error、errorCode、errorDetails、display、kind。
 - 边界：模型侧会再包成 JSON envelope；直接执行侧作为最终回答。
 
 ### IntentRunner
 
-- 定义：执行 Native / Chain Intent；链步骤逐层执行。
-- 边界：不解析输入、不起模型回合；复核步骤在 planCall 之前跳过；非复核链步骤会调用 Planner::planCall，但只检查 error，shape 结果未使用。
+- 定义：`IntentRunner::fulfil` 负责履行 Native 或 Chain 形态的 Intent，当前按顺序处理入口分支 `chain[0]` 的步骤。
+- 边界：不解析输入、不起模型回合；复核步骤在 planFulfilment 之前跳过；非复核链步骤会调用 Planner::planFulfilment，但只检查 error，shape 结果未使用。
 
 ### IntentStore
 
 - 定义：Intent 的内存集合与持久化入口。
 - 边界：不执行 Intent，不解析 `/it`。
 
-### InvocationParser
-
-- 定义：把 `/it` 文本解析成 IntentInvocation 的结构解析器。
-- 边界：只做结构解析；标签合法性、路由由 Planner 判定。
-
-### InvocationPlan
-
-- 定义：Planner 的顶层计划，包含 DispatchRoute、目标 Intent、ExecutionPlan 与错误。
-- 边界：不执行、不落盘。
-
-### Invoker
-
-- 定义：发起一次调用的编排者角色：构造请求、问 Planner、调 runner、消化结果。
-- 边界：不是执行器；当前入口由 Kernel 承担，模型侧由 TurnInvoker 承担，链侧由 IntentRunner 承担。
-
 ### /it
 
-- 定义：用户输入中以 `/it` 开头的 Intent 调用语法；由 InvocationParser 解析成 IntentInvocation。
+- 定义：用户表达 Intent 履行请求的语法，由 `IntentFulfilmentParser::parse` 解析为 `IntentFulfilmentRequest`。
 - 边界：只在用户输入侧出现，不是模型协议。
 
 ## J
@@ -258,11 +269,11 @@
 ### Model
 
 - 定义：生成文本与工具调用的模型接口。
-- 边界：Model 不是 Agent；回合循环由 TurnInvoker 负责。
+- 边界：Model 不是 Agent；回合循环由 TurnFulfiller 负责。
 
 ### ModelRunner
 
-- 定义：Planner 的模型回合入口，转发给 TurnInvoker。
+- 定义：Planner 的模型回合入口，转发给 TurnFulfiller。
 - 边界：不持有回合状态。
 
 ## N
@@ -285,7 +296,7 @@
 ### null Intent
 
 - 定义：name 为 `null` 的特殊 Intent。
-- 作用：链步骤用它承载 defVar；填充回合只允许 null 调用。
+- 作用：链步骤用它承载 defVar；填充回合必须用它单独提交当前变量。
 
 ## O
 
@@ -298,8 +309,8 @@
 
 ### Planner
 
-- 定义：`UlinCoreIntentPlanner`，一次调用的策略与入口分发。
-- 职责：plan 产出 InvocationPlan；dispatch 按计划调 RunnerSet；planCall 只做纯决策。
+- 定义：`UlinCoreIntentPlanner`，一次履行的策略与入口分发。
+- `plan` 返回顶层 `FulfilmentPlan`，`dispatch` 按计划分派给对应的 Runner。对于已确定的目标，`planFulfilment` 校验请求来源与权限，返回 `ExecutionPlan`。
 - 边界：不执行语义、不落盘、不碰会话。
 
 ### Prompt + Skill Intent
@@ -310,11 +321,11 @@
 ### Prompt Intent
 
 - 定义：只有 prompt、没有 chain / native 的 Intent。
-- 边界：用户调用时进入 PromptTurn；模型侧读取时作为 Content。
+- 边界：用户请求履行时进入 PromptTurn；模型侧读取时作为 Content。
 
 ### PromptBuilder
 
-- 定义：按调用阶段构建系统提示词的组件。
+- 定义：按履行阶段构建系统提示词的组件。
 - 边界：只生成文本，不改 Intent，不碰会话账本。
 
 ### PromptPhase
@@ -332,8 +343,8 @@
 ### Runner
 
 - 定义：执行侧模块的统称。
-- 成员：TurnInvoker、ShapeRunner、DirectExecutionRunner、FillRunner、FillerRunner、GenerationRunner、ContentRunner、ModelRunner、DefinitionRunner、CallScheduler。
-- 边界：顶层 DispatchRoute 由 Planner 决定；runner 仍做步骤级分支和 planCall 校验。
+- 成员：TurnFulfiller、ShapeRunner、DirectExecutionRunner、FillRunner、FillerRunner、GenerationRunner、ContentRunner、ModelRunner、DefinitionRunner、FulfilmentScheduler。
+- 边界：顶层 DispatchRoute 由 Planner 决定；runner 仍做步骤级分支和 planFulfilment 校验。
 
 ### RunnerSet
 
@@ -349,8 +360,8 @@
 
 ### save
 
-- 定义：定义型调用的落盘开关；addIntent 总会写入内存 Store，save 决定是否写 intents.json。
-- 边界：带 definition 的 save 仍走 DefinitionAndExecute，会执行；对已有 Intent 单独 save 会被拒绝；不能与执行标签同用。
+- 定义：定义或生成时请求持久化。带 `save` 时，`addIntent` 先提交意图库文件，成功后更新内存。保存失败返回错误并保留原定义。
+- 边界：内联定义带 `save` 时，默认在保存成功后执行，配合 `defineOnly` 则仅保存。对已有 Intent 单独使用 `save` 会被拒绝，也不能与执行标签同用。
 
 ### Session
 
@@ -360,7 +371,7 @@
 ### ShapeRunner
 
 - 定义：按 ExecutionShape 执行 Content / PromptTurn / Native / Chain / Empty 的 runner。
-- 边界：不决定 shape；shape 来自 Planner。持有 CallScheduler。
+- 边界：不决定 shape；shape 来自 Planner。持有 FulfilmentScheduler。
 
 ### Skill-only Intent
 
@@ -374,11 +385,11 @@
 - 定义：一次用户输入到结束的完整执行周期。
 - 边界：一轮可以包含多次 IntentCall。
 
-### TurnInvoker
+### TurnFulfiller
 
-- 定义：模型回合的调用者与状态机。
-- 职责：runPromptText、startStep、handleComplete、callIntent、completeIntentCall、finishTurn。
-- tool call：执行前调用 Planner::planCall 取形态，再交给 ContentRunner / ShapeRunner。
+- 定义：模型回合的履行者与状态机。
+- 职责：beginTurn、runPromptText、startStep、handleComplete、fulfilIntent、completeIntentFulfilment、respond、fail、finishTurn。
+- `fulfilIntent` 通过 `Planner::planFulfilment` 取得执行计划，交给 `ShapeRunner::executeTool` 处理。`completeIntentFulfilment` 记录结果并继续工具循环。
 - 状态：running、cancelled、generation、turnId、steps、usage、pending、toolError。
 
 ## U
@@ -411,7 +422,7 @@
 
 ### withSkill
 
-- 定义：调用标签；读取 prompt 并附带 skill。
+- 定义：履行标签；读取 prompt 并附带 skill。
 - 差异：必须与 asPrompt 同用；用户侧作为 PromptTurn，模型侧作为 Content。
 
 ### workflow_skill
@@ -424,6 +435,5 @@
 
 ### 元数据
 
-- 定义：IntentCall.metadata 或 ChainStep.metadata 中的调用附加信息，如 tags、caller、Intent、generationMode、generationRules、defConst、defVar、constraints、prompt/skill overrides。
-- 边界：属于单次调用，不写进 Intent 定义本身。
-
+- 定义：IntentCall.metadata 或 ChainStep.metadata 中的履行请求附加信息，如 tags、caller、Intent、generationMode、generationRules、defConst、defVar、constraints、prompt/skill overrides。
+- 请求级元数据修饰本次履行。固化为链步骤时，步骤所需的元数据（如 `constraints`）保存在定义的 `ChainStep.metadata` 中。

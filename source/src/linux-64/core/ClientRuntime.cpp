@@ -308,7 +308,8 @@ void ClientRuntime::createSessionIn(const QString& workspaceId)
 			// （见 SessionListModel::rebuild 的分桶），而服务端其实已经把它挂到 workspaceId 了。
 			m_catalog.addSession(sessionId, qtTrId("session_untitled"), workspaceId);
 			emit catalogChanged();
-			emit sessionsRefreshed(sessionId);   // 建完直接选中它（宿主按这个建议切会话）
+			emit sessionsRefreshed(sessionId);
+			emit sessionCreated(sessionId);
 		},
 		[this](const DshApiClient::RpcError& error) {
 			const QString text = qtTrId("session_new_failed_fmt").arg(error.code, error.message);

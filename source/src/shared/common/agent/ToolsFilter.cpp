@@ -88,13 +88,17 @@ namespace
 
 ToolsFilter::ToolsFilter(QObject* parent)
 	: QAbstractListModel(parent)
-	, m_nam(new QNetworkAccessManager(this))
 {
 }
 
 void ToolsFilter::setBaseUrl(const QUrl& url)
 {
 	m_baseUrl = url;
+}
+
+void ToolsFilter::setNetworkAccessManager(QNetworkAccessManager* nam)
+{
+	m_nam = nam;
 }
 
 QString ToolsFilter::defaultDirectoryName()
@@ -479,6 +483,10 @@ void ToolsFilter::refresh(const QString& sessionId)
 		setStatus(qtTrId("toolfilter_server_not_ready"));
 		return;
 	}
+	if (!m_nam) {
+		setStatus(qtTrId("toolfilter_server_not_ready"));
+		return;
+	}
 
 	m_sessionId = sessionId;
 	setBusy(true);
@@ -566,6 +574,10 @@ void ToolsFilter::save()
 		return;
 	}
 	if (m_baseUrl.isEmpty()) {
+		setStatus(qtTrId("toolfilter_server_not_ready"));
+		return;
+	}
+	if (!m_nam) {
 		setStatus(qtTrId("toolfilter_server_not_ready"));
 		return;
 	}

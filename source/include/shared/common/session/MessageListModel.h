@@ -82,6 +82,7 @@ public:
 		QString attachmentId;
 		QString mediaType;
 		QString previewUrl;   // 发送瞬间用本地预览；历史消息为空，走 session/attachment
+		QJsonObject attachmentRef;   // 0.3.0 的 ImageAttachmentRef（id/mediaType/bytes/width/height…）
 	};
 
 	// `present` 工具产生的交付文件（DSH Web 的 deliverables/presented）。
