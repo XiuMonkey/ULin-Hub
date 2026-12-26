@@ -3,7 +3,9 @@
 
 #include "common/agent/ulincore/core/Kernel.h"
 #include "common/agent/ulincore/intent/resolve/IntentPlanner.h"
+#include "common/agent/ulincore/intuition/SchemaIntuition.h"
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
+#include "common/agent/ulincore/prompt/WorkflowSkill.h"
 #include "common/agent/ulincore/intent/runner/RunnerSet.h"
 
 #include <QJsonObject>
@@ -26,8 +28,6 @@ bool UlinCoreTurnFulfiller::beginTurn(const QString& rawText)
 	m_cancelled = false;
 	m_steps = 0;
 	m_turnUsage = Usage();
-	m_lastToolError.clear();
-	m_toolErrorRepeats = 0;
 	m_toolErrorTotal = 0;
 	m_turnId = QUuid::createUuid().toString(QUuid::WithoutBraces);
 	const int generation = ++m_generation;
@@ -103,14 +103,12 @@ void UlinCoreTurnFulfiller::startStep(int generation)
 		? QStringLiteral("ruleDependent") : k->m_generationRunner->m_generationMode;
 	promptContext.rules = k->m_generationRunner->m_generationRules;
 	promptContext.intentCatalog = k->m_intents.catalogText(k->hiddenIntents());
-	promptContext.workflowSkill = k->m_generationRunner->m_generationPending
-		? k->m_options.workflowSkill
-		: (k->m_options.workflowSkillCore.isEmpty()
-			? k->m_options.workflowSkill : k->m_options.workflowSkillCore);
+	promptContext.workflowSkill = selectWorkflowSkill(k->m_options.workflowSkill,
+		k->m_options.workflowSkillCore, k->m_generationRunner->m_generationPending);
 	request.systemPrompt = UlinCorePromptBuilder::buildSystemPrompt(promptContext);
 
 	QSet<QString> callIds;
-	const QList<Message> history = k->m_session->messages();
+	const QList<Message> history = k->contextInjector().apply(k->m_session->messages());
 	for (const Message& message : history) {
 		if (message.role != Role::Assistant)
 			continue;
@@ -124,6 +122,11 @@ void UlinCoreTurnFulfiller::startStep(int generation)
 	}
 	request.fullToolMetadata = k->m_generationRunner->m_generationPending;
 	request.tools = k->executableIntentSchemas(k->m_generationRunner->m_generationPending, true);
+	QString intuitionError;
+	if (!k->schemaIntuition().refresh(request.tools, k->m_options.schemaIntuition, &intuitionError))
+		qWarning().noquote() << "[UlinCore] schema intuition marks save failed:" << intuitionError;
+	request.schemaIntuition = k->schemaIntuition().marks();
+	request.simplifiedSchemaShape = k->m_options.schemaIntuition.simplifiedShape;
 
 	const ModelCallbacks callbacks = makeCallbacks(generation);
 	const std::shared_ptr<UlinCoreModel> model = k->m_model;
@@ -145,7 +148,6 @@ bool UlinCoreTurnFulfiller::recordUsage(int generation, const Usage& usage)
 void UlinCoreTurnFulfiller::handleComplete(int generation, const QList<IntentCall>& calls,
 	const QString& text, const QString& thinking, const Usage& usage, const QString& finishReason)
 {
-	Q_UNUSED(finishReason)
 	UlinCoreKernel* k = m_kernel;
 	if (generation != m_generation || !m_running)
 		return;
@@ -172,8 +174,11 @@ void UlinCoreTurnFulfiller::handleComplete(int generation, const QList<IntentCal
 
 	if (calls.isEmpty()) {
 		if (fullText.trimmed().isEmpty()) {
+			const QString reason = finishReason.isEmpty() ? QStringLiteral("<empty>") : finishReason;
 			finishTurn(generation, false,
-				QStringLiteral("model returned an empty response"), QString(), false);
+				QStringLiteral("model returned an empty response (finish_reason=%1, thinking_chars=%2, prompt_tokens=%3, completion_tokens=%4)")
+					.arg(reason).arg(fullThinking.size()).arg(usage.promptTokens).arg(usage.completionTokens),
+				QString(), false);
 			return;
 		}
 		finishTurn(generation, true, QString(), fullText, false);
@@ -271,6 +276,13 @@ void UlinCoreTurnFulfiller::fulfilIntent(int generation, const QList<IntentCall>
 
 	const IntentCall originalCall = calls.at(index);
 	IntentCall call = originalCall;
+	for (auto it = call.metadata.constBegin(); it != call.metadata.constEnd(); ++it) {
+		if (it.key().compare(QStringLiteral("onFalse"), Qt::CaseInsensitive) == 0) {
+			completeIntentFulfilment(generation, calls, index, call,
+				IntentResult::failure(QStringLiteral("onFalse is only allowed as a top-level step field in a full Intent definition; working calls cannot carry jump targets")));
+			return;
+		}
+	}
 	if (call.name == QStringLiteral("intent")) {
 		QString placementError;
 		if (!validateConstraintArguments({}, call.arguments, &placementError)) {
@@ -523,7 +535,9 @@ void UlinCoreTurnFulfiller::fulfilIntent(int generation, const QList<IntentCall>
 			return;
 		}
 		QString saveError;
-		if (!k->addIntent(intent, hasSaveTag, &saveError)) {
+		// 未带 save 的内联定义只执行本次调用。不要把它放入全局 Store，
+		// 否则后续轮次会出现在 Saved intents 目录和工具 Schema 中。
+		if (hasSaveTag && !k->addIntent(intent, true, &saveError)) {
 			completeIntentFulfilment(generation, calls, index, call, IntentResult::failure(saveError));
 			return;
 		}
@@ -614,23 +628,31 @@ void UlinCoreTurnFulfiller::completeIntentFulfilment(int generation, const QList
 	emit k->intentFulfilmentFinished(m_turnId, call.id, call.name, stored);
 
 	if (result.ok) {
-		m_lastToolError.clear();
-		m_toolErrorRepeats = 0;
 		m_toolErrorTotal = 0;
 	} else {
 		++m_toolErrorTotal;
 		const QString toolError = result.error.isEmpty() ? QStringLiteral("tool failed") : result.error;
-		if (toolError == m_lastToolError) {
-			++m_toolErrorRepeats;
-		} else {
-			m_lastToolError = toolError;
-			m_toolErrorRepeats = 1;
-		}
-		if (m_toolErrorRepeats >= 3 || m_toolErrorTotal >= 6) {
+		if (k->m_options.maxToolFailures > 0 && m_toolErrorTotal >= k->m_options.maxToolFailures) {
 			finishTurn(generation, false,
 				QStringLiteral("too many tool failures (last: %1)").arg(toolError), QString(), false);
 			return;
 		}
+	}
+
+	// 生成期成功调用 output 就是业务输出的终点：立即收尾并固化，不再请求
+	// 下一轮模型，也不再执行同一批里后续的调用。否则模型有更多输出预算时
+	// 会在业务 output 后追加 emitDef 等步骤，最后一个结果反而覆盖业务输出。
+	if (result.ok && k->m_generationRunner->m_generationPending
+		&& call.name == QStringLiteral("output")) {
+		for (int skippedIndex = index + 1; skippedIndex < calls.size(); ++skippedIndex) {
+			const IntentCall& skipped = calls.at(skippedIndex);
+			const IntentResult notRun = IntentResult::failure(
+				QStringLiteral("not executed: generation ended after successful output"));
+			k->m_session->append(Message::intentResult(skipped.id, skipped.name,
+				resultEnvelopeJson(notRun), true));
+		}
+		finishTurn(generation, true, QString(), content, false);
+		return;
 	}
 
 	fulfilIntent(generation, calls, index + 1);

@@ -1554,6 +1554,9 @@
     <message id="ulincore_max_steps">
         <translation>最大步数（留空/0 = 不限）</translation>
     </message>
+    <message id="ulincore_max_tool_failures">
+        <translation>连续工具失败上限（留空/0 = 不限）</translation>
+    </message>
     <message id="ulincore_open_data_dir">
         <translation>打开数据目录</translation>
     </message>

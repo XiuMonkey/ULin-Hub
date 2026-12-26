@@ -3,6 +3,7 @@
 #include "common/agent/ulincore/model/EchoModel.h"
 #include "common/agent/ulincore/model/OpenAiModel.h"
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
+#include "common/agent/ulincore/prompt/WorkflowSkill.h"
 #include "common/agent/ulincore/settings/Settings.h"
 
 #include "VirtualClass/VirtualMain.h"
@@ -33,28 +34,6 @@ QString normalizedWorkspacePath(const QString& path)
 	while (normalized.size() > 1 && normalized.endsWith(QLatin1Char('/')))
 		normalized.chop(1);
 	return normalized;
-}
-
-// 内置 skill 编在 qrc 里；目标不存在时释放一份，已存在则不覆盖（用户可就地改）。
-QString loadOrReleaseSkill(const QString& skillDir, const QString& fileName, const QString& resourcePath)
-{
-	const QString path = skillDir + QLatin1Char('/') + fileName;
-	if (!QFile::exists(path)) {
-		QDir().mkpath(skillDir);
-		if (QFile::copy(resourcePath, path)) {
-			const QFileDevice::Permissions writable = QFileDevice::ReadOwner | QFileDevice::WriteOwner
-				| QFileDevice::ReadUser | QFileDevice::WriteUser
-				| QFileDevice::ReadGroup | QFileDevice::ReadOther;
-			QFile::setPermissions(path, writable);
-		}
-		else {
-			qWarning().noquote() << "[UlinCore] 释放内置 skill 失败:" << fileName;
-		}
-	}
-	QFile file(path);
-	if (!file.open(QIODevice::ReadOnly))
-		return QString();
-	return QString::fromUtf8(file.readAll());
 }
 
 QString eventPlainText(const QJsonObject& event)
@@ -237,6 +216,8 @@ void UlinCoreMasterAgent::setDataDir(const QString& dir)
 	settings.setDataDir(m_dataDir);
 	if (m_kernel && !m_dataDir.isEmpty())
 		m_kernel->setIntentsPath(m_dataDir + QStringLiteral("/intents.json"));
+	if (m_kernel && !m_dataDir.isEmpty())
+		m_kernel->setSchemaIntuitionPath(m_dataDir + QStringLiteral("/schema-intuition.json"));
 	if (!m_settingsConnected) {
 		connect(&settings, &UlinCoreSettings::saved, this, &UlinCoreMasterAgent::reloadSettings);
 		m_settingsConnected = true;
@@ -316,6 +297,7 @@ void UlinCoreMasterAgent::reloadSettings()
 		const auto& settings = UlinCoreSettings::instance();
 		options.toolThreads = settings.toolThreads();
 		options.maxSteps = settings.maxSteps();
+		options.maxToolFailures = settings.maxToolFailures();
 		options.intentContext.allowWrites = settings.allowWrites();
 		options.intentContext.allowFullAccess = settings.allowFullAccess();
 		options.intentContext.allowShell = settings.allowFullAccess();
@@ -363,6 +345,8 @@ void UlinCoreMasterAgent::ensureKernel()
 	m_kernel->setModel(m_model ? m_model : std::make_shared<UlinCoreEchoModel>());
 	if (!m_dataDir.isEmpty())
 		m_kernel->setIntentsPath(m_dataDir + QStringLiteral("/intents.json"));
+	if (!m_dataDir.isEmpty())
+		m_kernel->setSchemaIntuitionPath(m_dataDir + QStringLiteral("/schema-intuition.json"));
 
 	// 内核懒创建：设置里的线程数、步数、写权限在这里落到 Options。
 	UlinCoreKernel::Options options;
@@ -379,6 +363,7 @@ void UlinCoreMasterAgent::ensureKernel()
 	options.intentContext.allowShell = UlinCoreSettings::instance().allowFullAccess();
 	options.toolThreads = UlinCoreSettings::instance().toolThreads();
 	options.maxSteps = UlinCoreSettings::instance().maxSteps();
+	options.maxToolFailures = UlinCoreSettings::instance().maxToolFailures();
 	m_kernel->setOptions(options);
 	syncKernelHiddenIntents();
 

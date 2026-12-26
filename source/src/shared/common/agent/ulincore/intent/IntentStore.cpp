@@ -1,4 +1,5 @@
 #include "common/agent/ulincore/intent/IntentStore.h"
+#include "common/agent/ulincore/intent/resolve/Binding.h"
 
 #include <QDir>
 #include <QFile>
@@ -12,6 +13,37 @@
 
 namespace UlinCore
 {
+namespace
+{
+// defVar.value 是生成期/编辑期样例，不是定义的一部分。过去只在 toJson()
+// 写盘副本里删除，内存 Store 仍保留样例，导致同一链同进程复用取 sample、
+// 重新加载后走 source 求值两种行为。进入 Store 的 Intent 统一在内存里清掉。
+void stripDefVarSamples(Intent& intent)
+{
+	for (ChainBranch& branch : intent.chain.branches) {
+		for (ChainStep& step : branch.steps) {
+			QJsonArray defs = step.metadata.value(QStringLiteral("defVar")).toArray();
+			for (int i = 0; i < defs.size(); ++i) {
+				QJsonObject def = defs.at(i).toObject();
+				def.remove(QStringLiteral("value"));
+				defs.replace(i, def);
+			}
+			if (!defs.isEmpty())
+				step.metadata.insert(QStringLiteral("defVar"), defs);
+
+			// 生成期捕获的辅助 Intent 可能内联在链步骤 metadata.Intent 中；
+			// 它同样是可重放定义，样例值也必须一起清掉。
+			const QJsonValue inlineDefinition = step.metadata.value(QStringLiteral("Intent"));
+			if (inlineDefinition.isObject()) {
+				Intent nested = Intent::fromJson(inlineDefinition.toObject());
+				stripDefVarSamples(nested);
+				step.metadata.insert(QStringLiteral("Intent"), nested.toJson());
+			}
+		}
+	}
+}
+}
+
 UlinCoreIntentStore::UlinCoreIntentStore(QString filePath)
 	: m_filePath(std::move(filePath))
 {
@@ -48,9 +80,20 @@ bool UlinCoreIntentStore::load(QString* error)
 
 	// 存储是 Intent 数组；同名条目后者覆盖前者，未知字段忽略。
 	for (const QJsonValue& value : document.array()) {
-		const Intent intent = Intent::fromJson(value.toObject());
-		if (!intent.name.trimmed().isEmpty())
-			m_intents.insert(intent.name, intent);
+		Intent intent = Intent::fromJson(value.toObject());
+		if (intent.name.trimmed().isEmpty())
+			continue;
+		stripDefVarSamples(intent);
+		QString validationError;
+		if (!validateIntentReferences(intent, &validationError)) {
+			if (error) {
+				*error = QStringLiteral("invalid intent %1 in store %2: %3")
+					.arg(intent.name, m_filePath, validationError);
+			}
+			m_intents.clear();
+			return false;
+		}
+		m_intents.insert(intent.name, intent);
 	}
 	return true;
 }
@@ -97,8 +140,11 @@ bool UlinCoreIntentStore::save(QString* error) const
 
 void UlinCoreIntentStore::add(const Intent& intent)
 {
-	if (!intent.name.trimmed().isEmpty())
-		m_intents.insert(intent.name, intent);
+	if (intent.name.trimmed().isEmpty())
+		return;
+	Intent normalized = intent;
+	stripDefVarSamples(normalized);
+	m_intents.insert(normalized.name, normalized);
 }
 
 bool UlinCoreIntentStore::contains(const QString& name) const

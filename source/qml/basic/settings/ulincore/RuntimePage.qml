@@ -85,13 +85,13 @@ Item {
                 onEdited: (text) => page.cfg.workspaceRoot = text
             }
 
-            // 两个数字参数不铺满整行：固定为较短的输入框，视觉上更像一组参数。
+            // 三个数字参数不铺满整行：固定为较短的输入框，视觉上更像一组参数。
             Row {
                 width: parent.width
                 spacing: 14
 
                 UlinCoreField {
-                    width: Math.min(190, (parent.width - 14) / 2)
+                    width: Math.min(190, (parent.width - 28) / 3)
                     label: qsTrId("ulincore_tool_threads")
                     value: String(page.cfg.toolThreads)
                     placeholder: "4"
@@ -103,13 +103,24 @@ Item {
                 }
 
                 UlinCoreField {
-                    width: Math.min(190, (parent.width - 14) / 2)
+                    width: Math.min(190, (parent.width - 28) / 3)
                     label: qsTrId("ulincore_max_steps")
                     value: page.cfg.maxSteps > 0 ? String(page.cfg.maxSteps) : ""
                     placeholder: "∞"
                     onEdited: (text) => {
                         const value = parseInt(text)
                         page.cfg.maxSteps = Number.isNaN(value) || value < 0 ? 0 : value
+                    }
+                }
+
+                UlinCoreField {
+                    width: Math.min(190, (parent.width - 28) / 3)
+                    label: qsTrId("ulincore_max_tool_failures")
+                    value: page.cfg.maxToolFailures > 0 ? String(page.cfg.maxToolFailures) : ""
+                    placeholder: "∞"
+                    onEdited: (text) => {
+                        const value = parseInt(text)
+                        page.cfg.maxToolFailures = Number.isNaN(value) || value < 0 ? 0 : value
                     }
                 }
             }

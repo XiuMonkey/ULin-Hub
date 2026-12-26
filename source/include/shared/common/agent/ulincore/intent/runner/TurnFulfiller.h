@@ -56,8 +56,6 @@ private:
 	int m_steps = 0;
 	QString m_pendingText;
 	QString m_pendingThinking;
-	QString m_lastToolError;
-	int m_toolErrorRepeats = 0;
 	int m_toolErrorTotal = 0;
 	Usage m_turnUsage;
 	std::function<void(const QString&)> m_retryRaw;

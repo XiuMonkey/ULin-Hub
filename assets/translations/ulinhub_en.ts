@@ -1554,6 +1554,9 @@ Click “New chat” above to start</translation>
     <message id="ulincore_max_steps">
         <translation>Max steps (empty/0 = unlimited)</translation>
     </message>
+    <message id="ulincore_max_tool_failures">
+        <translation>Max consecutive tool failures (empty/0 = unlimited)</translation>
+    </message>
     <message id="ulincore_open_data_dir">
         <translation>Open data directory</translation>
     </message>

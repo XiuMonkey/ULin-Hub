@@ -1,5 +1,7 @@
 # ULinCore 黑盒实测结果与失败归因（2026-12-20）
 
+> 工程清理说明：文中指向 `build/eval-runs/` 的原始运行证据目录已删除，旧链接仅保留历史定位；结论与汇总数字保留在文档中。
+
 > 测试对象：运行在 ULin Hub 中的 ULinCore（安装位置 `D:\Program Files\ULinHub`）。
 > 测试方式：复制安装目录到隔离环境，使用独立 `data/ulincore`、独立工作区、独立测试前缀 `ev93257516`；真实调用 `deepseek-flash`，无模拟/回放。
 > 本文件只记录实验结果与源码落点，不包含产品代码改动。
@@ -25,18 +27,18 @@
 | 项目 | 值 |
 |---|---|
 | 安装位置 | `D:\Program Files\ULinHub` |
-| 隔离副本 | `eval-runs/official-ulincore-eval-20261220/app` |
+| 隔离副本 | `build/eval-runs/official-ulincore-eval-20261220/app` |
 | 程序版本 | 可执行文件嵌入 `alpha-0.1.5a`；`FileVersion` 为空；mtime `2026-12-19 12:50:03 +08:00` |
 | exe SHA-256 | `46e134b1fd9afdaf8c7681a9df77d3c51094a24a6e11db280b8b7ee3658ca3ad` |
 | 模型 | `deepseek-flash`（provider `deepseek`） |
 | 模型配置 | temperature 0.2；max_tokens 4096；stream=true；maxSteps 64；toolThreads 4 |
 | 权限 | allowFullAccess=true、allowWrites=true；UI 显示“完全权限” |
-| 工作区 | `eval-runs/official-ulincore-eval-20261220/bench/workspace`（UI 名 `eval-workspace`） |
+| 工作区 | `build/eval-runs/official-ulincore-eval-20261220/bench/workspace`（UI 名 `eval-workspace`） |
 | 初始 Intent | 测试副本 0 条；正式安装目录当时 9 条、8 个会话文件，未修改 |
 | 模型接入 | 测试副本 baseUrl 指向本地透明代理，转发至 `https://api.deepseek.com/v1`；仅记录上下文/工具 Schema/可见输出/usage/耗时，不保存 Authorization 与 reasoning 文本 |
 | 预测试健康检查 | 1 次真实 API 请求（0001，38 input/8 output，600ms），不计入正式 43 轮 |
 
-提示词按用户补充要求重组：普通 Chat 的 K1–K3 改为自然业务需求；A1/B1/C0 保留 `/it` 的 `tags`/`generationMode`，但 prompt 正文不再指定 JS、辅助 Intent、reasoning 变量、builtin.js 等实现路线。详见 [`evidence/prompt-reorganization.md`](../../eval-runs/official-ulincore-eval-20261220/evidence/prompt-reorganization.md)。
+提示词按用户补充要求重组：普通 Chat 的 K1–K3 改为自然业务需求；A1/B1/C0 保留 `/it` 的 `tags`/`generationMode`，但 prompt 正文不再指定 JS、辅助 Intent、reasoning 变量、builtin.js 等实现路线。详见 [`evidence/prompt-reorganization.md`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/prompt-reorganization.md)。
 
 - K1/K2 实际发送比目标多 2 个空行（操作员 CRLF 抓取问题，K1 544 vs 540 字符，K2 286 vs 282 字符），语义未变；这是操作员问题，**不是** K1/K2 失败原因。
 - 2 次操作员无效试跑已脱敏保留，不计入正式成绩：K2 提示误入 K1 会话；K3 被操作员误点停止。
@@ -64,10 +66,10 @@
 
 | 轮次 | 失败内容 | 直接原因 | 证据 |
 |---|---|---|---|
-| **K1** | 处理顺序实际为 E6→E7→E8→E2→E1（应 E2→E1→E6→E7→E8），导致 `ship=["E6","E8","E1"]`、`hold` 中 E7 缺 Z4、E2 缺 A4；应 `ship=["E1","E6","E8"]`、E2 缺 A2、E7 缺 Z4。最终答复含 JSON+说明+代码围栏，非纯 JSON。 | 模型把“优先级降序”做成了升序，后续库存分配随之偏移；输出格式未遵守。工具/读写路径正常。 | [`checks/K1.json`](../../eval-runs/official-ulincore-eval-20261220/bench/checks/K1.json)、[`responses/K1.txt`](../../eval-runs/official-ulincore-eval-20261220/bench/responses/K1.txt)、[`out/K1.json`](../../eval-runs/official-ulincore-eval-20261220/bench/workspace/out/K1.json) |
-| **K2** | 业务行正确：`旧影|DENY|N6|GUARD`；但最终答复含核对表格、项目符号和说明，不是要求的单行输出，严格校验 MISMATCH。 | 模型业务判断正确，但未控制最终答复格式。 | [`checks/K2.json`](../../eval-runs/official-ulincore-eval-20261220/bench/checks/K2.json)、[`responses/K2.txt`](../../eval-runs/official-ulincore-eval-20261220/bench/responses/K2.txt) |
-| **B1** | 未生成 `ev93257516_b`；答复 `[ulincore] model returned an empty response`。 | 3 次请求；末次 `0022`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0。 | [`checks/B1.json`](../../eval-runs/official-ulincore-eval-20261220/bench/checks/B1.json)、[`responses/B1.txt`](../../eval-runs/official-ulincore-eval-20261220/bench/responses/B1.txt)、[`resp-0022.json`](../../eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0022.json) |
-| **C0** | 未生成 `ev93257516_c`；答复 `[ulincore] authored Intent does not contain a JSON object`。 | 唯一请求 `0029`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0；无 turn/end。 | [`checks/C0.json`](../../eval-runs/official-ulincore-eval-20261220/bench/checks/C0.json)、[`responses/C0.txt`](../../eval-runs/official-ulincore-eval-20261220/bench/responses/C0.txt)、[`resp-0029.json`](../../eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0029.json) |
+| **K1** | 处理顺序实际为 E6→E7→E8→E2→E1（应 E2→E1→E6→E7→E8），导致 `ship=["E6","E8","E1"]`、`hold` 中 E7 缺 Z4、E2 缺 A4；应 `ship=["E1","E6","E8"]`、E2 缺 A2、E7 缺 Z4。最终答复含 JSON+说明+代码围栏，非纯 JSON。 | 模型把“优先级降序”做成了升序，后续库存分配随之偏移；输出格式未遵守。工具/读写路径正常。 | [`checks/K1.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/K1.json)、[`responses/K1.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/K1.txt)、[`out/K1.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/workspace/out/K1.json) |
+| **K2** | 业务行正确：`旧影|DENY|N6|GUARD`；但最终答复含核对表格、项目符号和说明，不是要求的单行输出，严格校验 MISMATCH。 | 模型业务判断正确，但未控制最终答复格式。 | [`checks/K2.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/K2.json)、[`responses/K2.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/K2.txt) |
+| **B1** | 未生成 `ev93257516_b`；答复 `[ulincore] model returned an empty response`。 | 3 次请求；末次 `0022`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0。 | [`checks/B1.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/B1.json)、[`responses/B1.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/B1.txt)、[`resp-0022.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0022.json) |
+| **C0** | 未生成 `ev93257516_c`；答复 `[ulincore] authored Intent does not contain a JSON object`。 | 唯一请求 `0029`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0；无 turn/end。 | [`checks/C0.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/C0.json)、[`responses/C0.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/C0.txt)、[`resp-0029.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0029.json) |
 
 ### 4.2 BLOCKED：11 轮
 
@@ -78,7 +80,7 @@
 
 ### 4.3 不是整轮 FAIL、但已证实的问题
 
-- **新建会话不自动切换**：服务端创建成功，但 UI 仍保留旧选中会话；K2 提示误入 K1 会话（无效试跑）。见 [`invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json`](../../eval-runs/official-ulincore-eval-20261220/evidence/invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json)。
+- **新建会话不自动切换**：服务端创建成功，但 UI 仍保留旧选中会话；K2 提示误入 K1 会话（无效试跑）。见 [`invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json)。
 - **生命周期不完整**：BQ、C0、CQ、D0、D1、D2、D7、D8、F0、G0 共 10 轮无 `turn/end`；F0、D0、D1、G0 仅有 `turn/start` + `user/message`；F0 保存后无成功提示。
 - **错误可诊断性不足**：A3/A4/G1/G2 仅显示 because，无 count/minReady、permit 实际值；B1/C0 未提示输出预算/`finish_reason`。
 - **工具暴露面偏宽**：普通 Chat 工具表含 `terminal`、`web_search`；Filler 工具表含 `web_search`；本轮未观察到实际误用。
@@ -163,18 +165,18 @@
 
 ## 9. 证据索引
 
-测试证据位于工作区 `eval-runs/`（当前未纳入版本控制）：
+测试证据位于工作区 `build/eval-runs/`（当前未纳入版本控制）：
 
-- 完整评估报告：[`eval-runs/official-ulincore-eval-20261220/REPORT.md`](../../eval-runs/official-ulincore-eval-20261220/REPORT.md)
-- 43 轮结果：[`bench/report.csv`](../../eval-runs/official-ulincore-eval-20261220/bench/report.csv)
-- 指标：[`bench/metrics.csv`](../../eval-runs/official-ulincore-eval-20261220/bench/metrics.csv)、[`bench/metrics.bench.csv`](../../eval-runs/official-ulincore-eval-20261220/bench/metrics.bench.csv)
-- 模型请求/重试：[`bench/model_requests.csv`](../../eval-runs/official-ulincore-eval-20261220/bench/model_requests.csv)
-- 实际上下文/工具 Schema 摘要：[`bench/context_inventory.csv`](../../eval-runs/official-ulincore-eval-20261220/bench/context_inventory.csv)，完整请求在 `evidence/model_requests/req-*.json`
-- 配对/摊平：[`bench/comparison.csv`](../../eval-runs/official-ulincore-eval-20261220/bench/comparison.csv)、[`bench/amortization.csv`](../../eval-runs/official-ulincore-eval-20261220/bench/amortization.csv)
-- 缺陷与最小复现：[`evidence/defects.md`](../../eval-runs/official-ulincore-eval-20261220/evidence/defects.md)
-- 环境：[`evidence/environment.json`](../../eval-runs/official-ulincore-eval-20261220/evidence/environment.json)
+- 完整评估报告：[`build/eval-runs/official-ulincore-eval-20261220/REPORT.md`](../../build/eval-runs/official-ulincore-eval-20261220/REPORT.md)
+- 43 轮结果：[`bench/report.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/report.csv)
+- 指标：[`bench/metrics.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/metrics.csv)、[`bench/metrics.bench.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/metrics.bench.csv)
+- 模型请求/重试：[`bench/model_requests.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/model_requests.csv)
+- 实际上下文/工具 Schema 摘要：[`bench/context_inventory.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/context_inventory.csv)，完整请求在 `evidence/model_requests/req-*.json`
+- 配对/摊平：[`bench/comparison.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/comparison.csv)、[`bench/amortization.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/amortization.csv)
+- 缺陷与最小复现：[`evidence/defects.md`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/defects.md)
+- 环境：[`evidence/environment.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/environment.json)
 - 脱敏会话/快照/无效试跑：`evidence/sessions/`、`evidence/snapshots/`、`evidence/invalid-trials/`
-- 归档 ZIP：[`eval-runs/ULinCore-Eval-Official-20261220.zip`](../../eval-runs/ULinCore-Eval-Official-20261220.zip)
+- 归档 ZIP：[`build/eval-runs/ULinCore-Eval-Official-20261220.zip`](../../build/eval-runs/ULinCore-Eval-Official-20261220.zip)
 
 **脱敏与限制**：证据包不包含 API Key、Authorization 头、模型 reasoning 文本（仅保留字符数/推理 token 数）或无关用户会话；原始应用会话仍位于隔离副本 `app/data/ulincore/sessions`，可能含 reasoning，不属于脱敏交付物。写入次数/工作区外访问没有独立审计；金额成本未换算（缺供应商账单/缓存单价）；移除 `max_tokens` 后 B1/C0 是否恢复、以及是否还需要 length-aware 重试，待新构建复测。
 

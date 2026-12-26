@@ -1,9 +1,9 @@
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
+#include "common/agent/ulincore/prompt/WorkflowSkill.h"
 #include "common/agent/ulincore/model/protocol/ModelProtocol.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QRegularExpression>
 #include <QStringList>
 
 namespace UlinCore
@@ -11,37 +11,6 @@ namespace UlinCore
 namespace
 {
 using namespace PromptContract;
-
-QString workflowSkillBlock(const QString& skill)
-{
-	// 仅精简注入模型的副本。保留额外的自定义头字段及非 JSON 示例。
-	static const QRegularExpression header(QStringLiteral(
-		R"(\A---\r?\nname: ulincore-reusable-intent(?:-core)?\r?\ndescription: [^\r\n]*\r?\n---(?:\r?\n|\z))"));
-	QString body = skill.trimmed();
-	body.remove(header);
-	body = body.trimmed();
-	if (body.isEmpty())
-		return {};
-
-	static const QRegularExpression examples(QStringLiteral(
-		R"(^```json\r?\n([\s\S]*?)^```\r?$)"), QRegularExpression::MultilineOption);
-	// 匹配完整字符串并原样保留，只移除字符串外的空格和制表符，保留示例换行。
-	static const QRegularExpression spaces(QStringLiteral(R"re(("(?:[^"\\]|\\.)*")|[ \t]+)re"));
-	QString result = QStringLiteral("\n\n<workflow_skill>\n");
-	qsizetype offset = 0;
-	auto matches = examples.globalMatch(body);
-	while (matches.hasNext()) {
-		const auto match = matches.next();
-		QString json = match.captured(1);
-		if (QJsonDocument::fromJson(json.toUtf8()).isNull())
-			continue;
-		result += QStringView(body).mid(offset, match.capturedStart(1) - offset);
-		result += json.replace(spaces, QStringLiteral("\\1"));
-		offset = match.capturedEnd(1);
-	}
-	result += QStringView(body).mid(offset);
-	return result + QStringLiteral("\n</workflow_skill>\n");
-}
 
 QString catalogBlock(const QString& catalog, bool includeReferenceHint = true)
 {
@@ -86,11 +55,15 @@ QString intentDefinitionRules()
 		"Example: \"constraints\":[{\"when\":{\"left\":{\"$ref\":\"steps.readIndex.content\"},\"op\":\"contains\",\"right\":{\"$ref\":\"inputs.marker\"}}}]. "
 		"Each item requires one when object. Add a sibling because string only if the reason needs explanation. "
 		"Use inputs, available constants, earlier variables and earlier step results. "
-		"All conditions must pass before the step runs. A false condition stops the chain.\n"
+		"All conditions must pass before the step runs. Without onFalse, a false condition stops the chain. "
+		"A complete Intent definition may put an integer onFalse branch index at the step's top level "
+		"(only on a step with non-empty metadata.constraints) to continue at that target branch's first step "
+		"with the scope from before the triggering step. onFalse is never part of working-call metadata.\n"
 		"prompt-only Intent omits chain; Native Intent uses executor and omits chain; skill cannot execute alone.\n"
 		"Use existing IDs for each step intent and executor.\n"
 		"Native executors: builtin.read_file, builtin.list_dir, builtin.write_file, builtin.search_text, builtin.output, builtin.js, builtin.terminal, builtin.web_search, builtin.ask.\n"
 		"JS: use executor builtin.js with a script parameter; put a reusable script in parameter default; no builtin js Intent. "
+		"Scripts should return {value: ...}; read the result from steps.<stepId>.data.value (legacy bare returns without value are also placed there). "
 		"builtin.js/terminal require full-access."); 
 }
 
@@ -107,7 +80,8 @@ QString generationMetadataPrompt()
 		"Each item requires one when comparison. Add because beside when only to explain a non-obvious reason. "
 		"Use values available before execution. Never reference this call's result, its defVar or future steps. "
 		"All conditions must pass. On 'condition not met' the call did not run. "
-		"Reassess the task using the existing evidence and respect the prerequisite. On replay a false condition stops the chain.\n");
+		"Reassess the task using the existing evidence and respect the prerequisite. "
+		"On replay a false condition stops the chain unless that saved step has an onFalse branch jump.\n");
 }
 
 QString generationRulePrompt(const QJsonObject& rules)
@@ -131,7 +105,9 @@ QString generationRulePrompt(const QJsonObject& rules)
 		"You must actually call the work tools required by the task; do not answer from memory.\n"
 		"An output-only generation is invalid. Call output only after at least one successful work step.\n"
 		"Finish by calling output yourself. Its template must reference steps.* or variables.* via $ref. "
-		"It may also include display text and references to inputs or constants.\n");
+		"It may also include display text and references to inputs or constants. "
+		"A successful output call ends generation immediately: do not plan or call steps after output, "
+		"and do not use output to emit an Intent definition instead of the task result.\n");
 	prompt += UlinCorePromptBuilder::buildRuleFragments(rules);
 	return prompt;
 }
@@ -199,7 +175,8 @@ QString UlinCorePromptBuilder::buildSystemPrompt(const PromptContext& context)
 			return base + QStringLiteral(
 				"\n\nExecute the snapshot task with tools. "
 				"Arguments are saved as supplied. Literal values stay fixed on replay. "
-				"Do not author an Intent. Omit __ulincore_meta.caller on tool calls.")
+				"Do not author an Intent. Omit __ulincore_meta.caller on tool calls. "
+				"A successful output call ends generation immediately; do not plan or call steps after output.")
 				+ generationMetadataPrompt() + catalogBlock(context.intentCatalog, false);
 		}
 		if (context.generationMode == QLatin1String(kAgentDependent)) {
@@ -223,7 +200,8 @@ QString UlinCorePromptBuilder::buildSystemPrompt(const PromptContext& context)
 		return base + skill + agentFulfilmentRules()
 			+ QStringLiteral("\nIn Chat, use conditions only in __ulincore_meta.Intent, in the relevant step's metadata.constraints. "
 				"Each item has one when object {left,op,right} and an optional because string. "
-				"Omit direct __ulincore_meta.constraints on Chat calls.")
+				"A conditional step in a complete Intent definition may also set a top-level integer onFalse branch index. "
+				"Omit direct __ulincore_meta.constraints and onFalse on Chat calls.")
 			+ catalogBlock(context.intentCatalog);
 	}
 }

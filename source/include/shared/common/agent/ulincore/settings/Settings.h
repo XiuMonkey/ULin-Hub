@@ -22,6 +22,7 @@ class UlinCoreSettings : public QObject
 		Q_PROPERTY(QString workspaceRoot READ workspaceRoot WRITE setWorkspaceRoot NOTIFY changed)
 		Q_PROPERTY(int toolThreads READ toolThreads WRITE setToolThreads NOTIFY changed)
 		Q_PROPERTY(int maxSteps READ maxSteps WRITE setMaxSteps NOTIFY changed)
+		Q_PROPERTY(int maxToolFailures READ maxToolFailures WRITE setMaxToolFailures NOTIFY changed)
 		Q_PROPERTY(bool allowWrites READ allowWrites WRITE setAllowWrites NOTIFY changed)
 		Q_PROPERTY(bool allowFullAccess READ allowFullAccess WRITE setAllowFullAccess NOTIFY changed)
 		Q_PROPERTY(QString dataDir READ dataDir NOTIFY changed)
@@ -51,6 +52,7 @@ public:
 	QString workspaceRoot() const { return m_workspaceRoot; }
 	int toolThreads() const { return m_toolThreads; }
 	int maxSteps() const { return m_maxSteps; }
+	int maxToolFailures() const { return m_maxToolFailures; }
 	bool allowWrites() const { return m_allowWrites; }
 	bool allowFullAccess() const { return m_allowFullAccess; }
 	QString status() const { return m_status; }
@@ -60,6 +62,7 @@ public:
 	void setWorkspaceRoot(const QString& value);
 	void setToolThreads(int value);
 	void setMaxSteps(int value);
+	void setMaxToolFailures(int value);
 	void setAllowWrites(bool value);
 	void setAllowFullAccess(bool value);
 
@@ -121,6 +124,7 @@ private:
 	QString m_workspaceRoot = QStringLiteral("launch-root");
 	int m_toolThreads = 4;
 	int m_maxSteps = 0;   // 0 = 不限制
+	int m_maxToolFailures = 0;   // 0 = 不限制
 	bool m_allowWrites = false;
 	bool m_allowFullAccess = false;
 	QString m_status;

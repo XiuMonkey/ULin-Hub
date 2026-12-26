@@ -80,6 +80,32 @@ UlinCoreOpenAiModel::UlinCoreOpenAiModel(OpenAiModelConfig config, QObject* pare
 
 UlinCoreOpenAiModel::~UlinCoreOpenAiModel() = default;
 
+QJsonObject buildChatRequestBody(const ModelRequest& request, const OpenAiModelConfig& config)
+{
+	QJsonArray messages;
+	if (!request.systemPrompt.isEmpty())
+		messages.append(QJsonObject{
+			{ QStringLiteral("role"), QStringLiteral("system") },
+			{ QStringLiteral("content"), request.systemPrompt }
+		});
+	for (const Message& message : request.messages)
+		messages.append(messageToJson(message));
+
+	QJsonObject body{
+		{ QStringLiteral("model"), config.model },
+		{ QStringLiteral("messages"), messages },
+		{ QStringLiteral("stream"), true },
+		{ QStringLiteral("temperature"), config.temperature }
+	};
+	if (config.maxTokens > 0)
+		body.insert(QStringLiteral("max_tokens"), config.maxTokens);
+	const QJsonArray tools = Protocol::encodeToolSchemas(request.tools, request.fullToolMetadata,
+		request.schemaIntuition, request.simplifiedSchemaShape);
+	if (!tools.isEmpty())
+		body.insert(QStringLiteral("tools"), tools);
+	return body;
+}
+
 void UlinCoreOpenAiModel::start(const ModelRequest& request, const ModelCallbacks& callbacks)
 {
 	cancel();   // 同一实例重复 start：先收掉上一条
@@ -97,25 +123,7 @@ void UlinCoreOpenAiModel::start(const ModelRequest& request, const ModelCallback
 	m_cancelled = false;
 	const int generation = ++m_generation;
 
-	QJsonArray messages;
-	if (!request.systemPrompt.isEmpty())
-		messages.append(QJsonObject{
-			{ QStringLiteral("role"), QStringLiteral("system") },
-			{ QStringLiteral("content"), request.systemPrompt }
-		});
-	for (const Message& message : request.messages)
-		messages.append(messageToJson(message));
-
-	QJsonObject body{
-		{ QStringLiteral("model"), m_config.model },
-		{ QStringLiteral("messages"), messages },
-		{ QStringLiteral("stream"), true },
-		{ QStringLiteral("temperature"), m_config.temperature }
-	};
-	if (m_config.maxTokens > 0)
-		body.insert(QStringLiteral("max_tokens"), m_config.maxTokens);
-	if (!request.tools.isEmpty())
-		body.insert(QStringLiteral("tools"), Protocol::encodeToolSchemas(request.tools, request.fullToolMetadata));
+	const QJsonObject body = buildChatRequestBody(request, m_config);
 
 	QNetworkRequest networkRequest(QUrl(endpointFor(m_config.baseUrl)));
 	networkRequest.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));

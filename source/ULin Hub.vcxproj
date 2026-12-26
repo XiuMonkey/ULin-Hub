@@ -322,6 +322,9 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClCompile Include="src\shared\common\agent\dsh\SessionPermissions.cpp" />
     <ClCompile Include="src\shared\common\agent\dsh\SkillCatalog.cpp" />
     <ClCompile Include="src\shared\common\settings\MasterBackendSwitcher.cpp" />
+    <ClCompile Include="src\shared\common\agent\ulincore\prompt\WorkflowSkill.cpp" />
+    <ClCompile Include="src\shared\common\agent\ulincore\intuition\ContextInjector.cpp" />
+    <ClCompile Include="src\shared\common\agent\ulincore\intuition\SchemaIntuition.cpp" />
     <None Include="..\assets\resources\config\highlight-rules.json" />
     <None Include="..\assets\resources\icons\ulin-hub-logo-tiny@2x.png" />
     <None Include="..\assets\resources\icons\ulin-hub-logo-tiny-dark@2x.png" />
@@ -484,6 +487,9 @@ if exist "$(ProjectDir)..\assets\resources\office-viewer" xcopy /E /I /Y "$(Proj
     <ClInclude Include="include\windows-64\common\files\OfficeTextExtractor.h" />
     <ClInclude Include="include\shared\VirtualClass\VirtualDshHost.h" />
     <ClInclude Include="include\shared\common\util\UiShellHook.h" />
+    <ClInclude Include="include\shared\common\agent\ulincore\prompt\WorkflowSkill.h" />
+    <ClInclude Include="include\shared\common\agent\ulincore\intuition\ContextInjector.h" />
+    <ClInclude Include="include\shared\common\agent\ulincore\intuition\SchemaIntuition.h" />
     <None Include="3rdparty\libvterm\src\fullwidth.inc" />
     <None Include="3rdparty\libvterm\src\encoding\DECdrawing.inc" />
     <None Include="3rdparty\libvterm\src\encoding\DECdrawing.tbl" />

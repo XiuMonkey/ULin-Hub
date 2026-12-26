@@ -105,14 +105,14 @@ PROJECTS = [
     ),
     Project(
         name="tests",
-        vcxproj=ROOT / "misc" / "tests" / "ULin Hub.Tests.vcxproj",
-        filters=ROOT / "misc" / "tests" / "ULin Hub.Tests.vcxproj.filters",
+    vcxproj=ROOT / "tests" / "ULin Hub.Tests.vcxproj",
+    filters=ROOT / "tests" / "ULin Hub.Tests.vcxproj.filters",
         # 只覆盖测试自己的源；它额外引用的 ..\..\source 属于主工程，由主工程那侧负责。
         roots=[
-            ("misc/tests/src", "src"),
-            ("misc/tests/include", "include"),
+            ("tests/src", "src"),
+            ("tests/include", "include"),
         ],
-        extra_allow=("..\\..\\source\\",),
+        extra_allow=("..\\source\\",),
     ),
 ]
 

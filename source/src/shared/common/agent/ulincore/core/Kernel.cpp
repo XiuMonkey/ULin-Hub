@@ -131,58 +131,6 @@ bool applyLiveConstants(const QJsonObject& metadata, UlinCoreScope* scope, QStri
 	return true;
 }
 
-bool applyLiveVariables(const IntentCall& call, const IntentResult& result,
-	UlinCoreScope* scope, QString* error)
-{
-	for (const QJsonValue& value : call.metadata.value(QStringLiteral("defVar")).toArray()) {
-		const QJsonObject item = value.toObject();
-		const QString name = item.value(QStringLiteral("name")).toString().trimmed();
-		if (name.isEmpty()) {
-			*error = QStringLiteral("defVar name is empty");
-			return false;
-		}
-		if (scope->constants.contains(name) || scope->variables.contains(name)) {
-			*error = QStringLiteral("defVar %1 already exists; reuse $ref variables.%1").arg(name);
-			return false;
-		}
-
-		QJsonValue variableValue;
-		QString resolveError;
-		if (item.contains(QStringLiteral("value"))) {
-			variableValue = item.value(QStringLiteral("value"));
-		} else {
-			const QJsonObject source = item.value(QStringLiteral("source")).toObject();
-			const QString kind = source.value(QStringLiteral("kind")).toString();
-			const QString sourceStep = source.value(QStringLiteral("stepId")).toString();
-			if (kind == QStringLiteral("step") && !sourceStep.isEmpty() && scope->steps.contains(sourceStep)) {
-				QString stepError;
-				variableValue = scope->resolve(QStringLiteral("steps.") + sourceStep + QStringLiteral(".data.text"),
-					&stepError);
-				if (!stepError.isEmpty() || variableValue.isUndefined()) {
-					stepError.clear();
-					variableValue = scope->resolve(QStringLiteral("steps.") + sourceStep + QStringLiteral(".content"),
-						&stepError);
-				}
-				if (!stepError.isEmpty()) {
-					*error = stepError;
-					return false;
-				}
-			} else if (kind == QStringLiteral("reasoning") && scope->inputs.contains(name)) {
-				variableValue = scope->inputs.value(name);
-			} else if (kind == QStringLiteral("reasoning") && scope->variables.contains(name)) {
-				variableValue = scope->variables.value(name);
-			} else {
-				// Current step result is the normal live binding.
-				variableValue = result.content;
-				if (variableValue.toString().isEmpty() && !result.data.isEmpty())
-					variableValue = result.data;
-			}
-		}
-		scope->variables.insert(name, variableValue);
-	}
-	return true;
-}
-
 QString resultEnvelopeJson(const IntentResult& result, int maxChars = 0)
 {
 	return QString::fromUtf8(QJsonDocument(result.toJson(maxChars)).toJson(QJsonDocument::Compact));
@@ -278,6 +226,7 @@ namespace UlinCore
 UlinCoreKernel::UlinCoreKernel(QObject* parent)
 	: QObject(parent)
 	, m_session(new UlinCoreSession(QString(), this))
+	, m_contextInjector(m_session)
 {
 	m_executors.addBuiltins();
 	installBuiltinIntents();
@@ -327,6 +276,14 @@ void UlinCoreKernel::setIntentsPath(const QString& filePath)
 	installBuiltinIntents();
 }
 
+void UlinCoreKernel::setSchemaIntuitionPath(const QString& filePath)
+{
+	m_schemaIntuition.setFilePath(filePath);
+	QString error;
+	if (!m_schemaIntuition.load(&error))
+		qWarning().noquote() << "[UlinCore] schema intuition marks load failed:" << error;
+}
+
 void UlinCoreKernel::run(const QString& userText)
 {
 	if (running()) {
@@ -354,8 +311,15 @@ bool UlinCoreKernel::addIntent(const Intent& intent, bool persist, QString* erro
 		*error = QStringLiteral("intent name is empty");
 		return false;
 	}
+	QString validationError;
+	if (!validateIntentReferences(intent, &validationError)) {
+		*error = validationError;
+		return false;
+	}
 	if (!persist) {
-		m_intents.add(intent);
+		// 无 save 的定义只对本次调用有效。验证通过后由调用方直接使用局部
+		// Intent 执行；绝不写入（即使在内存中的）全局 IntentStore，否则
+		// 下一轮目录/工具 Schema 会把它暴露成已保存 Intent。
 		return true;
 	}
 	if (m_intents.filePath().isEmpty()) {

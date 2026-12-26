@@ -234,6 +234,15 @@ bool UlinCoreIntentPlanner::validateFulfilment(const IntentFulfilmentRequest& fu
 	if (!validateTags(tags, error))
 		return false;
 
+	// onFalse 是完整 Intent 定义里步骤顶层的字段，不是工作调用元数据。
+	// 工作调用不能携带跳转；定义里的步骤 onFalse 由 validateIntentReferences 校验。
+	for (auto it = fulfilment.rawMetadata.constBegin(); it != fulfilment.rawMetadata.constEnd(); ++it) {
+		if (it.key().compare(QStringLiteral("onFalse"), Qt::CaseInsensitive) == 0) {
+			*error = QStringLiteral("onFalse is only allowed as a top-level step field in a full Intent definition; working calls cannot carry jump targets");
+			return false;
+		}
+	}
+
 	const bool tagAsPrompt = tags.contains(QStringLiteral("asPrompt"));
 	const bool tagAsSkill = tags.contains(QStringLiteral("asSkill"));
 	const bool tagWithSkill = tags.contains(QStringLiteral("withSkill"));
@@ -504,7 +513,9 @@ ExecutionPlan UlinCoreIntentPlanner::planFulfilment(const IntentFulfilmentReques
 			plan.error = QStringLiteral("chain step cannot request generation metadata/tags");
 			return plan;
 		}
-		if (fulfilment.hasDefinition || fulfilment.defineOnly() || fulfilment.save()) {
+		// 链步骤携带的 Intent 定义来自生成期捕获：普通内联调用按原定义执行但不保存；
+		// defineOnly 定义步骤由 IntentRunner 只在本次链内登记、不执行。此处绝不保存。
+		if (!fulfilment.hasDefinition && (fulfilment.defineOnly() || fulfilment.save())) {
 			plan.error = QStringLiteral("chain step cannot define or save an Intent");
 			return plan;
 		}

@@ -305,7 +305,7 @@ function Add-WindowsSdkPaths {
 # 主流程
 # ------------------------------------------------------------------
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
-$sourceDir = Join-Path $repoRoot "misc/tests/CMake"
+$sourceDir = Join-Path $repoRoot "tests/CMake"
 
 if (-not [System.IO.Path]::IsPathRooted($BuildDir)) {
     $BuildDir = Join-Path $repoRoot $BuildDir

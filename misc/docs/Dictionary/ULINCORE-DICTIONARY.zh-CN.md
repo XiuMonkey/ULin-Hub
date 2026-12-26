@@ -53,17 +53,17 @@
 ### Chain Intent
 
 - 定义：chain 非空（至少一个分支含有步骤）的 Intent。
-- 边界：当前从入口分支 `chain[0]` 按步骤顺序执行；步骤可引用其它 Intent；Native 优先，只有无 Native 时才走 Chain。
+- 边界：从入口分支 `chain[0]` 进入，按步骤顺序执行；带 `onFalse` 的条件步骤为假时跳到目标分支首步，不返回原链。分支自然结束即结束，不会自动进入下一条。步骤可引用其它 Intent；Native 优先，只有无 Native 时才走 Chain。
 
 ### ChainBranch
 
 - 定义：`IntentChain.branches` 中的一条平级链，持有该分支最终的 `QVector<ChainStep> steps`。
-- 边界：入口是 `branches[0]`；一条分支结束不会自动进入下一条，跨分支跳转待 `onFalse` 实现。
+- 边界：入口是 `branches[0]`；一条分支结束不会自动进入下一条。跨分支只通过条件步骤顶层的 `onFalse`；所有分支都必须非空、从入口经跳转可达，且图必须无环（首版按源码步骤 ID 全局唯一）。
 
 ### ChainStep
 
-- 定义：链中的一个步骤，包含 id、intent、arguments 与 metadata。可选的 `metadata.constraints` 为数组，每项包含一个 `when: {left, op, right}` 和可选的 `because` 说明。所有条件都成立才执行步骤。
-- 边界：步骤参数在执行时解析；条件不满足时整条链返回失败，不是跳过该步骤。
+- 定义：链中的一个步骤，包含 id、intent、arguments 与 metadata；可选顶层 `onFalse` 是整数分支下标。可选的 `metadata.constraints` 为数组，每项包含一个 `when: {left, op, right}` 和可选的 `because` 说明。所有条件都成立才执行步骤。
+- 边界：`onFalse` 只允许写在有非空 `metadata.constraints` 的步骤顶层，缺省与 `0` 分开（`0` 是明确目标）；工作调用与 `__ulincore_meta` 不能夹带它。条件为假时有目标就跳到目标分支首步，只带进入触发步前的作用域（不带本步 `defConst`/`defVar`/结果）；无目标才返回失败。首个假值连同证据和 `because` 记录在错误的 `constraints[i]` 与结果的 `_onFalseEvidence`；引用/求值错误不会跳转。汇合时同一命名空间按路径交集判断可读、按并集判断重名。
 
 ### ContentPick
 
@@ -239,8 +239,8 @@
 
 ### IntentRunner
 
-- 定义：`IntentRunner::fulfil` 负责履行 Native 或 Chain 形态的 Intent，当前按顺序处理入口分支 `chain[0]` 的步骤。
-- 边界：不解析输入、不起模型回合；复核步骤在 planFulfilment 之前跳过；非复核链步骤会调用 Planner::planFulfilment，但只检查 error，shape 结果未使用。
+- 定义：`IntentRunner::fulfil` 负责履行 Native 或 Chain 形态的 Intent，执行前校验整图与引用，从入口分支 `chain[0]` 进入；条件步骤顶层 `onFalse` 指向目标分支首步时按跳转执行，分支自然结束即结束。
+- 边界：不解析输入、不起模型回合；复核步骤在 planFulfilment 之前跳过；非复核链步骤会调用 Planner::planFulfilment，但只检查 error，shape 结果未使用。假值跳转恢复进入触发步前的作用域；引用或求值错误不跳转。跳转证据写入结果的 `_onFalseEvidence`。
 
 ### IntentStore
 

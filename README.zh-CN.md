@@ -284,7 +284,7 @@ pwsh -File misc/CI/run-tests.ps1 -Filter TestTerminalVt     # 只跑一个类
 - [UlinCore 名词词典](misc/docs/Dictionary/ULINCORE-DICTIONARY.zh-CN.md)
 - [UlinCore 黑盒实测结果（2026-12-20）](misc/docs/ULINCORE-EVAL-RESULT-20261220.zh-CN.md)：43 轮结果、失败归因、源码落点与检查建议
 - [风格包说明与预览](assets/style-packs/README.md)
-- [CI 与检查器](misc/CI/README.md)、[测试工程](misc/tests/README.md)
+- [CI 与检查器](misc/CI/README.md)、[测试工程](tests/README.md)
 - [代码规范](misc/docs/Regulation/CODE-STYLE.md)
 
 ## 状态

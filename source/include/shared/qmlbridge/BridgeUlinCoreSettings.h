@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // QML 暴露面：组合 common 服务，不继承、不持有 Hub。
 #include "qmlbridge/BridgeCommon.h"
@@ -26,6 +26,7 @@ class UlinCoreSettingsBridge : public QObject
 	Q_PROPERTY(QString workspaceRoot READ workspaceRoot WRITE setWorkspaceRoot NOTIFY changed)
 	Q_PROPERTY(int toolThreads READ toolThreads WRITE setToolThreads NOTIFY changed)
 	Q_PROPERTY(int maxSteps READ maxSteps WRITE setMaxSteps NOTIFY changed)
+	Q_PROPERTY(int maxToolFailures READ maxToolFailures WRITE setMaxToolFailures NOTIFY changed)
 	Q_PROPERTY(bool allowWrites READ allowWrites WRITE setAllowWrites NOTIFY changed)
 	Q_PROPERTY(QString dataDir READ dataDir NOTIFY changed)
 	Q_PROPERTY(QString settingsPath READ settingsPath NOTIFY changed)
@@ -52,6 +53,7 @@ public:
 	QString workspaceRoot() const { return UlinCore::UlinCoreSettings::instance().workspaceRoot(); }
 	int toolThreads() const { return UlinCore::UlinCoreSettings::instance().toolThreads(); }
 	int maxSteps() const { return UlinCore::UlinCoreSettings::instance().maxSteps(); }
+	int maxToolFailures() const { return UlinCore::UlinCoreSettings::instance().maxToolFailures(); }
 	bool allowWrites() const { return UlinCore::UlinCoreSettings::instance().allowWrites(); }
 	QString dataDir() const { return UlinCore::UlinCoreSettings::instance().dataDir(); }
 	QString settingsPath() const { return UlinCore::UlinCoreSettings::instance().settingsPath(); }
@@ -61,6 +63,7 @@ public:
 	void setWorkspaceRoot(const QString& value) { UlinCore::UlinCoreSettings::instance().setWorkspaceRoot(value); }
 	void setToolThreads(int value) { UlinCore::UlinCoreSettings::instance().setToolThreads(value); }
 	void setMaxSteps(int value) { UlinCore::UlinCoreSettings::instance().setMaxSteps(value); }
+	void setMaxToolFailures(int value) { UlinCore::UlinCoreSettings::instance().setMaxToolFailures(value); }
 	void setAllowWrites(bool value) { UlinCore::UlinCoreSettings::instance().setAllowWrites(value); }
 
 	Q_INVOKABLE void addProvider(const QString& name, const QString& baseUrl, const QString& apiKey)

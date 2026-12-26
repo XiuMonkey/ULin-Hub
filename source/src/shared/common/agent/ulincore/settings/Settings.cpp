@@ -175,6 +175,7 @@ void UlinCoreSettings::ensureLoaded()
 	// v2 起 0 = 不限制，默认不限制；旧配置不继承该值，避免升级后仍被 64 步截断。
 	const int settingsVersion = root.value(QStringLiteral("settingsVersion")).toInt(1);
 	m_maxSteps = settingsVersion >= 2 ? qMax(0, root.value(QStringLiteral("maxSteps")).toInt(0)) : 0;
+	m_maxToolFailures = qMax(0, root.value(QStringLiteral("maxToolFailures")).toInt(0));
 	m_allowWrites = root.value(QStringLiteral("allowWrites")).toBool(m_allowWrites);
 	m_allowFullAccess = root.value(QStringLiteral("allowFullAccess")).toBool(m_allowFullAccess);
 }
@@ -542,6 +543,7 @@ bool UlinCoreSettings::writeFile(QString* error) const
 		{ QStringLiteral("workspaceRoot"), m_workspaceRoot },
 		{ QStringLiteral("toolThreads"), m_toolThreads },
 		{ QStringLiteral("maxSteps"), m_maxSteps },
+		{ QStringLiteral("maxToolFailures"), m_maxToolFailures },
 		{ QStringLiteral("allowWrites"), m_allowWrites },
 		{ QStringLiteral("allowFullAccess"), m_allowFullAccess }
 	};
@@ -605,6 +607,7 @@ void UlinCoreSettings::resetToDefaults()
 	m_workspaceRoot = QStringLiteral("launch-root");
 	m_toolThreads = 4;
 	m_maxSteps = 0;
+	m_maxToolFailures = 0;
 	m_allowWrites = false;
 	m_allowFullAccess = false;
 	m_loaded = true;
@@ -653,6 +656,16 @@ void UlinCoreSettings::setMaxSteps(int value)
 	if (m_maxSteps == normalized)
 		return;
 	m_maxSteps = normalized;
+	emit changed();
+}
+
+void UlinCoreSettings::setMaxToolFailures(int value)
+{
+	// 0 = 不限制；正数为单轮连续工具失败的上限。
+	const int normalized = qMax(0, value);
+	if (m_maxToolFailures == normalized)
+		return;
+	m_maxToolFailures = normalized;
 	emit changed();
 }
 

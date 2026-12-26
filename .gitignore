@@ -65,8 +65,8 @@ __pycache__/
 # 测试工程构建产物（归档在 misc/legacy-tests）
 misc/legacy-tests/*/x64/
 misc/release-build
-# 现行测试工程（misc/tests）的 VS 中间目录
-misc/tests/obj/
+# 现行测试工程（tests）的 VS 中间目录
+tests/obj/
 
 # stylepack-render 的中间工作目录（可重新生成）
 misc/tools/stylepack-render/_work/
@@ -78,7 +78,7 @@ misc/release-package/
 misc/prune-quarantine/
 
 # 本地评测运行产物（benchmark 输出，体积大）
-eval-runs/
+build/eval-runs/
 
 # 临时字符串提取产物
 app-strings.txt

@@ -166,6 +166,12 @@
     <Filter Include="src\windows-64\common\files">
       <UniqueIdentifier>{268FA44F-DE3A-5CF3-BC5B-3F7ED6D16016}</UniqueIdentifier>
     </Filter>
+    <Filter Include="include\shared\common\agent\ulincore\intuition">
+      <UniqueIdentifier>{4EFDB09A-ECE1-5691-86BA-10C3430AD6D0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\shared\common\agent\ulincore\intuition">
+      <UniqueIdentifier>{4D7D62FB-4B92-5E1C-9F2D-5CE99A4C95E2}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\shared\common\util\ConnectionManager.cpp">
@@ -445,6 +451,9 @@
     <ClCompile Include="src\shared\common\agent\dsh\SessionPermissions.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
     <ClCompile Include="src\shared\common\agent\dsh\SkillCatalog.cpp"><Filter>src\shared\common\agent\dsh</Filter></ClCompile>
     <ClCompile Include="src\shared\common\settings\MasterBackendSwitcher.cpp"><Filter>src\shared\common\settings</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\prompt\WorkflowSkill.cpp"><Filter>src\shared\common\agent\ulincore\prompt</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intuition\ContextInjector.cpp"><Filter>src\shared\common\agent\ulincore\intuition</Filter></ClCompile>
+    <ClCompile Include="src\shared\common\agent\ulincore\intuition\SchemaIntuition.cpp"><Filter>src\shared\common\agent\ulincore\intuition</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\shared\common\agent\AgentEventParser.h">
@@ -677,6 +686,9 @@
 <ClInclude Include="include\shared\common\agent\dsh\pluginmarket\PnpmStore.h"><Filter>include\shared\common\agent\dsh\pluginmarket</Filter></ClInclude>
 <ClInclude Include="include\shared\common\agent\dsh\SessionPermissions.h"><Filter>include\shared\common\agent\dsh</Filter></ClInclude>
     <ClInclude Include="include\shared\common\util\UiShellHook.h"><Filter>include\shared\common\util</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\prompt\WorkflowSkill.h"><Filter>include\shared\common\agent\ulincore\prompt</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intuition\ContextInjector.h"><Filter>include\shared\common\agent\ulincore\intuition</Filter></ClInclude>
+    <ClInclude Include="include\shared\common\agent\ulincore\intuition\SchemaIntuition.h"><Filter>include\shared\common\agent\ulincore\intuition</Filter></ClInclude>
     <QtMoc Include="include\shared\qmlbridge\ThemeController.h">
       <Filter>include\qmlbridge</Filter>
     </QtMoc>

@@ -7,6 +7,8 @@
 
 namespace UlinCore::Protocol
 {
+using Intuition::SimplifiedSchemaShape;
+
 QString wireName(const QString& intentName)
 {
 	// 合法且不会和编码前缀混淆的名字原样保留，模型更容易选择工具。
@@ -86,16 +88,12 @@ static QJsonObject constraintsSchema()
 QJsonObject metadataSchema(bool full, bool allowConstraints)
 {
 	if (!full) {
-		// Chat 普通工具只需要调用身份和标签；Intent/defConst/defVar authoring 走 intent。
+		// Chat 普通工具只需要标签；caller 由入口确定，Intent/defConst/defVar authoring 走 intent。
 		return QJsonObject{
 			{ QStringLiteral("type"), QStringLiteral("object") },
 			{ QStringLiteral("description"),
-				QStringLiteral("Optional caller and tags. Author definitions via intent.") },
+				QStringLiteral("Optional tags. Author definitions via intent.") },
 			{ QStringLiteral("properties"), QJsonObject{
-				{ QStringLiteral("caller"), QJsonObject{
-					{ QStringLiteral("type"), QStringLiteral("string") },
-					{ QStringLiteral("enum"), QJsonArray{ QStringLiteral("agent") } }
-				} },
 				{ QStringLiteral("tags"), QJsonObject{
 					{ QStringLiteral("type"), QStringLiteral("array") },
 					{ QStringLiteral("items"), QJsonObject{{ QStringLiteral("type"), QStringLiteral("string") }} }
@@ -112,11 +110,6 @@ QJsonObject metadataSchema(bool full, bool allowConstraints)
 				? QStringLiteral("Optional. During generation both dedicated tools and intent accept defConst, defVar and constraints.")
 				: QStringLiteral("Optional. Chat conditions belong only in Intent definitions.") },
 		{ QStringLiteral("properties"), QJsonObject{
-			{ QStringLiteral("caller"), QJsonObject{
-				{ QStringLiteral("type"), QStringLiteral("string") },
-				{ QStringLiteral("enum"), QJsonArray{ QStringLiteral("user"), QStringLiteral("agent"), QStringLiteral("chain"), QStringLiteral("filler") } },
-				{ QStringLiteral("description"), QStringLiteral("Omit on tool calls or use agent.") }
-			} },
 			{ QStringLiteral("tags"), QJsonObject{
 				{ QStringLiteral("type"), QStringLiteral("array") },
 				{ QStringLiteral("items"), QJsonObject{{ QStringLiteral("type"), QStringLiteral("string") }} },
@@ -127,7 +120,8 @@ QJsonObject metadataSchema(bool full, bool allowConstraints)
 				{ QStringLiteral("description"), QStringLiteral(
 					"Complete Intent definition. Put conditions in the step's metadata.constraints array. "
 					"Each item requires one when object {left,op,right} and may include a because string. "
-					"All conditions must pass before executing the step.") },
+					"All conditions must pass before executing the step. A conditional step may set a top-level "
+					"integer onFalse branch index to jump to that branch's first step; never put onFalse inside metadata.") },
 				{ QStringLiteral("properties"), QJsonObject{
 					{ QStringLiteral("executor"), QJsonObject{
 						{ QStringLiteral("type"), QStringLiteral("string") },
@@ -233,6 +227,67 @@ const GenerationMetadata& generationMetadata()
 	}();
 	return metadata;
 }
+
+// 从同一份完整公共元数据派生简版：只去掉 Schema 节点的 description，
+// 保留字段名、类型、required、enum、additionalProperties 等结构约束。
+QJsonObject stripSchemaDescriptions(QJsonObject node)
+{
+	node.remove(QStringLiteral("description"));
+	if (node.value(QStringLiteral("properties")).isObject()) {
+		QJsonObject properties = node.value(QStringLiteral("properties")).toObject();
+		for (auto it = properties.begin(); it != properties.end(); ++it) {
+			if (it.value().isObject())
+				it.value() = stripSchemaDescriptions(it.value().toObject());
+		}
+		node.insert(QStringLiteral("properties"), properties);
+	}
+	if (node.value(QStringLiteral("items")).isObject())
+		node.insert(QStringLiteral("items"), stripSchemaDescriptions(node.value(QStringLiteral("items")).toObject()));
+	return node;
+}
+
+bool metadataIsDedicated(const QJsonObject& tool)
+{
+	const QJsonObject function = tool.value(QStringLiteral("function")).toObject();
+	if (function.value(QStringLiteral("name")).toString().isEmpty())
+		return true;
+	return function.value(QStringLiteral("parameters")).toObject()
+		.value(QStringLiteral("properties")).toObject().contains(QLatin1String(kMetadataKey));
+}
+
+QJsonObject simplifiedGenerationMetadataSchema(const QString& referenceWireName,
+	SimplifiedSchemaShape shape)
+{
+	if (shape == SimplifiedSchemaShape::ReferenceOnly) {
+		return QJsonObject{
+			{ QStringLiteral("type"), QStringLiteral("object") },
+			{ QStringLiteral("description"),
+				QStringLiteral("Simplified __ulincore_meta metadata schema. See the complete "
+					"definition on tool \"%1\" in this request.").arg(referenceWireName) }
+		};
+	}
+	if (shape == SimplifiedSchemaShape::TopLevelKeys) {
+		QJsonObject properties;
+		const QJsonObject fullProperties = generationMetadata().toolSchema
+			.value(QStringLiteral("properties")).toObject();
+		for (auto it = fullProperties.begin(); it != fullProperties.end(); ++it)
+			properties.insert(it.key(), QJsonObject());
+		return QJsonObject{
+			{ QStringLiteral("type"), QStringLiteral("object") },
+			{ QStringLiteral("properties"), properties },
+			{ QStringLiteral("description"),
+				QStringLiteral("Simplified __ulincore_meta metadata schema (only the top-level "
+					"field names are repeated). See the complete definition on tool "
+					"\"%1\" in this request.").arg(referenceWireName) }
+		};
+	}
+	static const QJsonObject skeleton = stripSchemaDescriptions(generationMetadata().toolSchema);
+	QJsonObject result = skeleton;
+	result.insert(QStringLiteral("description"), QStringLiteral(
+		"Simplified __ulincore_meta schema (field descriptions omitted; fields and structural constraints remain). "
+		"See the complete definition on tool \"%1\" in this request.").arg(referenceWireName));
+	return result;
+}
 } // namespace
 
 QString generationMetadataRules()
@@ -300,13 +355,24 @@ QJsonArray fillerToolSchemas(const QJsonArray& tools, const QJsonObject& target)
 	return result;
 }
 
-QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata)
+bool acceptsGeneratedMetadata(const QJsonObject& tool)
+{
+	return !metadataIsDedicated(tool);
+}
+
+QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata,
+	const Intuition::SchemaIntuitionMarks& schemaIntuition,
+	SimplifiedSchemaShape simplifiedShape)
 {
 	QJsonArray out;
 	for (const QJsonValue& value : tools) {
 		QJsonObject tool = value.toObject();
 		QJsonObject function = tool.value(QStringLiteral("function")).toObject();
 		const QString rawName = function.value(QStringLiteral("name")).toString();
+		const auto mark = schemaIntuition.constFind(rawName);
+		// 暴露与否由 schema 直觉标记决定；没有标记的工具（如系统入口）沿用原样暴露。
+		if (mark != schemaIntuition.constEnd() && !mark->expose)
+			continue;
 		if (!rawName.isEmpty())
 			function.insert(QStringLiteral("name"), wireName(rawName));
 		QJsonObject parameters = function.value(QStringLiteral("parameters")).toObject();
@@ -320,9 +386,16 @@ QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata)
 		}
 		if (!properties.contains(QString::fromLatin1(kMetadataKey))) {
 			// Chat 的 intent 工具能编写完整定义，但调用本身不接受 constraints。
-			properties.insert(QString::fromLatin1(kMetadataKey), fullMetadata
-				? generationMetadata().toolSchema
-				: metadataSchema(rawName == QStringLiteral("intent"), false));
+			const bool simplified = fullMetadata && mark != schemaIntuition.constEnd()
+				&& !mark->fullMetadata && !mark->metadataReference.isEmpty();
+			if (!(simplified && simplifiedShape == SimplifiedSchemaShape::OmitMetadata)) {
+				QJsonObject metadata = fullMetadata
+					? generationMetadata().toolSchema
+					: metadataSchema(rawName == QStringLiteral("intent"), false);
+				if (simplified)
+					metadata = simplifiedGenerationMetadataSchema(mark->metadataReference, simplifiedShape);
+				properties.insert(QString::fromLatin1(kMetadataKey), metadata);
+			}
 		}
 		parameters.insert(QStringLiteral("properties"), properties);
 		function.insert(QStringLiteral("parameters"), parameters);

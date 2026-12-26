@@ -70,6 +70,7 @@ bool UlinCoreFillRunner::runFillBlocking(const QJsonObject& request, const QJson
 			tools.append(tool);
 	}
 	m_request.tools = Protocol::fillerToolSchemas(tools, request);
+	m_request.schemaIntuition = m_kernel->schemaIntuition().marks();
 
 	QEventLoop loop;
 	m_fillLoop = &loop;

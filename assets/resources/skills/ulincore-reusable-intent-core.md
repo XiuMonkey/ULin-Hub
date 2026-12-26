@@ -35,7 +35,7 @@ Changing value → variable. Fixed value → constant.
 {"caller":"chain","defVar":[{"name":"text","type":"string","description":"content of this step","source":{"kind":"step"}}]}
 ```
 
-Rules: no name collision; `defVar` references a prior/current step; reasoning uses `source.kind="reasoning"`; do not bake today’s input values into `defConst`.
+Rules: no name collision; `defVar` references a prior/current step; reasoning uses `source.kind="reasoning"`; do not bake today’s input values into `defConst`. A step-sourced value is taken from `data.value`, then `data.text`, then `content`; to select one field of a structured result, set `source.path` relative to `steps.<stepId>` (for example `"path":"data.value.count"`). `write_file` returns write status, not the written text.
 
 ### Step conditions (`when`)
 
@@ -57,7 +57,7 @@ If changing an input or earlier result only changes an argument, use `$ref` and 
 }
 ```
 
-Each item requires one `when` object. Add a sibling `because` string only to explain a non-obvious reason for that condition. All conditions must pass before the step runs. A false condition stops the chain and reports the reason if supplied.
+Each item requires one `when` object. Add a sibling `because` string only to explain a non-obvious reason for that condition. All conditions must pass before the step runs. By default a false condition stops the chain and reports the reason if supplied. Only a full Intent definition may put an integer `onFalse` branch index at the step’s top level (on a step with non-empty `constraints`) to continue at that branch’s first step; working calls and `__ulincore_meta` cannot carry `onFalse`.
 
 Use literals allowed by the rules or `$ref` to inputs, constants (including this step’s `defConst`), earlier variables or earlier results. This step’s result and `defVar` are unavailable. Use `==` or `!=` for JSON equality, `contains` for substring or array membership, and `>`, `<`, `>=`, `<=` for numbers.
 
@@ -66,6 +66,7 @@ Use literals allowed by the rules or `$ref` to inputs, constants (including this
 - Use `"chain": [[step, ...]]`.
 - Steps run in order; unique `id`; `metadata.caller` is `"chain"`.
 - Step `arguments` may use `$ref`; resolve before execution.
+- Step results are `steps.<id>.data.<field>` or `.content`. `builtin.js` results are uniformly under `data.value`: scripts return `{ value: ... }`; a legacy script return without `value` is wrapped by the executor.
 - Native Intent sets `executor` and omits `chain`.
 - Prompt-only Intent returns prompt content. Chain/native executes by default; use `asPrompt` only to read its prompt instead.
 
@@ -90,12 +91,12 @@ During execution, `tags:["getDef"]` returns the saved Intent definition; it must
 
 ```json
 {"name":"my_js","executor":"builtin.js","parameters":[
-  {"name":"script","type":"string","default":"({ ok: true })"},
+  {"name":"script","type":"string","default":"({ value: { ok: true } })"},
   {"name":"args","type":"object","default":{}}
 ]}
 ```
 
-Use it for pure in-memory computation/transformation only; it has no filesystem/process/network access. It requires full access. Scripts are expressions: use `({ ... })` or an IIFE; top-level `return` is invalid. Put reusable scripts in a parameter default. If `args` is absent, top-level parameters (except `script`/`timeoutMs`) are exposed as `args`.
+Use it for pure in-memory computation/transformation only; it has no filesystem/process/network access. It requires full access. Scripts are expressions: use `({ ... })` or an IIFE; top-level `return` is invalid. Put reusable scripts in a parameter default. If `args` is absent, top-level parameters (except `script`/`timeoutMs`) are exposed as `args`. Return `{ value: ... }`; reference the result as `steps.<id>.data.value`. A legacy return without `value` is wrapped under `data.value` by the executor.
 
 ## Check
 

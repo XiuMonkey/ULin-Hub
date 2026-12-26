@@ -52,6 +52,8 @@ QJsonObject ChainStep::toJson() const
 			persisted.insert(QStringLiteral("defVar"), defs);
 		object.insert(QStringLiteral("metadata"), persisted);
 	}
+	if (!onFalse.isUndefined())
+		object.insert(QStringLiteral("onFalse"), onFalse);
 	return object;
 }
 
@@ -62,6 +64,7 @@ ChainStep ChainStep::fromJson(const QJsonObject& json)
 	step.intent = json.value(QStringLiteral("intent")).toString();
 	step.arguments = json.value(QStringLiteral("arguments")).toObject();
 	step.metadata = json.value(QStringLiteral("metadata")).toObject();
+	step.onFalse = json.value(QStringLiteral("onFalse"));
 	// 旧定义的整组条件只在读取边界转换。无法无损转换时保留原文，让校验明确失败。
 	const auto key = QStringLiteral("constraints");
 	const QJsonValue legacy = json.value(key);
@@ -132,17 +135,44 @@ QJsonArray IntentChain::toJson() const
 IntentChain IntentChain::fromJson(const QJsonValue& json)
 {
 	IntentChain chain;
+	if (json.isUndefined() || json.isNull())
+		return chain;
 	if (json.isObject()) {
 		// 旧单链 {"steps":[...]} 读成一条链；旧空链不产生分支。
-		const QJsonArray steps = json.toObject().value(QStringLiteral("steps")).toArray();
+		const QJsonValue stepsValue = json.toObject().value(QStringLiteral("steps"));
+		if (!stepsValue.isUndefined() && !stepsValue.isArray()) {
+			chain.shapeError = QStringLiteral("chain.steps must be an array");
+			return chain;
+		}
+		const QJsonArray steps = stepsValue.toArray();
+		for (int i = 0; i < steps.size(); ++i) {
+			if (!steps.at(i).isObject()) {
+				chain.shapeError = QStringLiteral("chain.steps[%1] must be an object").arg(i);
+				return chain;
+			}
+		}
 		if (!steps.isEmpty())
 			chain.branches.append(ChainBranch::fromJson(steps));
 	} else if (json.isArray()) {
 		// 新平级链：[[step, ...], [step, ...]]，从 branches[0] 进入。
-		for (const QJsonValue& value : json.toArray()) {
-			if (value.isArray())
-				chain.branches.append(ChainBranch::fromJson(value.toArray()));
+		const QJsonArray branchArray = json.toArray();
+		for (int b = 0; b < branchArray.size(); ++b) {
+			if (!branchArray.at(b).isArray()) {
+				chain.shapeError = QStringLiteral("chain[%1] must be a step array").arg(b);
+				return chain;
+			}
+			const QJsonArray branchSteps = branchArray.at(b).toArray();
+			for (int s = 0; s < branchSteps.size(); ++s) {
+				if (!branchSteps.at(s).isObject()) {
+					chain.shapeError = QStringLiteral("chain[%1][%2] must be an object").arg(b).arg(s);
+					return chain;
+				}
+			}
+			chain.branches.append(ChainBranch::fromJson(branchSteps));
 		}
+	} else {
+		chain.shapeError = QStringLiteral("chain must be an array of step arrays");
+		return chain;
 	}
 
 	// 步骤 id 缺失时跨全部分支补确定性默认值，避免重名。

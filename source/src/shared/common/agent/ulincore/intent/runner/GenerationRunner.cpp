@@ -4,6 +4,7 @@
 #include "common/agent/ulincore/intent/resolve/Binding.h"
 #include "common/agent/ulincore/intent/resolve/IntentPlanner.h"
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
+#include "common/agent/ulincore/prompt/WorkflowSkill.h"
 #include "common/agent/ulincore/intent/runner/RunnerSupport.h"
 #include "common/agent/ulincore/intent/runner/TurnFulfiller.h"
 
@@ -132,7 +133,8 @@ void UlinCoreGenerationRunner::runRawAuthoring(const IntentFulfilmentRequest& fu
 	promptContext.generationMode = QStringLiteral("agentDependent");
 	promptContext.rules = fulfilment.generationRules;
 	promptContext.intentCatalog = m_kernel->m_intents.catalogText();
-	promptContext.workflowSkill = m_kernel->m_options.workflowSkill;
+	promptContext.workflowSkill = selectWorkflowSkill(m_kernel->m_options.workflowSkill,
+		m_kernel->m_options.workflowSkillCore, true);
 	request.systemPrompt = UlinCorePromptBuilder::buildSystemPrompt(promptContext);
 	request.temperature = 0.2;
 	Message user;

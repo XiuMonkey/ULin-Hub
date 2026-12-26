@@ -8,6 +8,8 @@
 #include "common/agent/ulincore/model/Model.h"
 #include "common/agent/ulincore/intent/runner/ContentRunner.h"
 #include "common/agent/ulincore/core/Session.h"
+#include "common/agent/ulincore/intuition/ContextInjector.h"
+#include "common/agent/ulincore/intuition/SchemaIntuition.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -41,6 +43,7 @@ public:
 	struct Options
 	{
 		int maxSteps = 0;   // 0 = 不限制；正数为单轮最大步数
+		int maxToolFailures = 0;   // 0 = 不限制；正数为单轮连续工具失败上限
 		int maxIntentResultChars = 20000;
 		int maxTextResultChars = 20000;
 		int maxFileResultChars = 30000;
@@ -50,6 +53,7 @@ public:
 		QString systemPrompt;
 		QString workflowSkill;
 		QString workflowSkillCore;   // Chat 的轻量规则；完整 skill 留给 Authoring/Generation
+		Intuition::SchemaIntuitionConfig schemaIntuition;   // 默认 L1 交错；可切 L0（全部完整）
 		ExecutorContext intentContext;
 	};
 
@@ -60,11 +64,17 @@ public:
 	std::shared_ptr<UlinCoreModel> model() const { return m_model; }
 
 	UlinCoreSession* session() const { return m_session; }
+	Intuition::UlinCoreContextInjector& contextInjector() { return m_contextInjector; }
+	const Intuition::UlinCoreContextInjector& contextInjector() const { return m_contextInjector; }
+	Intuition::UlinCoreSchemaIntuition& schemaIntuition() { return m_schemaIntuition; }
+	const Intuition::UlinCoreSchemaIntuition& schemaIntuition() const { return m_schemaIntuition; }
 	UlinCoreNativeRegistry& executors() { return m_executors; }
 	UlinCoreIntentStore& intents() { return m_intents; }
 
 	// data/ulincore/intents.json；加载后自动把有履行链的 Intent 注册成 Tool。
 	void setIntentsPath(const QString& filePath);
+	// 独立的 schema 直觉标记文件，例如 data/ulincore/schema-intuition.json。
+	void setSchemaIntuitionPath(const QString& filePath);
 
 	void setOptions(const Options& options);
 
@@ -108,12 +118,15 @@ private:
 	void journal(const QString& type, const QJsonObject& payload);
 
 	// Intent 入口
+	// persist=true 写入内存并落盘；persist=false 只校验定义，不进入 IntentStore。
 	[[nodiscard]] bool addIntent(const Intent& intent, bool persist, QString* error);
 	void installBuiltinIntents();
 	QJsonArray executableIntentSchemas(bool allowRefs = false, bool includeIntentBridge = false) const;
 
 	std::shared_ptr<UlinCoreModel> m_model;
 	UlinCoreSession* m_session = nullptr;
+	Intuition::UlinCoreContextInjector m_contextInjector;
+	Intuition::UlinCoreSchemaIntuition m_schemaIntuition;
 	UlinCoreNativeRegistry m_executors;
 	UlinCoreContentRunner m_contentRunner;
 	UlinCoreIntentStore m_intents;

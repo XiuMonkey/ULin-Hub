@@ -133,14 +133,35 @@ inline bool applyLiveVariables(const IntentCall& call, const IntentResult& resul
 			const QJsonObject source = item.value(QStringLiteral("source")).toObject();
 			const QString kind = source.value(QStringLiteral("kind")).toString();
 			const QString sourceStep = source.value(QStringLiteral("stepId")).toString();
-			if (kind == QStringLiteral("step") && !sourceStep.isEmpty() && scope->steps.contains(sourceStep)) {
+			if (kind == QStringLiteral("step")) {
+				const QString sourceTarget = sourceStep.isEmpty() ? call.stepId : sourceStep;
+				const QString sourcePath = source.value(QStringLiteral("path")).toString().trimmed();
+				if (sourceTarget.isEmpty() || !scope->steps.contains(sourceTarget)) {
+					*error = QStringLiteral("live defVar %1 cannot resolve source step: %2")
+						.arg(name, sourceTarget.isEmpty() ? QStringLiteral("<missing>") : sourceTarget);
+					return false;
+				}
 				QString stepError;
-				variableValue = scope->resolve(QStringLiteral("steps.") + sourceStep + QStringLiteral(".data.text"),
-					&stepError);
-				if (!stepError.isEmpty() || variableValue.isUndefined()) {
-					stepError.clear();
-					variableValue = scope->resolve(QStringLiteral("steps.") + sourceStep + QStringLiteral(".content"),
-						&stepError);
+				if (!sourcePath.isEmpty()) {
+					const QString fullPath = sourcePath.startsWith(QStringLiteral("steps."))
+						? sourcePath
+						: QStringLiteral("steps.") + sourceTarget + QLatin1Char('.') + sourcePath;
+					variableValue = scope->resolve(fullPath, &stepError);
+					if (stepError.isEmpty() && variableValue.isUndefined())
+						stepError = QStringLiteral("step result path not found: %1").arg(fullPath);
+				} else {
+					// 与回放侧 IntentRunner 的默认口径一致：主值 data.value，
+					// 其次 data.text，最后才退回可读的 content。
+					for (const QString& suffix : { QStringLiteral(".data.value"), QStringLiteral(".data.text"),
+						QStringLiteral(".content") }) {
+						stepError.clear();
+						variableValue = scope->resolve(QStringLiteral("steps.") + sourceTarget + suffix, &stepError);
+						if (stepError.isEmpty() && !variableValue.isUndefined())
+							break;
+						variableValue = QJsonValue(QJsonValue::Undefined);
+					}
+					if (stepError.isEmpty() && variableValue.isUndefined())
+						stepError = QStringLiteral("step result has no main value: %1").arg(sourceTarget);
 				}
 				if (!stepError.isEmpty()) {
 					*error = stepError;

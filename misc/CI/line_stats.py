@@ -3,7 +3,7 @@
 
 跨平台（CI 的 ubuntu job 与本地 Windows 用的是同一份），只读，不修改文件。
 
-默认统计产品代码：`source/`、`misc/tests/`、`misc/CI/`，跳过构建产物与第三方库。
+默认统计产品代码：`source/`、`tests/`、`misc/CI/`，跳过构建产物与第三方库。
 输出「文件数 / 总行 / 非空行 / 空行」，按目录与扩展名分组；
 在 GitHub Actions 里会自动追加到 job summary（读 `GITHUB_STEP_SUMMARY`），
 所以 CI 不需要额外参数。
@@ -61,7 +61,7 @@ EXCLUDED_DIRS = {
 
 VENDOR_DIR = "3rdparty"
 
-DEFAULT_ROOTS = ("source", "misc/tests", "misc/CI")
+DEFAULT_ROOTS = ("source", "tests", "misc/CI")
 
 
 @dataclass
@@ -101,7 +101,7 @@ def relative(path: Path, root: Path) -> str:
 
 
 def group_of(rel: str) -> str:
-    """目录分组取前两层（source/qml、misc/tests），根目录文件记 (root)。"""
+    """目录分组取前两层（source/qml、tests），根目录文件记 (root)。"""
     parts = rel.split("/")
     if len(parts) == 1:
         return "(root)"

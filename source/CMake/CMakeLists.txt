@@ -266,12 +266,12 @@ endif()
 # ------------------------------------------------------------------
 # 单元测试
 # ------------------------------------------------------------------
-# 测试工程整套搬到了 <repo>/misc/tests：那边有自己的 CMake/ 与 .vcxproj，
+# 测试工程整套搬到了 <repo>/tests：那边有自己的 CMake/ 与 .vcxproj，
 # 结构、平台层划分都与本目录一致，被测代码按相对路径引用 source/，不复制一份。
 #
 # 这里只做转发，让"配一次主工程就顺带带上测试目标"这条习惯继续有效；
 # 也可以单独构建（推荐，产物在 build/tests/ 下，不与主程序抢目录）：
-#     cmake -S misc/tests/CMake -B build/tests
+#     cmake -S tests/CMake -B build/tests
 #     cmake --build build/tests
 #     ctest --test-dir build/tests --output-on-failure
 if(WIN32)
@@ -285,7 +285,7 @@ if(ULINHUB_BUILD_TESTS)
 	# add_subdirectory 里的 add_test 只有在顶层 enable_testing() 后才进得了 ctest 的清单
 	enable_testing()
 	add_subdirectory(
-		"${ULINHUB_ROOT}/../misc/tests/CMake"
+		"${ULINHUB_ROOT}/../tests/CMake"
 		"${CMAKE_BINARY_DIR}/tests")
 endif()
 

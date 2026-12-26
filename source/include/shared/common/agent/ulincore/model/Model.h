@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common/agent/ulincore/types/Types.h"
+#include "common/agent/ulincore/intuition/SchemaIntuition.h"
 
 #include <QJsonArray>
 #include <QObject>
@@ -14,6 +15,9 @@ struct ModelRequest
 	QList<Message> messages;
 	QJsonArray tools;          // OpenAI function schema 数组
 	bool fullToolMetadata = true;   // Generation uses full metadata. Filler supplies its own schema.
+	Intuition::SchemaIntuitionMarks schemaIntuition;   // 按 intent 名关联的独立直觉标记；空 = 全暴露/完整
+	Intuition::SimplifiedSchemaShape simplifiedSchemaShape =
+		Intuition::SimplifiedSchemaShape::DescriptionsStripped;
 	double temperature = 0.2;
 };
 

@@ -1,4 +1,4 @@
-﻿#include "common/agent/ulincore/core/Session.h"
+#include "common/agent/ulincore/core/Session.h"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -41,6 +41,7 @@ void UlinCoreSession::clear()
 {
 	m_messages.clear();
 	m_usage = Usage();
+	++m_historyRevision;
 	emit changed();
 }
 
@@ -85,6 +86,7 @@ bool UlinCoreSession::restore(const QJsonObject& snapshot)
 	for (const QJsonValue& value : messages)
 		m_messages.append(Message::fromJson(value.toObject()));
 	m_usage = Usage::fromJson(snapshot.value(QStringLiteral("usage")).toObject());
+	++m_historyRevision;
 	emit changed();
 	return true;
 }

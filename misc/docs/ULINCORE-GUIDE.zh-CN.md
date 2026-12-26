@@ -145,7 +145,7 @@ Prompt / Skill / PromptAndSkill / ExternalPromptAndSkill / None
 
 `Kernel::run` 在解析前通过 `TurnFulfiller::beginTurn` 建立顶层回合。已接受的请求只产生一对 `turn/start` 和 `turn/end`。仅保存、查询、参数错误和取消也通过 `finishTurn` 收尾。嵌套工具失败先向模型回传错误，`rawGen` 内部纠错沿用同一回合并累计用量。并发请求在开启新回合前被拒绝。
 
-显式请求 `save` 时，内核先将更新后的定义副本写入配置的意图库，提交成功后才替换内存定义。未配置路径或写盘失败会回传错误，保留原定义，并停止依赖本次保存的后续执行。不带 `save` 时仅更新内存。
+显式请求 `save` 时，内核先将更新后的定义副本写入配置的意图库，提交成功后才替换内存定义。未配置路径或写盘失败会回传错误，保留原定义，并停止依赖本次保存的后续执行。不带 `save` 时定义只对本次调用有效，验证通过后用局部 Intent 直接执行，不进入内存或磁盘 Store，因此后续轮次不会出现在目录或工具 Schema。
 
 `TurnFulfiller` 持有以下回合状态。
 
@@ -219,14 +219,23 @@ TurnFulfiller::completeIntentFulfilment
 
 当前 `IntentChain` 持有 `QVector<ChainBranch> branches`，每个 `ChainBranch` 再持有最终的
 `QVector<ChainStep> steps`；`chain[0]` 是入口分支。JSON 对应 `chain: [[step, ...], ...]`。
-执行器当前只走入口分支，跨分支跳转（`onFalse`）仍待实现。
+带条件的步骤可在顶层声明 `onFalse`（整数分支下标）：条件为假时跳到目标分支首步、不返回原链；
+没有 `onFalse` 的条件步骤为假时仍返回条件未满足。缺省与 `0` 分开，`onFalse` 只允许出现在
+有非空 `metadata.constraints` 的步骤顶层，工作调用及其 `__ulincore_meta` 不能携带跳转。
+
+执行前 `validateIntentGraph` 检查入口、非空分支、目标越界、条件限制、可达性与环；显式步骤 ID
+全局唯一。引用校验沿真实跳转关系（DAG 拓扑顺序）走：本步 `defConst` 只在本步条件与参数可见，
+成功路径才保留声明/步骤结果/变量；为假跳转只继承进入本步前的作用域。汇合时同一命名空间的
+可读性取路径交集、重名检查取并集。首个假值的下标、已解析证据与 `because` 记入错误
+`constraints[i]`，跳转时另记 `_onFalseEvidence`；引用或求值错误始终报错，不会当假值跳转。
 
 ```text
 IntentRunner::fulfil
   ├ Native → NativeRegistry → NativeExecutor
-  └ Chain  → 从 branches[0] 进入，遍历入口分支的 steps
+  └ Chain  → 执行前校验整图与引用；从 branches[0] 进入
        ├ applyStepConstants（defConst）
-       ├ metadata.constraints 全部成立才继续
+       ├ metadata.constraints 三态：成立/假值/求值错误
+       │    └ 假值且有 onFalse → 恢复进入本步前作用域，跳到目标分支首步（不返回原链）
        ├ 复核步骤？应用 defVar 后跳过执行
        ├ Planner::planFulfilment（只校验错误，shape 未使用）
        ├ referencesStep 检查
@@ -327,12 +336,14 @@ snapshot 原样保留 arguments，不参数化、不补 defConst；output 检查
 - 含义：请求发起方标记，取值为 `user`、`agent`、`chain`、`filler`。
 - 依赖于：同一次履行只能取一个值。
 - 冲突项：无（具体取值的限制见 8.4）。
+- 工具 Schema 不暴露 `caller`：生成期工具调用省略它，由内核按入口确定调用方。filler 的专用提交 Schema 仍显式要求 `caller:"filler"`；完整 Intent 定义与链步骤的 `metadata` 仍可写 `caller:"chain"`。
 
 #### Intent
 
 - 含义：定义型履行请求的内联 Intent 定义。
 - 依赖于：定义型。
 - 冲突项：执行型（asPrompt / asSkill / withSkill）；生成型（generationMode / generationRules / generateOnly / genSkill / agentDependent）；外置 prompt / skill；caller=chain。
+- 例外：生成期捕获到链步骤 `metadata.Intent` 的定义不是顶层定义型请求。履行该链（caller=chain）时以内联定义覆盖同名已保存版本：普通内联调用按原定义执行但不保存；`save` + `defineOnly` 步骤只把原始定义登记到本次链调用内供后续同名步骤使用，不执行 helper、不保存也不写入 `intents.json`。未单独保存的辅助 Intent 因此也能重放。
 
 #### generationMode
 
@@ -375,6 +386,8 @@ snapshot 原样保留 arguments，不参数化、不补 defConst；output 检查
 `stepId` 是工具参数顶层的可选字符串，与 `__ulincore_meta` 同级。生成时用它命名步骤并解析 `steps.<id>`，省略时内核补名。固化后写入 `ChainStep.id`。旧调用的 `metadata.stepId` 仍可读取。
 
 独立工具若已声明同名业务参数，保留该业务值。需要同时指定步骤名时使用统一工具，例如 `{"name":"lookup","stepId":"find","arguments":{"stepId":42}}`。
+
+步骤结果用 `steps.<id>.data.<field>`（文本用 `.content`）引用。`builtin.js` 的结果统一从 `steps.<id>.data.value` 取值：脚本按约定 `return { value: ... }`，执行器直接使用该对象，不再包第二层；旧脚本返回不含 `value` 的对象、标量或数组时，执行器把整个返回值放入 `data.value`。例如脚本返回 `{ value: { count: 3 } }` 时引用 `steps.calc.data.value.count`。路径缺少字段的报错会指出缺失字段、所在对象和可用字段，不再误报成步骤不存在。
 
 ### 8.1.2 步骤约束 constraints
 
@@ -436,7 +449,7 @@ ULinCore 顶层只有三种 Intent 模式，不单独立词条：
 
 #### save
 
-- 含义：定义落盘开关；addIntent 总会写内存 Store，save 决定是否写 `intents.json`。
+- 含义：定义复用/落盘开关；只有 `save` 才把定义加入内存 Store 并写 `intents.json`，不带 `save` 的顶层内联定义仅执行一次。
 - 依赖于：定义型或生成型。
 - 冲突项：asPrompt / asSkill / withSkill；caller=chain。
 
@@ -512,6 +525,8 @@ sessions.json        会话与工作区索引
 sessions/<id>.json   每个会话的事件账本
 launch-root/         默认工作目录
 ```
+
+`settings.json` 的运行时上限：`maxSteps` 与 `maxToolFailures` 均为 `0` 表示不限制；`maxToolFailures` 是单轮连续工具失败上限，成功执行工具后计数清零。工具失败上限默认为 `0`，不写死。
 
 `sessions.json` 的关键字段：
 

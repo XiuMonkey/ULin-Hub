@@ -32,6 +32,10 @@ pwsh -File misc/CI/run-tests.ps1 -Console
 # 非交互：运行插件市场行为测试或全部 ULinCore 行为测试
 .\build\tests\ULin Hub.Tests.exe --suite plugin-market
 .\build\tests\ULin Hub.Tests.exe --suite ulincore
+.\build\tests\ULin Hub.Tests.exe --suite schema
+# 真实模型通用 Agent 对话（消耗 API；也可在控制台菜单选 5）
+.\build\tests\ULin Hub.Tests.exe --chat
+echo "hello" | .\build\tests\ULin Hub.Tests.exe --chat --schema l1 --start simplified
 ```
 
 `--ci` 的基线怎么选：
@@ -50,7 +54,7 @@ pwsh -File misc/CI/run-tests.ps1 -Console
 ## 代码行数
 
 ```bash
-python misc/CI/line_stats.py                  # source/ + misc/tests/ + misc/CI/
+python misc/CI/line_stats.py                  # source/ + tests/ + misc/CI/
 python misc/CI/line_stats.py --top 10         # 顺带列出最大的 10 个文件
 python misc/CI/line_stats.py --docs           # 连 .md 一起算
 python misc/CI/line_stats.py --json           # 机器可读，便于和历史版本对比

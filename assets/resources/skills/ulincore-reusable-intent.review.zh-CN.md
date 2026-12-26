@@ -186,6 +186,7 @@ description: 在 Chat 中定义或履行可复用 ULinCore Intent 的核心规�
 ```
 
 名称不能冲突。`defVar` 只能引用当前或之前的步骤。推理得到的值使用 `source.kind="reasoning"`。不要把本次输入值写死在 `defConst` 中。
+`source.kind="step"` 默认取该步主值（`data.value`，其次 `data.text`，最后 `content`）；要取结构化结果中的一个字段，写 `source.path`（相对 `steps.<stepId>`，如 `data.value.count`）。`write_file` 返回的是写入状态，不是写入正文。
 
 #### 步骤的执行条件（`when`）
 
@@ -479,4 +480,3 @@ genSkill                          必须最终有 skill；prompt 保留用于后
 `rawGen` 必须配合 agentDependent，与 asPrompt / asSkill / withSkill / Intent 定义 / defineOnly 冲突。
 
 ---
-

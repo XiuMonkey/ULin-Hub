@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "common/agent/ulincore/types/Types.h"
 
@@ -31,6 +31,7 @@ public:
 
 	QJsonObject snapshot() const;
 	bool restore(const QJsonObject& snapshot);
+	quint64 historyRevision() const { return m_historyRevision; }
 
 signals:
 	void messageAppended(const UlinCore::Message& message);
@@ -41,5 +42,6 @@ private:
 	QString m_systemPrompt;
 	QList<Message> m_messages;
 	Usage m_usage;
+	quint64 m_historyRevision = 0;   // clear/restore 后递增，模型上下文覆盖层据此丢弃旧锚点
 };
 } // namespace UlinCore

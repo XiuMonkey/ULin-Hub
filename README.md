@@ -284,7 +284,7 @@ On failure the test step reports the last 8 lines of output as an annotation via
 - [UlinCore dictionary](misc/docs/Dictionary/ULINCORE-DICTIONARY.zh-CN.md)
 - [UlinCore black-box evaluation result (2026-12-20)](misc/docs/ULINCORE-EVAL-RESULT-20261220.zh-CN.md): 43-round results, failure attribution, source locations, and checks
 - [Style packs and previews](assets/style-packs/README.md)
-- [CI and checkers](misc/CI/README.md), [test project](misc/tests/README.md)
+- [CI and checkers](misc/CI/README.md), [test project](tests/README.md)
 - [Code style](misc/docs/Regulation/CODE-STYLE.md)
 
 ## Status

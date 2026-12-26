@@ -1,8 +1,9 @@
-﻿#pragma once
+#pragma once
 
 #include "common/agent/ulincore/model/Model.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QString>
 
 class QNetworkAccessManager;
@@ -18,6 +19,10 @@ struct OpenAiModelConfig
 	double temperature = 0.2;
 	int maxTokens = 0;     // 0 = 不发送 max_tokens，由模型/供应商默认决定
 };
+
+// 把 ModelRequest 组装成 /chat/completions 的 JSON body；独立出来便于无网络核对
+// 实际发送的工具 Schema 展示方案（L0/L1）与默认路径是否一致。
+QJsonObject buildChatRequestBody(const ModelRequest& request, const OpenAiModelConfig& config);
 
 // OpenAI 兼容的流式模型适配器：/chat/completions + SSE。
 // 兼容 DeepSeek 的 reasoning_content，也兼容标准 OpenAI 的 tool_calls 增量。

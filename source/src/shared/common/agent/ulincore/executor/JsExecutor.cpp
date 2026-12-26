@@ -27,6 +27,37 @@ namespace
 	constexpr int kMinTimeoutMs = 100;
 	constexpr int kMaxTimeoutMs = 30000;
 
+	// QJSEngine::toScriptValue(QVariantMap) 会把嵌套 QVariantList 暴露成
+	// JS object（Array.isArray 为 false），生成的原生 Intent 无法用
+	// args.shows.length / Array.isArray(args.shows)。按 JSON 类型递归
+	// 构造真实的 QJSValue 对象和数组，保证 JS 看到的结构与模型一致。
+	QJSValue jsonToScriptValue(QJSEngine& engine, const QJsonValue& value)
+	{
+		if (value.isObject()) {
+			const QJsonObject object = value.toObject();
+			QJSValue result = engine.newObject();
+			for (auto it = object.constBegin(); it != object.constEnd(); ++it)
+				result.setProperty(it.key(), jsonToScriptValue(engine, it.value()));
+			return result;
+		}
+		if (value.isArray()) {
+			const QJsonArray array = value.toArray();
+			QJSValue result = engine.newArray(static_cast<uint>(array.size()));
+			for (int index = 0; index < array.size(); ++index)
+				result.setProperty(static_cast<uint>(index), jsonToScriptValue(engine, array.at(index)));
+			return result;
+		}
+		if (value.isString())
+			return QJSValue(value.toString());
+		if (value.isBool())
+			return QJSValue(value.toBool());
+		if (value.isDouble())
+			return QJSValue(value.toDouble());
+		if (value.isNull())
+			return QJSValue(QJSValue::NullValue);
+		return QJSValue(QJSValue::UndefinedValue);
+	}
+
 	QJsonObject valueHolder(const QJsonValue& value)
 	{
 		return QJsonObject{ { QStringLiteral("value"), value } };
@@ -83,11 +114,8 @@ ExecuteResult UlinCoreJsExecutor::execute(const QJsonObject& arguments, const Ex
 	contextObject.insert(QStringLiteral("allowFullAccess"), context.allowFullAccess);
 	contextObject.insert(QStringLiteral("allowShell"), context.allowShell);
 
-	// toVariantMap/QVariantList 会递归转换，得到纯 JS 对象/数组，不引入 QObject。
-	engine.globalObject().setProperty(QStringLiteral("args"),
-		engine.toScriptValue(jsArgs.toVariantMap()));
-	engine.globalObject().setProperty(QStringLiteral("context"),
-		engine.toScriptValue(contextObject.toVariantMap()));
+	engine.globalObject().setProperty(QStringLiteral("args"), jsonToScriptValue(engine, jsArgs));
+	engine.globalObject().setProperty(QStringLiteral("context"), jsonToScriptValue(engine, contextObject));
 
 	// QJSEngine::setInterrupted 是线程安全的；看门狗只碰 engine 和 done，
 	// 且 join 之前不会销毁 engine。
@@ -171,8 +199,14 @@ ExecuteResult UlinCoreJsExecutor::execute(const QJsonObject& arguments, const Ex
 	}
 
 	if (jsonValue.isObject()) {
-		const QByteArray compact = QJsonDocument(jsonValue.toObject()).toJson(QJsonDocument::Compact);
-		return ExecuteResult::success(QString::fromUtf8(compact), valueHolder(jsonValue),
+		const QJsonObject object = jsonValue.toObject();
+		const QByteArray compact = QJsonDocument(object).toJson(QJsonDocument::Compact);
+		// JS 结果统一通过 data.value 引用。脚本按约定 return {value: ...} 时
+		// 直接使用该对象，不能再包第二层；旧脚本返回不含 value 的普通对象时，
+		// 把整个对象放入 data.value。标量/数组也由 valueHolder 放入 data.value。
+		const QJsonObject data = object.contains(QStringLiteral("value"))
+			? object : valueHolder(jsonValue);
+		return ExecuteResult::success(QString::fromUtf8(compact), data,
 			QStringLiteral("js"));
 	}
 

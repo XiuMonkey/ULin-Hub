@@ -35,6 +35,30 @@ bool validateConstraintArguments(const Intent& target, const QJsonObject& argume
 bool validateConstraints(const QJsonObject& metadata, QString* error = nullptr);
 bool evaluateConstraints(const QJsonObject& metadata, const UlinCoreScope& scope, QString* error = nullptr);
 
+// 条件求值三态：成立 / 首个假值（不跳转时可作为失败，跳转时作为 onFalse 触发） / 求值引用或类型错误。
+// 求值会走完全部条件：首个假值只确定 reason，不被它掩盖的后续求值错误仍算 Error。
+enum class ConstraintStatus
+{
+	Satisfied,
+	NotMet,
+	Error
+};
+
+struct ConstraintEvaluation
+{
+	int index = -1;          // 首个假值（或首个求值错误）的 constraints 下标
+	QString because;
+	QJsonObject when;        // 已解析的 left/op/right，作为证据
+	QString message;         // 不含 "constraints[i]:" 前缀的说明
+};
+
+ConstraintStatus evaluateConstraintsStatus(const QJsonObject& metadata, const UlinCoreScope& scope,
+	QString* error = nullptr, ConstraintEvaluation* detail = nullptr);
+
+// 整张链图校验：分支形状、入口、非空分支、onFalse 目标/越界/条件限制、可达性、环。
+// 与引用校验分离，供只需检查跳转结构的调用方使用；validateIntentReferences 会先调用它。
+bool validateIntentGraph(const Intent& intent, QString* error = nullptr);
+
 // 静态检查 chain/prompt/skill 中的 $ref 是否能解析到已声明符号或前序步骤。
 bool validateIntentReferences(const Intent& intent, QString* error = nullptr);
 

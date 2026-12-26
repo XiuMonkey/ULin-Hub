@@ -29,6 +29,9 @@ struct ChainStep
 	QString intent;        // 引用另一个 Intent
 	QJsonObject arguments; // 可包含 {"$ref":"inputs.name"} 引用
 	QJsonObject metadata;  // caller, tags, defConst, defVar, constraints: [{when, because?}]
+	// 可选：条件为假时跳到哪条分支（从该分支首步继续）。缺省=不跳；
+	// 保留原始 QJsonValue，非法类型/越界由整图校验报告，0 与缺省严格区分。
+	QJsonValue onFalse = QJsonValue(QJsonValue::Undefined);
 
 	QJsonObject toJson() const;
 	static ChainStep fromJson(const QJsonObject& json);
@@ -47,6 +50,7 @@ struct ChainBranch
 struct IntentChain
 {
 	QVector<ChainBranch> branches;    // 平级链数组；入口是 branches[0]
+	QString shapeError;               // 非空：来自 JSON 的链形状非法（仅解析期诊断，不序列化）
 
 	// 所有分支都没有步骤时按无链处理（兼容旧空链语义）。
 	bool isEmpty() const;
