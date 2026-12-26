@@ -4,6 +4,9 @@
 
 #include <QByteArray>
 #include <QStringList>
+#include <QVector>
+
+#include <algorithm>
 
 namespace UlinCore::Protocol
 {
@@ -221,7 +224,23 @@ const GenerationMetadata& generationMetadata()
 {
 	static const GenerationMetadata metadata = [] {
 		QStringList rules;
-		const auto schema = collectMetadataRules(metadataSchema(true, true), {}, rules);
+		auto schema = collectMetadataRules(metadataSchema(true, true), {}, rules);
+		// 各元数据项的短提示留在工具 Schema 中，完整说明仍在 <metadata_rules>。
+		// 这样“逐项完整/简版”有可观察的差异，也可按项单独暴露。
+		QJsonObject properties = schema.value(QStringLiteral("properties")).toObject();
+		const auto addShortHint = [&](const QString& key, const QString& hint) {
+			QJsonObject property = properties.value(key).toObject();
+			if (!property.contains(QStringLiteral("description")))
+				property.insert(QStringLiteral("description"), hint);
+			properties.insert(key, property);
+		};
+		addShortHint(QStringLiteral("Intent"),
+			QStringLiteral("Optional inline Intent definition for authoring."));
+		addShortHint(QStringLiteral("defConst"),
+			QStringLiteral("Optional constant declarations."));
+		addShortHint(QStringLiteral("defVar"),
+			QStringLiteral("Optional variable declarations with a source or sample value."));
+		schema.insert(QStringLiteral("properties"), properties);
 		return GenerationMetadata{schema, QStringLiteral("\n<metadata_rules>\nShared __ulincore_meta rules for generation tools.\n")
 			+ rules.join('\n') + QStringLiteral("\n</metadata_rules>\n")};
 	}();
@@ -286,6 +305,84 @@ QJsonObject simplifiedGenerationMetadataSchema(const QString& referenceWireName,
 	result.insert(QStringLiteral("description"), QStringLiteral(
 		"Simplified __ulincore_meta schema (field descriptions omitted; fields and structural constraints remain). "
 		"See the complete definition on tool \"%1\" in this request.").arg(referenceWireName));
+	return result;
+}
+
+QString tagExposureHint(const QString& tag)
+{
+	if (tag == QStringLiteral("save"))
+		return QStringLiteral("save = persist the definition for later reuse");
+	if (tag == QStringLiteral("defineOnly"))
+		return QStringLiteral("defineOnly = only define (with save), do not execute");
+	if (tag == QStringLiteral("generateOnly"))
+		return QStringLiteral("generateOnly = generate without executing");
+	if (tag == QStringLiteral("genSkill"))
+		return QStringLiteral("genSkill = the generated Intent must have a skill");
+	if (tag == QStringLiteral("rawGen"))
+		return QStringLiteral("rawGen = author with agentDependent; conflicts with execution/definition tags");
+	if (tag == QStringLiteral("getDef"))
+		return QStringLiteral("getDef = read a saved definition; must be the only tag");
+	if (tag == QStringLiteral("asPrompt"))
+		return QStringLiteral("asPrompt = treat prompt text as the result");
+	if (tag == QStringLiteral("asSkill"))
+		return QStringLiteral("asSkill = treat skill text as the result");
+	if (tag == QStringLiteral("withSkill"))
+		return QStringLiteral("withSkill = requires asPrompt");
+	return {};
+}
+
+QJsonObject generationMetadataForMark(const Intuition::SchemaIntuitionMark& mark)
+{
+	static const QJsonObject fullSchema = generationMetadata().toolSchema;
+	static const QJsonObject strippedSchema = stripSchemaDescriptions(fullSchema);
+	const QJsonObject fullProperties = fullSchema.value(QStringLiteral("properties")).toObject();
+	QJsonObject properties = strippedSchema.value(QStringLiteral("properties")).toObject();
+
+	bool allExposed = true;
+	for (const char* field : { "Intent", "defConst", "defVar", "constraints" }) {
+		const QString key = QString::fromLatin1(field);
+		const auto marked = mark.metadata.constFind(key);
+		const bool exposed = marked == mark.metadata.constEnd() || marked->expose;
+		if (!exposed) {
+			allExposed = false;
+			QJsonObject simplified = stripSchemaDescriptions(fullProperties.value(key).toObject());
+			if (marked != mark.metadata.constEnd() && !marked->metadataReference.isEmpty()) {
+				simplified.insert(QStringLiteral("description"), QStringLiteral(
+					"Simplified %1 schema. See the complete definition on tool \"%2\" in this request.")
+					.arg(key, marked->metadataReference));
+			}
+			properties.insert(key, simplified);
+		} else {
+			properties.insert(key, fullProperties.value(key));
+		}
+	}
+
+	QStringList exposedTagHints;
+	for (const QString& key : Intuition::schemaMetadataItemKeys()) {
+		if (!key.startsWith(QStringLiteral("tags.")))
+			continue;
+		const QString tag = key.mid(5);
+		const auto marked = mark.metadata.constFind(key);
+		const bool exposed = marked == mark.metadata.constEnd() || marked->expose;
+		if (!exposed)
+			allExposed = false;
+		else if (!tagExposureHint(tag).isEmpty())
+			exposedTagHints.append(tagExposureHint(tag));
+	}
+	if (allExposed)
+		return fullSchema;
+
+	QJsonObject tags = properties.value(QStringLiteral("tags")).toObject();
+	if (!exposedTagHints.isEmpty())
+		tags.insert(QStringLiteral("description"),
+			QStringLiteral("Exposed tag guidance: ") + exposedTagHints.join(QStringLiteral("; ")));
+	properties.insert(QStringLiteral("tags"), tags);
+
+	QJsonObject result = strippedSchema;
+	result.insert(QStringLiteral("description"), QStringLiteral(
+		"Optional __ulincore_meta. Some fields or tags are simplified; see referenced tools or "
+		"<metadata_rules> in the system prompt."));
+	result.insert(QStringLiteral("properties"), properties);
 	return result;
 }
 } // namespace
@@ -364,9 +461,27 @@ QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata,
 	const Intuition::SchemaIntuitionMarks& schemaIntuition,
 	SimplifiedSchemaShape simplifiedShape)
 {
+	QVector<QJsonObject> ordered;
+	ordered.reserve(tools.size());
+	for (int i = 0; i < tools.size(); ++i)
+		ordered.append(tools.at(i).toObject());
+	std::stable_sort(ordered.begin(), ordered.end(), [&](const QJsonObject& left, const QJsonObject& right) {
+		const QString leftName = left.value(QStringLiteral("function")).toObject()
+			.value(QStringLiteral("name")).toString();
+		const QString rightName = right.value(QStringLiteral("function")).toObject()
+			.value(QStringLiteral("name")).toString();
+		const int leftOrder = schemaIntuition.value(leftName).order;
+		const int rightOrder = schemaIntuition.value(rightName).order;
+		if (leftOrder < 0 && rightOrder < 0)
+			return false;
+		if (leftOrder < 0)
+			return false;
+		if (rightOrder < 0)
+			return true;
+		return leftOrder < rightOrder;
+	});
 	QJsonArray out;
-	for (const QJsonValue& value : tools) {
-		QJsonObject tool = value.toObject();
+	for (QJsonObject tool : ordered) {
 		QJsonObject function = tool.value(QStringLiteral("function")).toObject();
 		const QString rawName = function.value(QStringLiteral("name")).toString();
 		const auto mark = schemaIntuition.constFind(rawName);
@@ -386,14 +501,34 @@ QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata,
 		}
 		if (!properties.contains(QString::fromLatin1(kMetadataKey))) {
 			// Chat 的 intent 工具能编写完整定义，但调用本身不接受 constraints。
-			const bool simplified = fullMetadata && mark != schemaIntuition.constEnd()
-				&& !mark->fullMetadata && !mark->metadataReference.isEmpty();
-			if (!(simplified && simplifiedShape == SimplifiedSchemaShape::OmitMetadata)) {
-				QJsonObject metadata = fullMetadata
-					? generationMetadata().toolSchema
-					: metadataSchema(rawName == QStringLiteral("intent"), false);
-				if (simplified)
-					metadata = simplifiedGenerationMetadataSchema(mark->metadataReference, simplifiedShape);
+			bool allSimplified = false;
+			QString legacyReference;
+			if (fullMetadata && mark != schemaIntuition.constEnd() && !mark->metadata.isEmpty()) {
+				allSimplified = true;
+				for (const auto& item : mark->metadata) {
+					if (item.expose) {
+						allSimplified = false;
+						break;
+					}
+					if (legacyReference.isEmpty() && !item.metadataReference.isEmpty())
+						legacyReference = item.metadataReference;
+				}
+			}
+			if (fullMetadata && simplifiedShape == SimplifiedSchemaShape::OmitMetadata && allSimplified) {
+				// historical experiment: the whole __ulincore_meta property is omitted.
+			} else {
+				QJsonObject metadata;
+				if (!fullMetadata) {
+					metadata = metadataSchema(rawName == QStringLiteral("intent"), false);
+				} else if (mark != schemaIntuition.constEnd() && !mark->metadata.isEmpty()) {
+					if (simplifiedShape != SimplifiedSchemaShape::DescriptionsStripped
+						&& allSimplified && !legacyReference.isEmpty())
+						metadata = simplifiedGenerationMetadataSchema(legacyReference, simplifiedShape);
+					else
+						metadata = generationMetadataForMark(*mark);
+				} else {
+					metadata = generationMetadata().toolSchema;
+				}
 				properties.insert(QString::fromLatin1(kMetadataKey), metadata);
 			}
 		}

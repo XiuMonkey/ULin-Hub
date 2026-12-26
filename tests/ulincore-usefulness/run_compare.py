@@ -311,7 +311,7 @@ class ConsoleProcess:
             "--workspace",
             str(workspace),
             "--schema",
-            "l1",
+            os.environ.get("ULINCORE_SCHEMA_LEVEL", "l1"),
         ]
         self.proc = subprocess.Popen(
             command,
@@ -623,7 +623,15 @@ def main() -> int:
         "baseline": {"kind": "plain OpenAI tool-calling ReAct loop", "tools": [
             "read_file", "write_file", "list_dir", "search_text", "run_python"
         ]},
-        "ulincore": {"kind": "generic test-console --chat, schemaDisplay L1 alternating (full first)",
+        "ulincore": {"kind": "generic test-console --chat, SchemaIntuition alternate/weighted mode",
+                     "schemaLevel": os.environ.get("ULINCORE_SCHEMA_LEVEL", "l1"),
+                     "familiarity": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY", "1"),
+                     "familiarityProfile": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_PROFILE", ""),
+                     "familiarityDiscount": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_DISCOUNT", ""),
+                     "familiarityHalfLife": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_HALFLIFE", ""),
+                     "familiarityGrace": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_GRACE", ""),
+                     "reorder": os.environ.get("ULINCORE_SCHEMA_REORDER", "1"),
+                     "fixedExposureRatio": os.environ.get("ULINCORE_SCHEMA_EXPOSURE_RATIO", ""),
                      "simplifiedShape": os.environ.get("ULINCORE_SCHEMA_SHAPE", "skeleton"),
                      "entry": str(exe)},
         "workspacePolicy": "separate fresh workspace per trial/arm; same fixture files per variant",

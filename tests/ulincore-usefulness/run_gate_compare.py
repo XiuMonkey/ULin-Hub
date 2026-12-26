@@ -216,7 +216,8 @@ def main() -> int:
                 "model": public_model,
                 "limits": {"maxSteps": 0, "maxToolFailures": 0},
                 "baseline": "plain OpenAI tool-calling ReAct loop",
-                "ulincore": "generic --chat console, schemaDisplay L1 alternating (full first), "
+                "ulincore": "generic --chat console, SchemaIntuition mode="
+                            + os.environ.get("ULINCORE_SCHEMA_LEVEL", "l1") + ", "
                             "simplifiedShape=" + os.environ.get("ULINCORE_SCHEMA_SHAPE", "skeleton"),
                 "policy": POLICY,
             },

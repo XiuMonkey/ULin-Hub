@@ -22,6 +22,19 @@
 namespace UlinCore
 {
 using namespace RunnerSupport;
+
+namespace
+{
+// 全局熟悉度只按可见上下文的近似 token 距离衰减；这里不需要精确分词。
+int contextTokenEstimate(const UlinCoreSession* session)
+{
+	qsizetype chars = 0;
+	for (const Message& message : session->messages())
+		chars += message.text.size() + message.thinking.size();
+	return int(chars / 4);
+}
+}
+
 bool UlinCoreTurnFulfiller::beginTurn(const QString& rawText)
 {
 	m_running = true;
@@ -123,7 +136,8 @@ void UlinCoreTurnFulfiller::startStep(int generation)
 	request.fullToolMetadata = k->m_generationRunner->m_generationPending;
 	request.tools = k->executableIntentSchemas(k->m_generationRunner->m_generationPending, true);
 	QString intuitionError;
-	if (!k->schemaIntuition().refresh(request.tools, k->m_options.schemaIntuition, &intuitionError))
+	if (!k->schemaIntuition().refresh(request.tools, k->m_options.schemaIntuition,
+		contextTokenEstimate(k->m_session), &intuitionError))
 		qWarning().noquote() << "[UlinCore] schema intuition marks save failed:" << intuitionError;
 	request.schemaIntuition = k->schemaIntuition().marks();
 	request.simplifiedSchemaShape = k->m_options.schemaIntuition.simplifiedShape;
@@ -618,6 +632,12 @@ void UlinCoreTurnFulfiller::completeIntentFulfilment(int generation, const QList
 	// 模型消费结构化 JSON；content 只用于 UI/日志。
 	const QString modelContent = resultEnvelopeJson(stored, resultCharLimit(k->m_options, result));
 	k->m_session->append(Message::intentResult(call.id, call.name, modelContent, !result.ok));
+	if (result.ok) {
+		QString intuitionError;
+		if (!k->schemaIntuition().observeSuccessfulUse(call.name, call.metadata,
+			contextTokenEstimate(k->m_session), &intuitionError))
+			qWarning().noquote() << "[UlinCore] schema intuition observation save failed:" << intuitionError;
+	}
 	k->journal(QStringLiteral("tool/result"), QJsonObject{
 		{ QStringLiteral("turnId"), m_turnId },
 		{ QStringLiteral("callId"), call.id },

@@ -84,7 +84,9 @@ void TestUlinCoreTypes::sharedGenerationMetadata()
 		QVERIFY(meta["description"].toString().contains("<metadata_rules>"));
 		const auto props = meta["properties"].toObject();
 		QVERIFY(!props.contains("caller"));
-		QVERIFY(!props["Intent"].toObject().contains("description"));
+		QVERIFY(props["Intent"].toObject()["description"].isString());
+		QVERIFY(props["defConst"].toObject()["description"].isString());
+		QVERIFY(props["defVar"].toObject()["description"].isString());
 		QVERIFY(!props["tags"].toObject().contains("description"));
 		const auto constraints = props["constraints"].toObject();
 		const auto item = constraints["items"]["properties"].toObject();

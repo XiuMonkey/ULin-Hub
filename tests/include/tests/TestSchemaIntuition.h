@@ -7,8 +7,14 @@ class TestSchemaIntuition : public QObject
 	Q_OBJECT
 
 private slots:
-	void refreshAlternatesAndWritesSeparateMarkFile();
-	void loadRestoresMarksByIntentName();
-	void protocolFollowsExposeAndSchemaMarks();
+	void weightedExposureUsesBaseWeightsAndQuota();
+	void tagsAreWeightedAndObservedIndividually();
+	void familiarityLowersExposureAndDecays();
+	void gentleFamiliarityRequiresRepeatedUse();
+	void familiarityCanBeDisabled();
+	void reorderCanBeDisabled();
+	void fixedExposureRatioOverridesWeightedQuota();
+	void customWeightsLearnFromFullExposureSuccesses();
+	void marksWeightsAndFamiliarityPersistSeparately();
 	void kernelPersistsMarksWithoutChangingIntent();
 };

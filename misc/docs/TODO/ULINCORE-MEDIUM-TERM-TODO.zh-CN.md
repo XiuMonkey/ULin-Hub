@@ -89,7 +89,8 @@
 沿用[设计哲学中长短直觉的区分](../ULINCORE-DESIGN-PHILOSOPHY.zh-CN.md#长直觉与短直觉)。**长直觉**指原始意图的产生，包括在首次履行探索过程中自发产生的新意图。**短直觉**指沿着已有的意图桥按部就班地履行意图。两者可以在一次履行中交织出现，没有固定的先后、层级或包含关系。
 
 - [x] **内部上下文注入器**（2026-12-26）　在 `ulincore/intuition/` 建立模型上下文覆盖层：可调用 `injectBeforeNextModelOutput`、`injectAfterCurrentOutput` 或显式下标，把内部 Message 插入已有上下文，支持 remove/clear，不写入会话账本、不获得执行权限。主请求由 `TurnFulfiller::startStep` 应用。详见[组件说明](../ULINCORE-INTUITION-CONTEXT-INJECTOR.zh-CN.md)。
-- [x] **Schema 直觉**（2026-12-26）　在 `ulincore/intuition/SchemaIntuition.{h,cpp}` 建立独立的 Intent 标记与 `schema-intuition.json`；当前按适用工具位置交错标记完整/简版，标记 `expose`、`fullMetadata`、`metadataReference`。协议层同时读取 Intent 派生的 tools 与标记表，按标记过滤暴露项并生成 schema；交错判断不再在 protocol。详见[组件说明](../ULINCORE-SCHEMA-INTUITION.zh-CN.md)。
+- [x] **Schema 直觉基础**（2026-12-26）　在 `ulincore/intuition/SchemaIntuition.{h,cpp}` 建立独立的 Intent 标记与 `schema-intuition.json`；协议层同时读取 Intent 派生的 tools 与标记表，按标记决定暴露与 schema；交错/加权判断不在 protocol。详见[组件说明](../ULINCORE-SCHEMA-INTUITION.zh-CN.md)。
+- [x] **Schema 直觉：逐项基权与全局熟悉度（首版，2026-12-26）**　标记细化为逐 intent-元数据项并为 `tags` 内每个标签单独建项；内置 Intent 基权硬编码、非内置初始 0.8 并按完整暴露下的成功填写样本更新；实现跨工具共享的全局元数据熟悉度（成功使用 +1、token 距离衰减、上下文清空清零）。按总需求分配完整名额并得到暴露比，按有效权重选择，再局部搜索工具顺序以尽量均匀交叉；协议只消费逐项 expose/ref 与 order。尚未做工具内局部熟悉度、真实模型收益对照。详见[组件说明](../ULINCORE-SCHEMA-INTUITION.zh-CN.md)。
 - [ ] **按具体意图追溯来由**　结合[轨迹监测者](ULINCORE-SHORT-TERM-TODO.zh-CN.md#工程分工)记录目标、证据、可见能力、候选意图、实际选择和验收结果。对照当时适用的意图桥及版本，区分已有方法安排的目标与探索中自发提出的新目标，分别记录谁提出、谁采纳、谁发起履行。证据不足时留为未知。首次运行已有 Chain、换参数、推理耗时或工具序列都不足以证明产生了长直觉。
 - [ ] **对照变量填充中的两种来由**　沿用[填写日志级别的例子](../ULINCORE-DESIGN-PHILOSOPHY.zh-CN.md#填写一个变量时也可能产生长直觉)。主链按步骤要求填入 `level`，体现了短直觉。Filler 首次探索陌生数字级别的含义时，可能自行想到“找出这个版本的级别对照表”，这体现了长直觉。再把按版本查表纳入[变量填充子链](#在变量填充时生成子链)，验证同样的查表动作在复用时属于短直觉。核对两次取值的依据、结果及主链续跑位置。
 - [ ] **对照已有分支与新分支**　沿 `onFalse` 进入已有分支体现了短直觉。获准扩链后，检查 Agent 在首次探索未覆盖的路径时是否自发提出了新的调查目标。条件未命中或转入扩链本身都不足以认定产生了长直觉。

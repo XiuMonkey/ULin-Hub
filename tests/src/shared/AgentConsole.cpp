@@ -16,6 +16,7 @@
 #include <QTimer>
 
 #include <cstdio>
+#include <algorithm>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -226,6 +227,10 @@ bool parseLevelToken(const QString& token, Intuition::SchemaIntuitionLevel* leve
 		*level = Intuition::SchemaIntuitionLevel::L1Alternating;
 		return true;
 	}
+	if (value == QStringLiteral("l2") || value == QStringLiteral("2") || value == QStringLiteral("weighted")) {
+		*level = Intuition::SchemaIntuitionLevel::L2Weighted;
+		return true;
+	}
 	return false;
 }
 
@@ -288,6 +293,46 @@ Intuition::SchemaIntuitionConfig schemaFromEnvironment()
 	bool startWithFull = true;
 	if (parseStartToken(qEnvironmentVariable("ULINCORE_SCHEMA_START"), &startWithFull))
 		config.startWithFull = startWithFull;
+	const QString familiarity = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY").trimmed().toLower();
+	if (familiarity == QStringLiteral("0") || familiarity == QStringLiteral("false")
+		|| familiarity == QStringLiteral("off") || familiarity == QStringLiteral("no"))
+		config.familiarityEnabled = false;
+	const QString profile = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_PROFILE").trimmed().toLower();
+	if (profile == QStringLiteral("full")) {
+		config.familiarityEnabled = true;
+		config.familiarityDiscount = 0.25;
+		config.familiarityHalfLifeTokens = 2000.0;
+		config.familiarityGrace = 0.0;
+	} else if (profile == QStringLiteral("gentle")) {
+		config.familiarityEnabled = true;
+		config.familiarityDiscount = 0.08;
+		config.familiarityHalfLifeTokens = 4000.0;
+		config.familiarityGrace = 2.0;
+	} else if (profile == QStringLiteral("moderate")) {
+		config.familiarityEnabled = true;
+		config.familiarityDiscount = 0.12;
+		config.familiarityHalfLifeTokens = 6000.0;
+		config.familiarityGrace = 1.0;
+	} else if (profile == QStringLiteral("off")) {
+		config.familiarityEnabled = false;
+	}
+	bool ok = false;
+	double numeric = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_DISCOUNT").toDouble(&ok);
+	if (ok && numeric >= 0.0)
+		config.familiarityDiscount = numeric;
+	numeric = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_HALFLIFE").toDouble(&ok);
+	if (ok && numeric > 0.0)
+		config.familiarityHalfLifeTokens = numeric;
+	numeric = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_GRACE").toDouble(&ok);
+	if (ok && numeric >= 0.0)
+		config.familiarityGrace = numeric;
+	const QString reorder = qEnvironmentVariable("ULINCORE_SCHEMA_REORDER").trimmed().toLower();
+	if (reorder == QStringLiteral("0") || reorder == QStringLiteral("false")
+		|| reorder == QStringLiteral("off") || reorder == QStringLiteral("no"))
+		config.reorderEnabled = false;
+	numeric = qEnvironmentVariable("ULINCORE_SCHEMA_EXPOSURE_RATIO").toDouble(&ok);
+	if (ok)
+		config.fixedExposureRatio = std::min(1.0, std::max(0.0, numeric));
 	Intuition::SimplifiedSchemaShape shape;
 	if (parseShapeToken(qEnvironmentVariable("ULINCORE_SCHEMA_SHAPE"), &shape))
 		config.simplifiedShape = shape;
@@ -300,6 +345,10 @@ void printSchemaStatus(const Intuition::SchemaIntuitionConfig& config)
 		writeLine(QStringLiteral("schema: L1 alternating, start=%1, shape=%2")
 			.arg(config.startWithFull ? QStringLiteral("full (FSFS...)") : QStringLiteral("simplified (SFSF...)"),
 				shapeName(config.simplifiedShape)));
+		return;
+	}
+	if (config.level == Intuition::SchemaIntuitionLevel::L2Weighted) {
+		writeLine(QStringLiteral("schema: L2 weighted (base weights + global familiarity, per metadata item)"));
 		return;
 	}
 	writeLine(QStringLiteral("schema: L0 (all full metadata)"));
@@ -323,8 +372,11 @@ void printUsage()
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --schema l1 --schema-shape keys|reference|omit [message]"));
 	writeLine(QStringLiteral("  echo \"message\" | ULin Hub.Tests.exe --chat       (one message per stdin line)"));
 	writeLine(QStringLiteral("Environment: ULINCORE_AGENT_SETTINGS, ULINCORE_AGENT_WORKSPACE, ULINCORE_AGENT_INTENTS,"));
-	writeLine(QStringLiteral("             ULINCORE_SCHEMA_LEVEL (l0/l1), ULINCORE_SCHEMA_START (full/simplified),"));
+	writeLine(QStringLiteral("             ULINCORE_SCHEMA_LEVEL (l0/l1/l2), ULINCORE_SCHEMA_START (full/simplified),"));
 	writeLine(QStringLiteral("             ULINCORE_SCHEMA_SHAPE (skeleton/keys/reference/omit),"));
+	writeLine(QStringLiteral("             ULINCORE_SCHEMA_FAMILIARITY (1/0, pause global familiarity),"));
+	writeLine(QStringLiteral("             ULINCORE_SCHEMA_FAMILIARITY_PROFILE (full/gentle/moderate/off),"));
+	writeLine(QStringLiteral("             ULINCORE_SCHEMA_REORDER (1/0), ULINCORE_SCHEMA_EXPOSURE_RATIO (0..1),"));
 	writeLine(QStringLiteral("             ULINCORE_AGENT_MODEL"));
 }
 

@@ -197,21 +197,15 @@ const QList<BehaviorSuite>& behaviorSuites()
 		},
 		{
 			QStringLiteral("schema"),
-			QStringLiteral("工具 Schema 实验（L0/L1）"),
-		QStringLiteral("展示方案只读生成、默认 L1 按位置交替并指向最近完整定义、L0 全量保持完整"),
+			QStringLiteral("Schema 直觉与协议编码"),
+		QStringLiteral("按 intent-元数据逐项暴露、权重与直觉顺序由 SchemaIntuition 生成，协议据此编码"),
 			QStringLiteral("TestSchemaDisplay"),
 			{
-		{ QStringLiteral("planL0KeepsEveryToolFull"), QStringLiteral("L0：所有适用工具保持完整元数据") },
-				{ QStringLiteral("planL1AlternatesByPosition"), QStringLiteral("L1：按位置交替完整/简版（从完整开始）") },
-				{ QStringLiteral("planL1CanStartSimplifiedAndHandlesSingleTool"), QStringLiteral("L1：从简版开始与单工具保留完整") },
-				{ QStringLiteral("planL1PrefersNearestPreviousFullOnTie"), QStringLiteral("L1：最近完整参照，等距优先前一份") },
-				{ QStringLiteral("planSkipsToolsWithDedicatedMetadata"), QStringLiteral("自带元数据的专用 Schema 不参与交替") },
-				{ QStringLiteral("planReferencesUseWireNames"), QStringLiteral("参照文字使用实际发送的 wire name") },
-				{ QStringLiteral("encodeL0MatchesLegacyAndIgnoresPlanForNonGeneration"), QStringLiteral("L0 与原请求一致，Chat/Filler 忽略方案") },
-				{ QStringLiteral("encodeL1StripsOnlyMetadataDescriptions"), QStringLiteral("L1 简版只省字段说明，结构约束保留") },
-				{ QStringLiteral("encodeL1LeavesBusinessParametersUnchanged"), QStringLiteral("L1 不改业务参数、stepId 与专用 Schema") },
-				{ QStringLiteral("kernelGenerationRequestCarriesL1Plan"), QStringLiteral("生成期真实请求携带 L1 方案并正确编码") },
-		{ QStringLiteral("kernelDefaultsToL1AndChatIgnoresSchemaDetail"), QStringLiteral("默认 L1 交错；普通 Chat 携带标记但不套用生成期详略") },
+				{ QStringLiteral("l0AllMetadataItemsExposed"), QStringLiteral("L0：所有元数据项完整暴露") },
+				{ QStringLiteral("l1BaselineAlternatesWholeTools"), QStringLiteral("L1：整体工具交错基线") },
+				{ QStringLiteral("l1SkipsDedicatedMetadata"), QStringLiteral("专用 Schema 不参与交错") },
+				{ QStringLiteral("encodeHonorsPerItemExposuresAndTags"), QStringLiteral("协议按逐项标记编码，标签单独暴露") },
+				{ QStringLiteral("kernelWeightedRequestCarriesMarksAndOrder"), QStringLiteral("默认加权请求携带逐项标记和顺序") },
 			}
 		},
 	};
