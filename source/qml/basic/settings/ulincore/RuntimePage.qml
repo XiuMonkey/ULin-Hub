@@ -1,4 +1,4 @@
-// ULin Core · 运行时：系统提示词、工作目录、工具线程、最大步数、写文件开关。
+// ULin Core · 高级：运行参数与 Schema 直觉设置。
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQml
@@ -134,6 +134,80 @@ Item {
                     target: allowWritesBox
                     property: "checked"
                     value: page.cfg.allowWrites
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Theme.color.border
+            }
+
+            Text {
+                text: qsTrId("ulincore_schema_intuition_title")
+                color: Theme.color.textPrimary
+                font.family: Theme.font.uiFamily
+                font.pixelSize: Theme.font.body
+            }
+
+            Column {
+                width: parent.width
+                spacing: 4
+
+                Row {
+                    width: parent.width
+                    spacing: 8
+
+                    Text {
+                        text: qsTrId("ulincore_familiarity_strength")
+                        color: Theme.color.textSecondary
+                        font.family: Theme.font.uiFamily
+                        font.pixelSize: Theme.font.caption
+                    }
+
+                    Text {
+                        text: Number(page.cfg.familiarityStrength).toFixed(2)
+                        color: Theme.color.textPrimary
+                        font.family: Theme.font.uiFamily
+                        font.pixelSize: Theme.font.caption
+                    }
+                }
+
+                Slider {
+                    id: familiaritySlider
+                    width: parent.width
+                    from: 0
+                    to: 1
+                    stepSize: 0.01
+                    snapMode: Slider.SnapAlways
+                    onMoved: page.cfg.familiarityStrength = value
+
+                    Binding {
+                        target: familiaritySlider
+                        property: "value"
+                        value: page.cfg.familiarityStrength
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    text: qsTrId("ulincore_familiarity_strength_hint")
+                    wrapMode: Text.WordWrap
+                    color: Theme.color.textSecondary
+                    font.family: Theme.font.uiFamily
+                    font.pixelSize: Theme.font.caption
+                }
+            }
+
+            UlinCoreCheckBox {
+                id: reorderIntentsBox
+                text: qsTrId("ulincore_intent_reordering")
+                onToggled: page.cfg.intentReordering = checked
+
+                Binding {
+                    target: reorderIntentsBox
+                    property: "checked"
+                    value: page.cfg.intentReordering
                 }
             }
         }

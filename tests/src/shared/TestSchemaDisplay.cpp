@@ -111,10 +111,10 @@ public:
 };
 }
 
-void TestSchemaDisplay::l0AllMetadataItemsExposed()
+void TestSchemaDisplay::fullMetadataItemsExposed()
 {
 	Intuition::SchemaIntuitionConfig config;
-	config.level = Intuition::SchemaIntuitionLevel::L0Full;
+	config.mode = Intuition::SchemaIntuitionMode::Full;
 	const QJsonArray tools = makeTools(5);
 	Intuition::UlinCoreSchemaIntuition intuition;
 	QString error;
@@ -129,10 +129,10 @@ void TestSchemaDisplay::l0AllMetadataItemsExposed()
 		QCOMPARE(ratio, 1.0);
 }
 
-void TestSchemaDisplay::l1BaselineAlternatesWholeTools()
+void TestSchemaDisplay::alternatingModeAlternatesWholeTools()
 {
 	Intuition::SchemaIntuitionConfig config;
-	config.level = Intuition::SchemaIntuitionLevel::L1Alternating;
+	config.mode = Intuition::SchemaIntuitionMode::Alternating;
 	const QJsonArray tools = makeTools(4);
 	const Intuition::SchemaIntuitionMarks marks = marksFor(tools, config);
 	const QStringList names = rawToolNames(tools);
@@ -149,7 +149,7 @@ void TestSchemaDisplay::l1BaselineAlternatesWholeTools()
 	}
 }
 
-void TestSchemaDisplay::l1SkipsDedicatedMetadata()
+void TestSchemaDisplay::alternatingModeSkipsDedicatedMetadata()
 {
 	const QJsonObject dedicatedMeta{
 		{ metaKey(), QJsonObject{{ QStringLiteral("type"), QStringLiteral("object") }} }
@@ -160,7 +160,7 @@ void TestSchemaDisplay::l1SkipsDedicatedMetadata()
 	tools.append(makeTool(QStringLiteral("beta")));
 	tools.append(makeTool(QStringLiteral("gamma")));
 	Intuition::SchemaIntuitionConfig config;
-	config.level = Intuition::SchemaIntuitionLevel::L1Alternating;
+	config.mode = Intuition::SchemaIntuitionMode::Alternating;
 	const Intuition::SchemaIntuitionMarks marks = marksFor(tools, config);
 	QVERIFY(marks.value(QStringLiteral("dedicated")).metadata.isEmpty());
 	QVERIFY(!marks.value(QStringLiteral("dedicated")).expose || marks.size() == 4);
@@ -215,7 +215,7 @@ void TestSchemaDisplay::kernelWeightedRequestCarriesMarksAndOrder()
 	UlinCoreKernel kernel;
 	kernel.setModel(model);
 	UlinCoreKernel::Options options = kernel.options();
-	options.schemaIntuition.level = Intuition::SchemaIntuitionLevel::L2Weighted;
+	options.schemaIntuition.mode = Intuition::SchemaIntuitionMode::Weighted;
 	kernel.setOptions(options);
 	kernel.run(QStringLiteral(
 		R"(/it schema_capture {} -> {tags:["save"],generationMode:"snapshot",prompt:"capture"})"));

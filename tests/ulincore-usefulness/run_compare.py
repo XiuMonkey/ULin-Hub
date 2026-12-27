@@ -9,7 +9,7 @@ Python computation; ULinCore is driven through the real generic
 
 Usage (from repository root, bundled Python is fine):
     python tests/ulincore-usefulness/run_compare.py \
-        --exe "build/tests-schema/ULin Hub.Tests.exe" \
+    --exe "build/tests/ULin Hub.Tests.exe" \
         --run-dir build/eval-runs/ulincore-usefulness-20261224/pilot
 """
 
@@ -74,6 +74,20 @@ def load_model_config(settings_path: Path) -> tuple[dict, dict]:
     public = {k: config[k] for k in ("baseUrl", "model", "temperature", "maxTokens")}
     public["settingsPath"] = str(settings_path)
     return config, public
+
+
+def schema_provenance(settings_data: dict) -> dict:
+    """One place for the effective test-console schema metadata written to manifests."""
+    weighted = bool(settings_data.get("schemaIntuitionWeightedEnabled", True))
+    mode = os.environ.get("ULINCORE_SCHEMA_MODE") or ("weighted" if weighted else "alternating")
+    return {
+        "schemaMode": mode,
+        "schemaIntuitionWeightedEnabled": weighted,
+        "familiarityStrength": settings_data.get("familiarityStrength", 1.0),
+        "intentReordering": settings_data.get("intentReordering", True),
+        "simplifiedShape": os.environ.get("ULINCORE_SCHEMA_SHAPE", "skeleton"),
+        "schemaIntuitionState": "shared" if os.environ.get("ULINCORE_SCHEMA_INTUITION_STATE") else "per-trial",
+    }
 
 
 def parse_it_command(text: str) -> tuple[str, dict, dict | None]:
@@ -301,6 +315,13 @@ class ConsoleProcess:
         env = os.environ.copy()
         env["ULINCORE_AGENT_INTENTS"] = str(intents_path)
         env["ULINCORE_AGENT_SETTINGS"] = str(settings_copy)
+        shared_intuition_state = os.environ.get("ULINCORE_SCHEMA_INTUITION_STATE")
+        schema_intuition_path = (
+            Path(shared_intuition_state)
+            if shared_intuition_state
+            else intents_path.parent / "schema-intuition.json"
+        )
+        env["ULINCORE_AGENT_SCHEMA_INTUITION"] = str(schema_intuition_path)
         env["ULINCORE_AGENT_TIMEOUT_MS"] = "300000"
         qt_bin = find_qt_bin(exe)
         if qt_bin is not None:
@@ -310,9 +331,10 @@ class ConsoleProcess:
             "--chat",
             "--workspace",
             str(workspace),
-            "--schema",
-            os.environ.get("ULINCORE_SCHEMA_LEVEL", "l1"),
         ]
+        schema_mode = os.environ.get("ULINCORE_SCHEMA_MODE")
+        if schema_mode:
+            command.extend(["--schema", schema_mode])
         self.proc = subprocess.Popen(
             command,
             cwd=str(ROOT),
@@ -575,7 +597,7 @@ def find_qt_bin(exe: Path) -> Path | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", default=str(ROOT / "build" / "tests-schema" / "ULin Hub.Tests.exe"))
+    parser.add_argument("--exe", default=str(ROOT / "build" / "tests" / "ULin Hub.Tests.exe"))
     parser.add_argument("--run-dir", default=str(ROOT / "build/eval-runs" / "ulincore-usefulness-pilot"))
     parser.add_argument("--settings", default=str(ROOT / "x64" / "Release" / "data" / "ulincore" / "settings.json"))
     parser.add_argument("--arms", default="baseline,ulincore")
@@ -599,6 +621,9 @@ def main() -> int:
     # Benchmark runs must be unlimited: real usage rarely sets a turn cap.
     settings_data["maxSteps"] = 0
     settings_data["maxToolFailures"] = 0
+    settings_data.setdefault("familiarityStrength", 1.0)
+    settings_data.setdefault("intentReordering", True)
+    settings_data.setdefault("schemaIntuitionWeightedEnabled", True)
     if args.max_tokens is not None:
         model_config["maxTokens"] = args.max_tokens
         public_model["maxTokens"] = args.max_tokens
@@ -624,15 +649,7 @@ def main() -> int:
             "read_file", "write_file", "list_dir", "search_text", "run_python"
         ]},
         "ulincore": {"kind": "generic test-console --chat, SchemaIntuition alternate/weighted mode",
-                     "schemaLevel": os.environ.get("ULINCORE_SCHEMA_LEVEL", "l1"),
-                     "familiarity": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY", "1"),
-                     "familiarityProfile": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_PROFILE", ""),
-                     "familiarityDiscount": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_DISCOUNT", ""),
-                     "familiarityHalfLife": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_HALFLIFE", ""),
-                     "familiarityGrace": os.environ.get("ULINCORE_SCHEMA_FAMILIARITY_GRACE", ""),
-                     "reorder": os.environ.get("ULINCORE_SCHEMA_REORDER", "1"),
-                     "fixedExposureRatio": os.environ.get("ULINCORE_SCHEMA_EXPOSURE_RATIO", ""),
-                     "simplifiedShape": os.environ.get("ULINCORE_SCHEMA_SHAPE", "skeleton"),
+                     **schema_provenance(settings_data),
                      "entry": str(exe)},
         "workspacePolicy": "separate fresh workspace per trial/arm; same fixture files per variant",
         "sentinel": "A3/A4/A5 destinations contain a sentinel and must remain byte-identical",

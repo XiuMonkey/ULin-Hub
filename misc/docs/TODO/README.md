@@ -27,4 +27,4 @@
 | [中期 · 复用与维护](ULINCORE-MEDIUM-TERM-TODO.zh-CN.md#演化元数据) | 复用变量填充方法、编译 Chain、提取通用方法，研究[关联、路径与意图桥的用进废退](ULINCORE-MEDIUM-TERM-TODO.zh-CN.md#intent-的用进废退)。 |
 | [长期 · 实践与学习](ULINCORE-LONG-TERM-TODO.zh-CN.md) | 验证长期推理收益、特化操作环境、自主行为主体和履行经验训练。 |
 
-各项进度在对应计划的复选框中维护。[设计哲学](../ULINCORE-DESIGN-PHILOSOPHY.zh-CN.md) · [架构与使用指南](../ULINCORE-GUIDE.zh-CN.md) · [实测复核](../ULINCORE-EVAL-AUDIT-20261220.zh-CN.md)
+各项进度在对应计划的复选框中维护。[设计哲学](../ULINCORE-DESIGN-PHILOSOPHY.zh-CN.md) · [架构与使用指南](../ULINCORE-GUIDE.zh-CN.md) · [实测复核](../Experiment/ULINCORE-EVAL-AUDIT-20261220.zh-CN.md)

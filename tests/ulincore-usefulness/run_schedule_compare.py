@@ -247,7 +247,7 @@ def build_summary(all_results: list[dict], run_dir: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", default=str(ROOT / "build" / "tests-expanded" / "ULin Hub.Tests.exe"))
+    parser.add_argument("--exe", default=str(ROOT / "build" / "tests" / "ULin Hub.Tests.exe"))
     parser.add_argument("--run-dir", default=str(ROOT / "build/eval-runs" / "ulincore-schedule-compare"))
     parser.add_argument("--settings", default=str(ROOT / "x64" / "Release" / "data" / "ulincore" / "settings.json"))
     parser.add_argument("--arms", default="baseline,ulincore")
@@ -288,6 +288,7 @@ def main() -> int:
         "limits": {"maxSteps": 0, "maxToolFailures": 0},
         "baseline": {"kind": "plain OpenAI tool-calling ReAct loop; reusable Python script"},
         "ulincore": {"kind": "generic test-console --chat; rawGen builtin.js Intent"},
+        "schema": wc.schema_provenance(settings_data),
         "workspacePolicy": "separate fresh workspace per trial/arm",
         "c0": "authoring only; no current answer is required",
     }

@@ -2,6 +2,7 @@
 
 #include "common/agent/ulincore/intent/resolve/Binding.h"
 #include "common/agent/ulincore/intent/resolve/IntentPlanner.h"
+#include "common/agent/ulincore/intent/runner/RunnerSupport.h"
 
 #include <QSet>
 #include <QStringList>
@@ -41,45 +42,9 @@ bool applyStepConstants(const ChainStep& step, UlinCoreScope* scope, QString* er
 	return true;
 }
 
-QJsonValue stepResultValue(const UlinCoreScope& scope, const QString& stepId,
-	const QString& sourcePath, QString* error)
-{
-	const QString path = sourcePath.trimmed();
-	if (!path.isEmpty()) {
-		const QString fullPath = path.startsWith(QStringLiteral("steps."))
-			? path
-			: QStringLiteral("steps.") + stepId + QLatin1Char('.') + path;
-		QString localError;
-		const QJsonValue value = scope.resolve(fullPath, &localError);
-		if (localError.isEmpty() && !value.isUndefined())
-			return value;
-		*error = localError.isEmpty()
-			? QStringLiteral("step result path not found: %1").arg(fullPath)
-			: localError;
-		return QJsonValue(QJsonValue::Undefined);
-	}
-	QString localError;
-	// 默认值按结果的主值口径：JS/原生结果统一在 data.value；read_file 在
-	// data.text；没有主值字段的工具才退回可读的 content。需要对象中的某个
-	// 字段时必须写 source.path，不能把整份结果或状态文本当成字段值。
-	QJsonValue value = scope.resolve(QStringLiteral("steps.") + stepId + QStringLiteral(".data.value"), &localError);
-	if (localError.isEmpty() && !value.isUndefined())
-		return value;
-	localError.clear();
-	value = scope.resolve(QStringLiteral("steps.") + stepId + QStringLiteral(".data.text"), &localError);
-	if (localError.isEmpty() && !value.isUndefined())
-		return value;
-	localError.clear();
-	value = scope.resolve(QStringLiteral("steps.") + stepId + QStringLiteral(".content"), &localError);
-	if (localError.isEmpty() && !value.isUndefined())
-		return value;
-	*error = localError.isEmpty() ? QStringLiteral("step result has no text/content: %1").arg(stepId) : localError;
-	return QJsonValue(QJsonValue::Undefined);
-}
-
 bool applyStepVariables(const ChainStep& step, const QJsonObject& bound,
 	const QJsonObject& prefilled, const UlinCoreIntentRunner::VariableFiller& filler,
-	UlinCoreScope* scope, QJsonArray* fillRequests, QString* error)
+	UlinCoreScope* scope, QString* error)
 {
 	const QJsonArray variables = step.metadata.value(QStringLiteral("defVar")).toArray();
 	for (const QJsonValue& value : variables) {
@@ -95,66 +60,50 @@ bool applyStepVariables(const ChainStep& step, const QJsonObject& bound,
 		}
 
 		QJsonValue variableValue;
-		QString resolveError;
 		if (item.contains(QStringLiteral("value"))) {
 			variableValue = item.value(QStringLiteral("value"));
+		} else if (prefilled.contains(name)) {
+			variableValue = prefilled.value(name);
+		} else if (bound.contains(name)) {
+			variableValue = bound.value(name);
 		} else {
 			const QJsonObject source = item.value(QStringLiteral("source")).toObject();
-			const QString stepId = source.value(QStringLiteral("stepId")).toString();
-			const QString sourcePath = source.value(QStringLiteral("path")).toString();
-			const bool currentStep = step.intent != QStringLiteral("null")
-				&& (stepId.isEmpty() || stepId == step.id)
-				&& scope->steps.contains(step.id);
-			if (currentStep) {
-				variableValue = stepResultValue(*scope, step.id, sourcePath, &resolveError);
-				if (!resolveError.isEmpty()) {
-					*error = QStringLiteral("unresolved variable %1: %2").arg(name, resolveError);
-					return false;
-				}
-			} else if (!stepId.isEmpty() && scope->steps.contains(stepId)) {
-				variableValue = stepResultValue(*scope, stepId, sourcePath, &resolveError);
-				if (!resolveError.isEmpty()) {
-					*error = QStringLiteral("unresolved variable %1: %2").arg(name, resolveError);
-					return false;
-				}
-			} else if (prefilled.contains(name)) {
-				variableValue = prefilled.value(name);
-			} else if (bound.contains(name)) {
-				variableValue = bound.value(name);
-			} else if (source.value(QStringLiteral("kind")).toString() == QStringLiteral("reasoning")) {
-				QJsonObject request{
-					{ QStringLiteral("name"), name },
-					{ QStringLiteral("type"), item.value(QStringLiteral("type")) },
-					{ QStringLiteral("description"), item.value(QStringLiteral("description")) },
-					{ QStringLiteral("step"), step.id }
-				};
-				if (filler) {
-					QJsonObject context{
-						{ QStringLiteral("inputs"), scope->inputs },
-						{ QStringLiteral("constants"), scope->constants },
-						{ QStringLiteral("variables"), scope->variables },
-						{ QStringLiteral("steps"), scope->steps }
-					};
-					QJsonValue filled;
-					QString fillError;
-					if (!filler(request, context, &filled, &fillError)) {
-						*error = fillError.isEmpty()
-							? QStringLiteral("could not fill variable %1").arg(name)
-							: fillError;
-						return false;
-					}
-					variableValue = filled;
-				} else {
-					fillRequests->append(request);
-					variableValue = QString();
-				}
-			} else {
-				*error = stepId.isEmpty()
-					? QStringLiteral("unresolved variable: %1; put source on the producing step or supply it").arg(name)
-					: QStringLiteral("unresolved variable: %1; re-execute source step %2 to produce it")
-						.arg(name, stepId);
+			QString sourceError;
+			const QJsonObject normalizedSource = RunnerSupport::normalizedVariableSource(source,
+				step.id, step.intent, &sourceError);
+			if (normalizedSource.isEmpty()) {
+				*error = QStringLiteral("unresolved variable %1: %2").arg(name, sourceError);
 				return false;
 			}
+			if (normalizedSource.value(QStringLiteral("kind")).toString() == QStringLiteral("step")) {
+				const QString sourceStep = normalizedSource.value(QStringLiteral("stepId")).toString();
+				if (!scope->steps.contains(sourceStep)) {
+					*error = QStringLiteral("unresolved variable %1: source step %2 is not available")
+						.arg(name, sourceStep);
+					return false;
+				}
+			}
+			if (!filler) {
+				*error = QStringLiteral("unresolved variable %1: no variable filler is available").arg(name);
+				return false;
+			}
+			const QJsonObject request = RunnerSupport::variableFillRequest(name, item.value(QStringLiteral("type")),
+				item.value(QStringLiteral("description")), step.id, normalizedSource);
+			const QJsonObject context{
+				{ QStringLiteral("inputs"), scope->inputs },
+				{ QStringLiteral("constants"), scope->constants },
+				{ QStringLiteral("variables"), scope->variables },
+				{ QStringLiteral("steps"), scope->steps }
+			};
+			QJsonValue filled;
+			QString fillError;
+			if (!filler(request, context, &filled, &fillError)) {
+				*error = fillError.isEmpty()
+					? QStringLiteral("could not fill variable %1").arg(name)
+					: fillError;
+				return false;
+			}
+			variableValue = filled;
 		}
 		scope->variables.insert(name, variableValue);
 	}
@@ -242,7 +191,6 @@ IntentResult UlinCoreIntentRunner::fulfil(const QJsonObject& arguments, const Ex
 
 	UlinCoreScope scope;
 	scope.inputs = bound;
-	QJsonArray fillRequests;
 	// defineOnly 定义步骤在重放时只登记到本次链调用的局部表，不保存、不执行；
 	// 后续同名步骤优先使用这里的原始内联定义。
 	QHash<QString, Intent> localDefinitions;
@@ -423,7 +371,7 @@ IntentResult UlinCoreIntentRunner::fulfil(const QJsonObject& arguments, const Ex
 				QJsonObject stepResult = defined.toJson();
 				stepResult.insert(QStringLiteral("content"), defined.content);
 				scope.steps.insert(step.id, stepResult);
-				if (!applyStepVariables(step, bound, context.variables, m_fillVariable, &scope, &fillRequests, &definitionError)) {
+				if (!applyStepVariables(step, bound, context.variables, m_fillVariable, &scope, &definitionError)) {
 					--g_executorDepth;
 					return IntentResult::failure(definitionError);
 				}
@@ -433,7 +381,7 @@ IntentResult UlinCoreIntentRunner::fulfil(const QJsonObject& arguments, const Ex
 			}
 
 			if (reviewStep) {
-				if (!applyStepVariables(step, bound, context.variables, m_fillVariable, &scope, &fillRequests, &definitionError)) {
+				if (!applyStepVariables(step, bound, context.variables, m_fillVariable, &scope, &definitionError)) {
 					--g_executorDepth;
 					return IntentResult::failure(definitionError);
 				}
@@ -492,7 +440,7 @@ IntentResult UlinCoreIntentRunner::fulfil(const QJsonObject& arguments, const Ex
 			QJsonObject stepResult = result.toJson();
 			stepResult.insert(QStringLiteral("content"), result.content);
 			scope.steps.insert(step.id, stepResult);
-			if (!applyStepVariables(step, bound, context.variables, m_fillVariable, &scope, &fillRequests, &definitionError)) {
+			if (!applyStepVariables(step, bound, context.variables, m_fillVariable, &scope, &definitionError)) {
 				--g_executorDepth;
 				return IntentResult::failure(definitionError);
 			}
@@ -507,12 +455,6 @@ IntentResult UlinCoreIntentRunner::fulfil(const QJsonObject& arguments, const Ex
 
 	if (!hasLast)
 		return IntentResult::failure(QStringLiteral("intent %1 has no executable steps").arg(m_intent.name));
-	if (!fillRequests.isEmpty()) {
-		last.data.insert(QStringLiteral("_fillRequests"), fillRequests);
-		last.data.insert(QStringLiteral("_fillEvidence"), scope.steps);
-		last.data.insert(QStringLiteral("_fillConstants"), scope.constants);
-		last.data.insert(QStringLiteral("_fillVariables"), scope.variables);
-	}
 	if (!jumpEvidence.isEmpty())
 		last.data.insert(QStringLiteral("_onFalseEvidence"), jumpEvidence);
 	return last;

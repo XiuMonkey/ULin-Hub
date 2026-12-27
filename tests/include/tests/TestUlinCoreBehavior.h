@@ -25,7 +25,9 @@ private slots:
 	void onFalseJumpsBetweenBranches();
 	void workingCallCannotCarryOnFalse();
 	void fillerReasoningValue();
+	void liveReasoningVariableUsesFiller();
 	void ruleDependentGenerationReuse();
+	void duplicateGeneratedDefVarReturnedAsToolError();
 	void rawGenAuthoringSave();
 	void invalidDefinitionRejected();
 	void toolFailureLimitIsConfigurable();

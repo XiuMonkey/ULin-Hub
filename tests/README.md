@@ -57,7 +57,7 @@ pwsh -File misc/CI/run-tests.ps1 -Console          # 配置 + 编译 + 启动 C+
 .\build\tests\ULin Hub.Tests.exe --suite schema
 .\build\tests\ULin Hub.Tests.exe --suite schema kernelGenerationRequestCarriesL1Plan
 .\build\tests\ULin Hub.Tests.exe --chat
-.\build\tests\ULin Hub.Tests.exe --chat --workspace build\agent-workspace --schema l1 --start simplified
+.\build\tests\ULin Hub.Tests.exe --chat --workspace build\agent-workspace --schema alternating --start simplified
 echo "读一下 flag.txt，然后告诉我内容" | .\build\tests\ULin Hub.Tests.exe --chat
 .\build\tests\ULin Hub.Tests.exe --unit TestTerminalVt
 ```
@@ -72,7 +72,7 @@ rawGen、非法定义和取消。`3` 对应 `TestPluginMarketBehavior`：真实
 `PluginMarketController` / `PluginMarketClient` / `DshApiClient` 对接本机
 `QTcpServer` 模拟的 `/dsh-market/*` 服务，覆盖加载列表、安装、重启加载、构建脚本
 批准重试、安装失败、升级/卸载和 pnpm store 自愈。`4` 对应 `TestSchemaDisplay`：
-离线核对 L0/L1 展示方案、实际编码后的公共元数据简版、默认路径一致性，以及
+离线核对 Full/Alternating 展示方案、实际编码后的公共元数据简版、默认路径一致性，以及
 `Kernel` 生成期请求携带的展示方案；不需要启动 UI 或真实模型即可覆盖这些路径。
 
 `5` 或 `--chat` / `--agent` 是通用 Agent 对话入口，**不加入 ctest 默认列表**：
@@ -83,15 +83,15 @@ rawGen、非法定义和取消。`3` 对应 `TestPluginMarketBehavior`：真实
 仍按 Agent 自己的命令处理。控制台自身命令：
 
 ```text
-/schema [l0|l1 [full|simplified]]   查看/切换当前会话的 Schema 展示（下一条消息生效）
+/schema [full|alternating|weighted [full|simplified]]   查看/切换当前会话的 Schema 展示（下一条消息生效）
 /help                                控制台命令帮助
 /exit 或 /quit                       退出
 ```
 
-启动时也可用 `--schema l1 --start simplified`，或环境变量
-`ULINCORE_SCHEMA_LEVEL=l1`、`ULINCORE_SCHEMA_START=simplified`；
+启动时也可用 `--schema alternating --start simplified`，或环境变量
+`ULINCORE_SCHEMA_MODE=alternating`、`ULINCORE_SCHEMA_START=simplified`；
 简版形态可用 `--schema-shape skeleton|keys|reference|omit` 或环境变量
-`ULINCORE_SCHEMA_SHAPE` 选择（默认 `skeleton`，即 L1 当前的去说明完整字段骨架）。
+`ULINCORE_SCHEMA_SHAPE` 选择（默认 `skeleton`，即去说明完整字段骨架）。
 `--workspace <dir>` / `ULINCORE_AGENT_WORKSPACE` 指定工作区（默认在构建树下的
 `agent-workspace`），`ULINCORE_AGENT_SETTINGS` 指定别的设置文件，
 `ULINCORE_AGENT_INTENTS` 指定会话共享的 intents 文件，`ULINCORE_AGENT_MODEL` 覆盖模型 id，
@@ -167,7 +167,7 @@ VS 用 `LocalDebuggerEnvironment`；在命令行里直接跑 exe 时要自己把
 | TestUlinCoreFiller | Filler 只读调查、类型校验、取消预算与嵌套链填充 | 共用 |
 | TestUlinCoreBehavior | ULinCore 端到端行为：Chat、原生工具安全、链定义复用、约束、多分支、填充、生成、rawGen、非法定义、取消 | 共用 |
 | TestPluginMarketBehavior | 插件市场端到端行为：列表加载、安装、重启加载、构建脚本批准、安装失败、升级/卸载、pnpm store 自愈 | 共用 |
-| TestSchemaDisplay | 工具 Schema 展示实验：L1 默认交替简化与参照目标、L0 全量对照、协议编码与生成期请求集成 | 共用 |
+| TestSchemaDisplay | 工具 Schema 展示实验：Alternating 交错简化与参照目标、Full 全量对照、协议编码与生成期请求集成 | 共用 |
 | TestMarkdownSegmenter | `split()` 的代码围栏切分（流式未闭合围栏、多块、语言标注） | 共用 |
 | TestSessionCommands | DSH RPC 载荷形状：必填/可省键、事件归一化与去重 | 共用 |
 | TestTerminalVt | VT 字节 → 网格：SGR/光标/标题/回滚/改尺寸/键盘回写/宽字符 | 共用 |

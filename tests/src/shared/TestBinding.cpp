@@ -559,6 +559,60 @@ void TestBinding::validateIntentReferencesAcceptsPriorStep()
 	QVERIFY(error.isEmpty());
 }
 
+void TestBinding::validateIntentReferencesAllowsCurrentStepNeeds()
+{
+	// defVar 在步骤成功返回后推断；description.needs 引用产生该值的当前步骤，
+	// 应视为合法证据，而不是前序步骤引用错误。
+	Intent intent;
+	intent.name = QStringLiteral("current_step_need");
+	intent.parameters = { parameter(QStringLiteral("q")) };
+	ChainStep producer = step(QStringLiteral("writeRelease"), QStringLiteral("echo"));
+	producer.metadata = QJsonObject{
+		{ QStringLiteral("defVar"), QJsonArray{
+			QJsonObject{
+				{ QStringLiteral("name"), QStringLiteral("v") },
+				{ QStringLiteral("type"), QStringLiteral("string") },
+				{ QStringLiteral("source"), QJsonObject{{ QStringLiteral("kind"), QStringLiteral("reasoning") }} },
+				{ QStringLiteral("description"), QJsonObject{
+					{ QStringLiteral("desc"), QStringLiteral("由当前步骤写入结果推断") },
+					{ QStringLiteral("needs"), QJsonArray{
+						QStringLiteral("inputs.q"), QStringLiteral("steps.writeRelease")
+					} }
+				} }
+			}
+		} }
+	};
+	entrySteps(intent).append(producer);
+	entrySteps(intent).append(step(QStringLiteral("out"), QStringLiteral("echo"), QJsonObject{
+		{ QStringLiteral("x"), QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("variables.v") } } }
+	}));
+
+	QString error;
+	QVERIFY2(validateIntentReferences(intent, &error), qPrintable(error));
+	QVERIFY(error.isEmpty());
+
+	// null/review 步骤不会产生 steps.<id>，引用自身仍必须被拒绝。
+	Intent review;
+	review.name = QStringLiteral("review_self_need");
+	ChainStep producerReview = step(QStringLiteral("review"), QStringLiteral("null"));
+	producerReview.metadata = QJsonObject{
+		{ QStringLiteral("defVar"), QJsonArray{
+			QJsonObject{
+				{ QStringLiteral("name"), QStringLiteral("v") },
+				{ QStringLiteral("type"), QStringLiteral("string") },
+				{ QStringLiteral("source"), QJsonObject{{ QStringLiteral("kind"), QStringLiteral("reasoning") }} },
+				{ QStringLiteral("description"), QJsonObject{
+					{ QStringLiteral("desc"), QStringLiteral("无效的复核步骤自身引用") },
+					{ QStringLiteral("needs"), QJsonArray{ QStringLiteral("steps.review") } }
+				} }
+			}
+		} }
+	};
+	entrySteps(review).append(producerReview);
+	QVERIFY(!validateIntentReferences(review, &error));
+	QVERIFY2(error.contains(QStringLiteral("steps.review")), qPrintable(error));
+}
+
 void TestBinding::validateIntentReferencesRejectsUnknownInput()
 {
 	Intent intent;
@@ -835,8 +889,8 @@ void TestBinding::validateIntentReferencesFollowsJumpPaths()
 
 void TestBinding::liveDefVarUsesSourcePath()
 {
-	// 生成期 live 绑定与回放侧必须同口径：source.path 从当前步的
-	// data.value 中取单个字段，不能退化成整份结果文本。
+	// 生成期 live 与回放必须同口径：缺少样例值时通过 filler 推断，并告知
+	// source.kind=step 的源头步骤与可选字段，不能直接把步骤结果当变量值。
 	UlinCoreScope scope;
 	const QJsonObject valueObject{
 		{ QStringLiteral("document"), QStringLiteral("{\"ship\":[]}") },
@@ -867,8 +921,85 @@ void TestBinding::liveDefVarUsesSourcePath()
 	});
 	const IntentResult result = IntentResult::success(QStringLiteral("result text"), data);
 	QString error;
-	QVERIFY2(RunnerSupport::applyLiveVariables(call, result, &scope, &error), qPrintable(error));
+	QList<QJsonObject> requests;
+	const UlinCoreIntentRunner::VariableFiller filler = [&requests](const QJsonObject& request,
+		const QJsonObject& context, QJsonValue* value, QString* fillerError) {
+		requests.append(request);
+		if (request.value(QStringLiteral("name")).toString() == QStringLiteral("document")) {
+			if (!context.value(QStringLiteral("steps")).toObject().value(QStringLiteral("allocate"))
+				.toObject().value(QStringLiteral("data")).toObject()
+				.value(QStringLiteral("value")).toObject().contains(QStringLiteral("document"))) {
+				*fillerError = QStringLiteral("filler lost step evidence");
+				return false;
+			}
+			*value = QStringLiteral("{\"ship\":[]}");
+		} else if (request.value(QStringLiteral("name")).toString() == QStringLiteral("count")) {
+			*value = 3;
+		} else {
+			*fillerError = QStringLiteral("unexpected variable");
+			return false;
+		}
+		return true;
+	};
+	QVERIFY2(RunnerSupport::applyLiveVariables(call, result, &scope, filler, &error), qPrintable(error));
+	QCOMPARE(requests.size(), 2);
+	QCOMPARE(requests.at(0).value(QStringLiteral("source")).toObject().value(QStringLiteral("kind")).toString(),
+		QStringLiteral("step"));
+	QCOMPARE(requests.at(0).value(QStringLiteral("source")).toObject().value(QStringLiteral("stepId")).toString(),
+		QStringLiteral("allocate"));
+	QCOMPARE(requests.at(0).value(QStringLiteral("source")).toObject().value(QStringLiteral("path")).toString(),
+		QStringLiteral("data.value.document"));
+	QCOMPARE(requests.at(1).value(QStringLiteral("source")).toObject().value(QStringLiteral("path")).toString(),
+		QStringLiteral("data.value.count"));
 	QCOMPARE(scope.variables.value(QStringLiteral("document")).toString(), QStringLiteral("{\"ship\":[]}"));
 	QCOMPARE(scope.variables.value(QStringLiteral("count")).toInt(), 3);
 
+	// 挂在非 null 步骤上的 reasoning 变量同样不能回落到步骤 content。
+	UlinCoreScope reasoningScope;
+	reasoningScope.steps.insert(QStringLiteral("read"),
+		QJsonObject{ { QStringLiteral("content"), QStringLiteral("result text") } });
+	IntentCall reasoningCall;
+	reasoningCall.name = QStringLiteral("helper");
+	reasoningCall.stepId = QStringLiteral("read");
+	reasoningCall.metadata.insert(QStringLiteral("defVar"), QJsonArray{ QJsonObject{
+		{ QStringLiteral("name"), QStringLiteral("rationale") },
+		{ QStringLiteral("type"), QStringLiteral("string") },
+		{ QStringLiteral("description"), QStringLiteral("infer the meaning") },
+		{ QStringLiteral("source"), QJsonObject{ { QStringLiteral("kind"), QStringLiteral("reasoning") } } }
+	} });
+	QJsonObject reasoningRequest;
+	const UlinCoreIntentRunner::VariableFiller reasoningFiller = [&reasoningRequest](const QJsonObject& request,
+		const QJsonObject&, QJsonValue* value, QString*) {
+		reasoningRequest = request;
+		*value = QStringLiteral("inferred-value");
+		return true;
+	};
+	QString reasoningError;
+	QVERIFY2(RunnerSupport::applyLiveVariables(reasoningCall, result, &reasoningScope,
+		reasoningFiller, &reasoningError), qPrintable(reasoningError));
+	QCOMPARE(reasoningScope.variables.value(QStringLiteral("rationale")).toString(),
+		QStringLiteral("inferred-value"));
+	QCOMPARE(reasoningRequest.value(QStringLiteral("source")).toObject()
+		.value(QStringLiteral("kind")).toString(), QStringLiteral("reasoning"));
+	QCOMPARE(reasoningRequest.value(QStringLiteral("step")).toString(), QStringLiteral("read"));
+
+	// 生成期样例 value 自身可以写 $ref；live 使用前必须按当前 scope 解析，不能把引用对象直接当值。
+	UlinCoreScope sampleScope;
+	sampleScope.inputs = QJsonObject{ { QStringLiteral("text"), QStringLiteral("RESOLVED") } };
+	IntentCall sampleCall;
+	sampleCall.name = QStringLiteral("helper");
+	sampleCall.stepId = QStringLiteral("render");
+	sampleCall.metadata.insert(QStringLiteral("defVar"), QJsonArray{ QJsonObject{
+		{ QStringLiteral("name"), QStringLiteral("writtenText") },
+		{ QStringLiteral("type"), QStringLiteral("string") },
+		{ QStringLiteral("description"), QStringLiteral("copy text") },
+		{ QStringLiteral("source"), QJsonObject{ { QStringLiteral("kind"), QStringLiteral("step") } } },
+		{ QStringLiteral("value"), QJsonObject{ { QStringLiteral("$ref"), QStringLiteral("inputs.text") } } }
+	} });
+	QString sampleError;
+	QVERIFY2(RunnerSupport::applyLiveVariables(sampleCall, result, &sampleScope,
+		UlinCoreIntentRunner::VariableFiller{}, &sampleError),
+		qPrintable(sampleError));
+	QCOMPARE(sampleScope.variables.value(QStringLiteral("writtenText")).toString(),
+		QStringLiteral("RESOLVED"));
 }

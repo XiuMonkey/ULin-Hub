@@ -19,7 +19,7 @@ QString intentNameFromWire(const QString& wireName);
 
 // 为未自带 __ulincore_meta 的普通工具注入可选的 stepId 和元数据。
 // schemaIntuition 是按 intent 名关联的独立直觉标记：expose=false 的工具不发给模型，
-// fullMetadata=false 的标记在生成期使用简版。空标记表等价于全部暴露且完整（L0）。
+// fullMetadata=false 的标记在生成期使用简版。空标记表等价于全部暴露且完整。
 QJsonArray encodeToolSchemas(const QJsonArray& tools, bool fullMetadata = true,
 	const Intuition::SchemaIntuitionMarks& schemaIntuition = Intuition::SchemaIntuitionMarks(),
 	Intuition::SimplifiedSchemaShape simplifiedShape =

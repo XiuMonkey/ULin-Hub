@@ -27,6 +27,7 @@ from run_compare import (
     assistant_text,
     compact,
     make_workspace,
+    schema_provenance,
 )
 
 
@@ -166,7 +167,7 @@ def display_score(row: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", default=str(ROOT / "build" / "tests-schema" / "ULin Hub.Tests.exe"))
+    parser.add_argument("--exe", default=str(ROOT / "build" / "tests" / "ULin Hub.Tests.exe"))
     parser.add_argument("--run-dir", default=str(ROOT / "build/eval-runs" / "ulincore-gate-compare"))
     parser.add_argument("--settings", default=str(ROOT / "x64" / "Release" / "data" / "ulincore" / "settings.json"))
     parser.add_argument("--arms", default="baseline,ulincore")
@@ -216,9 +217,7 @@ def main() -> int:
                 "model": public_model,
                 "limits": {"maxSteps": 0, "maxToolFailures": 0},
                 "baseline": "plain OpenAI tool-calling ReAct loop",
-                "ulincore": "generic --chat console, SchemaIntuition mode="
-                            + os.environ.get("ULINCORE_SCHEMA_LEVEL", "l1") + ", "
-                            "simplifiedShape=" + os.environ.get("ULINCORE_SCHEMA_SHAPE", "skeleton"),
+                "ulincore": {"kind": "generic --chat console", **schema_provenance(raw_settings)},
                 "policy": POLICY,
             },
             ensure_ascii=False, indent=2,

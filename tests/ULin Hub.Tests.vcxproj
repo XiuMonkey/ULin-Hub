@@ -73,7 +73,7 @@
 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
-      <PreprocessorDefinitions>QT_NO_DEPRECATED_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>QT_NO_DEPRECATED_WARNINGS;ULINCORE_TEST_SCHEMA_VARIANTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <!-- 被测代码的头文件根 + 测试类头；Qt 私有头目录与主工程写法一致
            （ExtensionLoader 用 <QtCore/private/qzipreader_p.h>，只有这里能取到）。 -->
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include\tests;$(MSBuildThisFileDirectory)..\source\include\shared;$(MSBuildThisFileDirectory)..\source\include\windows-64;$(MSBuildThisFileDirectory)..\source\3rdparty\libvterm\include;D:\Qt\6.11.2\msvc2022_64\include\QtCore\6.11.2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
@@ -94,7 +94,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
-      <PreprocessorDefinitions>QT_NO_DEPRECATED_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>QT_NO_DEPRECATED_WARNINGS;ULINCORE_TEST_SCHEMA_VARIANTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <!-- 被测代码的头文件根 + 测试类头；Qt 私有头目录与主工程写法一致
            （ExtensionLoader 用 <QtCore/private/qzipreader_p.h>，只有这里能取到）。 -->
       <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)include\tests;$(MSBuildThisFileDirectory)..\source\include\shared;$(MSBuildThisFileDirectory)..\source\include\windows-64;$(MSBuildThisFileDirectory)..\source\3rdparty\libvterm\include;D:\Qt\6.11.2\msvc2022_64\include\QtCore\6.11.2;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>

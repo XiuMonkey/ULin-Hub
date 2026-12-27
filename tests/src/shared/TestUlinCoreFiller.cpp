@@ -147,6 +147,41 @@ void TestUlinCoreFiller::investigateAndFill()
 	QCOMPARE(item["properties"].toObject()["value"].toObject()["type"].toString(), "string");
 }
 
+void TestUlinCoreFiller::reasoningOnNonNullStepUsesFiller()
+{
+	Scenario s;
+	QFile file(s.workspace.filePath("note.txt"));
+	QVERIFY(file.open(QIODevice::WriteOnly));
+	file.write("RAW-STEP-CONTENT");
+	file.close();
+	s.kernel.intents().add(Intent::fromJson(QJsonDocument::fromJson(R"({
+		"name":"report_read",
+		"parameters":[{"name":"path","type":"string"}],
+		"chain":[[
+			{"id":"read","intent":"read_file",
+			 "arguments":{"path":{"$ref":"inputs.path"}},
+			 "metadata":{"caller":"chain","defVar":[
+				{"name":"derived","type":"string",
+				 "description":"Infer the meaningful text from the source step result.",
+				 "source":{"kind":"reasoning"}}
+			 ]}},
+			{"id":"show","intent":"output","metadata":{"caller":"chain"},
+			 "arguments":{"template":["derived=",{"$ref":"variables.derived"}]}}
+		]]
+	})").object()));
+	s.script->responses = { {submit("INFERRED-FROM-EVIDENCE", "derived")} };
+	const TurnResult result = s.run(QStringLiteral(R"(/it report_read {path:"note.txt"})"));
+	QVERIFY2(result.ok, qPrintable(result.error));
+
+	// reasoning 变量挂在非 null 的 read 步骤上，也不能被回退成 steps.read 的结果文本。
+	QCOMPARE(result.finalText, QStringLiteral("derived=INFERRED-FROM-EVIDENCE"));
+	QCOMPARE(s.script->requests.size(), 1);
+	const ModelRequest& fill = s.script->requests.first();
+	QVERIFY(fill.systemPrompt.contains(QStringLiteral("\"kind\":\"reasoning\"")));
+	QVERIFY(fill.systemPrompt.contains(QStringLiteral("\"step\":\"read\"")));
+	QVERIFY(fill.systemPrompt.contains(QStringLiteral("RAW-STEP-CONTENT")));
+}
+
 void TestUlinCoreFiller::rejectUnauthorizedCalls()
 {
 	Scenario s;

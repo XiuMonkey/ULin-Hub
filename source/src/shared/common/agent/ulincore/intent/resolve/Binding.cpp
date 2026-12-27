@@ -757,8 +757,9 @@ bool validateIntentReferences(const Intent& intent, QString* error)
 				return false;
 			}
 
-			// defVar 的声明与 source/description 引用按进入本步时可见的步骤/常量/变量校验；
-			// 声明成功后变量才进入成功路径的作用域。
+			// defVar 的声明与 source/description 引用默认按进入本步时可见的步骤/常量/变量校验；
+			// 当前非 review 步骤的结果会在成功后先进入 steps.*，因此允许 source 和
+			// description.needs 引用当前步骤自身。声明成功后变量才进入成功路径的作用域。
 			for (const QJsonValue& value : step.metadata.value(QStringLiteral("defVar")).toArray()) {
 				const QJsonObject item = value.toObject();
 				const QString name = item.value(QStringLiteral("name")).toString().trimmed();
@@ -848,7 +849,8 @@ bool validateIntentReferences(const Intent& intent, QString* error)
 						else if (root == QStringLiteral("variables"))
 							exists = env.variables.contains(memberRoot);
 						else if (root == QStringLiteral("steps"))
-							exists = env.steps.contains(memberRoot) && !env.skipped.contains(memberRoot);
+							exists = (env.steps.contains(memberRoot) && !env.skipped.contains(memberRoot))
+								|| (memberRoot == step.id && !isReviewStep(step.intent, step.metadata));
 						if (!need.isString() || !exists) {
 							setError(error, QStringLiteral("%1: defVar %2 description.needs has invalid path: %3%4")
 								.arg(stepLabel, name, path,

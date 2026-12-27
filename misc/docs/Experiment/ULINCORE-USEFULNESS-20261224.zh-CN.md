@@ -17,7 +17,7 @@
 
 ## 实验设计
 
-对照运行器在 [ulincore-usefulness](../../tests/ulincore-usefulness/README.md)。
+对照运行器在 [ulincore-usefulness](../../../tests/ulincore-usefulness/README.md)。
 
 - 同一模型（设置中的 `deepseek-flash`）、同一 API、同一温度；
   两边都用 `--max-tokens 8192` 覆盖设置里的 4096。4096 时一次 A1 生成因
@@ -41,7 +41,7 @@
 
 ## 任务一：库存分配与门控发布（A1–A6）
 
-复用原 ULinCore 黑盒评测 [bench.py](../../tests/ulincore-eval/bench.py) 的 A 组业务规则：
+复用原 ULinCore 黑盒评测 [bench.py](../../../tests/ulincore-eval/bench.py) 的 A 组业务规则：
 五条订单按优先级/交期/编号排序，合并重复物料后乘套数，原子分配库存，
 产生 `ship/hold/left/count` JSON；只有 `permit` 全文严格等于 `OPEN` 且 `count >= minReady`
 才把结果写入 `dest`。变体含换目录、换库存、数量不足、许可不成立、坏 JSON 和恢复。
@@ -165,7 +165,7 @@ ULinCore 三个 trial 的行为差异：
 
 初测期间曾导出 13 份完整、未改写的输入与轨迹，位于 `build/eval-runs/ulincore-usefulness-20261224/dialogue-export/INDEX.md`。
 `build/eval-runs` 属于被 git 忽略的运行产物，已在工程清理时删除；导出脚本保留在
-[export_review.py](../../tests/ulincore-usefulness/export_review.py)，可在重新运行后对任意已完成 run 目录导出：
+[export_review.py](../../../tests/ulincore-usefulness/export_review.py)，可在重新运行后对任意已完成 run 目录导出：
 
 - baseline 每份包含固定系统提示、用户消息原文、按返回顺序的模型文本、
   每次工具调用的参数和结果；

@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -17,6 +18,7 @@
 
 #include <cstdio>
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -42,7 +44,7 @@ using namespace UlinCore;
 //   ULin Hub.Tests.exe --chat        从 stdin 读，每行作为一条用户消息
 //   ULin Hub.Tests.exe --chat "..."  单条消息后退出
 //   --chat --workspace <dir>         指定工作区（环境变量 ULINCORE_AGENT_WORKSPACE）
-//   --chat --schema l1 --start simplified  启动时选择 Schema 展示
+//   --chat --schema alternating --start simplified  启动时选择 Schema 展示
 // 管道输入时仍会回显 "> " + 原始行，便于保留一份可读会话日志。
 //
 // 设置与安全：
@@ -60,7 +62,7 @@ using namespace UlinCore;
 // - 每行直接调用 kernel.run(line)，在本地 QEventLoop 里等待 turnFinished；
 //   超时会调用 cancel()（默认 300s，可用 ULINCORE_AGENT_TIMEOUT_MS 调整）。
 // - /schema 改的是同一个 kernel 的 Options::schemaIntuition，下一轮请求生效，
-//   不重建会话；可用于在同一对话上下文中对手动输入的内容比较 L0/L1。
+//   不重建会话；可用于在同一对话上下文中对手动输入的内容比较 Full/Alternating。
 // - 其余以 / 开头的内容（包括 /it）都交给 Agent 自己的命令解析，不会拦截。
 //
 // 输出协议（stdout，方便 python 脚本/人工阅读）：
@@ -74,12 +76,12 @@ using namespace UlinCore;
 // 若用脚本解析，只要按这些行前缀筛选；不要把 [assistant] 的多行文本当 JSON。
 //
 // 参数解析：
-// - --workspace/-w <dir>、--schema/--level l0|l1、--start full|simplified；
+// - --workspace/-w <dir>、--schema full|alternating|weighted、--start full|simplified；
 //   其它参数 join 成单条启动消息（引号在 Windows PowerShell 直传时可能丢失，
 //   含引号的 /it 请走 stdin 管道）。
 // - 环境变量：ULINCORE_AGENT_SETTINGS / _WORKSPACE / _INTENTS / _MODEL / _TIMEOUT_MS，
-//   ULINCORE_SCHEMA_LEVEL / _START；命令行参数优先于环境变量。
-// - Schema 环境值非法时静默保持默认 L1；/schema 非法参数会打印 usage 并保持原值。
+//   ULINCORE_SCHEMA_MODE / _START；命令行参数优先于环境变量。
+// - Schema 环境值非法时静默保持默认 Weighted；/schema 非法参数会打印 usage 并保持原值。
 //
 // 实现依赖的 Kernel 信号：
 // - assistantMessage：模型每步的文本 + IntentCall（含 metadata） -> [assistant]/[tool-call]
@@ -165,6 +167,9 @@ struct AgentSettings
 	int toolThreads = 4;
 	bool allowWrites = false;
 	bool allowFullAccess = false;
+	double familiarityStrength = 1.0;
+	bool intentReordering = true;
+	bool schemaIntuitionWeightedEnabled = true;
 };
 
 bool loadSettings(const QString& path, AgentSettings* settings, QString* error)
@@ -187,6 +192,12 @@ bool loadSettings(const QString& path, AgentSettings* settings, QString* error)
 	settings->toolThreads = root.value(QStringLiteral("toolThreads")).toInt(4);
 	settings->allowWrites = root.value(QStringLiteral("allowWrites")).toBool(false);
 	settings->allowFullAccess = root.value(QStringLiteral("allowFullAccess")).toBool(false);
+	const double strength = root.value(QStringLiteral("familiarityStrength")).toDouble(settings->familiarityStrength);
+	settings->familiarityStrength = std::isfinite(strength)
+		? std::min(1.0, std::max(0.0, strength)) : 1.0;
+	settings->intentReordering = root.value(QStringLiteral("intentReordering")).toBool(settings->intentReordering);
+	settings->schemaIntuitionWeightedEnabled = root.value(QStringLiteral("schemaIntuitionWeightedEnabled"))
+		.toBool(settings->schemaIntuitionWeightedEnabled);
 	const QString selectedProvider = root.value(QStringLiteral("selectedProvider")).toString();
 	const QString selectedModel = root.value(QStringLiteral("selectedModel")).toString();
 	for (const QJsonValue& providerValue : root.value(QStringLiteral("providers")).toArray()) {
@@ -216,19 +227,19 @@ bool loadSettings(const QString& path, AgentSettings* settings, QString* error)
 	return true;
 }
 
-bool parseLevelToken(const QString& token, Intuition::SchemaIntuitionLevel* level)
+bool parseSchemaModeToken(const QString& token, Intuition::SchemaIntuitionMode* mode)
 {
 	const QString value = token.trimmed().toLower();
-	if (value == QStringLiteral("l0") || value == QStringLiteral("0") || value == QStringLiteral("full")) {
-		*level = Intuition::SchemaIntuitionLevel::L0Full;
+	if (value == QStringLiteral("full")) {
+		*mode = Intuition::SchemaIntuitionMode::Full;
 		return true;
 	}
-	if (value == QStringLiteral("l1") || value == QStringLiteral("1") || value == QStringLiteral("alternating")) {
-		*level = Intuition::SchemaIntuitionLevel::L1Alternating;
+	if (value == QStringLiteral("alternating")) {
+		*mode = Intuition::SchemaIntuitionMode::Alternating;
 		return true;
 	}
-	if (value == QStringLiteral("l2") || value == QStringLiteral("2") || value == QStringLiteral("weighted")) {
-		*level = Intuition::SchemaIntuitionLevel::L2Weighted;
+	if (value == QStringLiteral("weighted")) {
+		*mode = Intuition::SchemaIntuitionMode::Weighted;
 		return true;
 	}
 	return false;
@@ -284,55 +295,23 @@ QString shapeName(Intuition::SimplifiedSchemaShape shape)
 	}
 }
 
-Intuition::SchemaIntuitionConfig schemaFromEnvironment()
+Intuition::SchemaIntuitionConfig schemaFromTestEnvironment(const AgentSettings& settings)
 {
-	Intuition::SchemaIntuitionConfig config;
-	Intuition::SchemaIntuitionLevel level;
-	if (parseLevelToken(qEnvironmentVariable("ULINCORE_SCHEMA_LEVEL"), &level))
-		config.level = level;
+	// 测试控制台也只从一份设置生成配置；不再维护旧 profile/数值环境覆盖。
+	Intuition::SchemaIntuitionConfig config =
+		Intuition::schemaIntuitionConfigForStrength(settings.familiarityStrength);
+	config.mode = settings.schemaIntuitionWeightedEnabled
+		? Intuition::SchemaIntuitionMode::Weighted
+		: Intuition::SchemaIntuitionMode::Alternating;
+	config.reorderEnabled = settings.intentReordering;
+
+	const QString schemaMode = qEnvironmentVariable("ULINCORE_SCHEMA_MODE");
+	Intuition::SchemaIntuitionMode parsedMode;
+	if (parseSchemaModeToken(schemaMode, &parsedMode))
+		config.mode = parsedMode;
 	bool startWithFull = true;
 	if (parseStartToken(qEnvironmentVariable("ULINCORE_SCHEMA_START"), &startWithFull))
 		config.startWithFull = startWithFull;
-	const QString familiarity = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY").trimmed().toLower();
-	if (familiarity == QStringLiteral("0") || familiarity == QStringLiteral("false")
-		|| familiarity == QStringLiteral("off") || familiarity == QStringLiteral("no"))
-		config.familiarityEnabled = false;
-	const QString profile = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_PROFILE").trimmed().toLower();
-	if (profile == QStringLiteral("full")) {
-		config.familiarityEnabled = true;
-		config.familiarityDiscount = 0.25;
-		config.familiarityHalfLifeTokens = 2000.0;
-		config.familiarityGrace = 0.0;
-	} else if (profile == QStringLiteral("gentle")) {
-		config.familiarityEnabled = true;
-		config.familiarityDiscount = 0.08;
-		config.familiarityHalfLifeTokens = 4000.0;
-		config.familiarityGrace = 2.0;
-	} else if (profile == QStringLiteral("moderate")) {
-		config.familiarityEnabled = true;
-		config.familiarityDiscount = 0.12;
-		config.familiarityHalfLifeTokens = 6000.0;
-		config.familiarityGrace = 1.0;
-	} else if (profile == QStringLiteral("off")) {
-		config.familiarityEnabled = false;
-	}
-	bool ok = false;
-	double numeric = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_DISCOUNT").toDouble(&ok);
-	if (ok && numeric >= 0.0)
-		config.familiarityDiscount = numeric;
-	numeric = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_HALFLIFE").toDouble(&ok);
-	if (ok && numeric > 0.0)
-		config.familiarityHalfLifeTokens = numeric;
-	numeric = qEnvironmentVariable("ULINCORE_SCHEMA_FAMILIARITY_GRACE").toDouble(&ok);
-	if (ok && numeric >= 0.0)
-		config.familiarityGrace = numeric;
-	const QString reorder = qEnvironmentVariable("ULINCORE_SCHEMA_REORDER").trimmed().toLower();
-	if (reorder == QStringLiteral("0") || reorder == QStringLiteral("false")
-		|| reorder == QStringLiteral("off") || reorder == QStringLiteral("no"))
-		config.reorderEnabled = false;
-	numeric = qEnvironmentVariable("ULINCORE_SCHEMA_EXPOSURE_RATIO").toDouble(&ok);
-	if (ok)
-		config.fixedExposureRatio = std::min(1.0, std::max(0.0, numeric));
 	Intuition::SimplifiedSchemaShape shape;
 	if (parseShapeToken(qEnvironmentVariable("ULINCORE_SCHEMA_SHAPE"), &shape))
 		config.simplifiedShape = shape;
@@ -341,23 +320,23 @@ Intuition::SchemaIntuitionConfig schemaFromEnvironment()
 
 void printSchemaStatus(const Intuition::SchemaIntuitionConfig& config)
 {
-	if (config.level == Intuition::SchemaIntuitionLevel::L1Alternating) {
-		writeLine(QStringLiteral("schema: L1 alternating, start=%1, shape=%2")
+	if (config.mode == Intuition::SchemaIntuitionMode::Alternating) {
+		writeLine(QStringLiteral("schema: alternating, start=%1, shape=%2")
 			.arg(config.startWithFull ? QStringLiteral("full (FSFS...)") : QStringLiteral("simplified (SFSF...)"),
 				shapeName(config.simplifiedShape)));
 		return;
 	}
-	if (config.level == Intuition::SchemaIntuitionLevel::L2Weighted) {
-		writeLine(QStringLiteral("schema: L2 weighted (base weights + global familiarity, per metadata item)"));
+	if (config.mode == Intuition::SchemaIntuitionMode::Weighted) {
+		writeLine(QStringLiteral("schema: weighted (base weights + global familiarity, per metadata item)"));
 		return;
 	}
-	writeLine(QStringLiteral("schema: L0 (all full metadata)"));
+	writeLine(QStringLiteral("schema: full (all full metadata)"));
 }
 
 void printHelp()
 {
 	writeLine(QStringLiteral("Commands:"));
-	writeLine(QStringLiteral("  /schema [l0|l1 [full|simplified]]  show or switch Schema display level"));
+	writeLine(QStringLiteral("  /schema [full|alternating|weighted [full|simplified]]  show or switch Schema display mode"));
 	writeLine(QStringLiteral("  /exit, /quit                        leave the agent console"));
 	writeLine(QStringLiteral("  /help                               show this help"));
 	writeLine(QStringLiteral("Anything else is sent to the ULinCore Agent as a user message."));
@@ -368,15 +347,12 @@ void printUsage()
 	writeLine(QStringLiteral("ULinCore Agent console"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat [message]"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --workspace <dir> [message]"));
-	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --schema l1 --start simplified [message]"));
-	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --schema l1 --schema-shape keys|reference|omit [message]"));
+	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --schema alternating --start simplified [message]"));
+	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --schema alternating --schema-shape keys|reference|omit [message]"));
 	writeLine(QStringLiteral("  echo \"message\" | ULin Hub.Tests.exe --chat       (one message per stdin line)"));
 	writeLine(QStringLiteral("Environment: ULINCORE_AGENT_SETTINGS, ULINCORE_AGENT_WORKSPACE, ULINCORE_AGENT_INTENTS,"));
-	writeLine(QStringLiteral("             ULINCORE_SCHEMA_LEVEL (l0/l1/l2), ULINCORE_SCHEMA_START (full/simplified),"));
+	writeLine(QStringLiteral("             ULINCORE_SCHEMA_MODE (full/alternating/weighted), ULINCORE_SCHEMA_START (full/simplified),"));
 	writeLine(QStringLiteral("             ULINCORE_SCHEMA_SHAPE (skeleton/keys/reference/omit),"));
-	writeLine(QStringLiteral("             ULINCORE_SCHEMA_FAMILIARITY (1/0, pause global familiarity),"));
-	writeLine(QStringLiteral("             ULINCORE_SCHEMA_FAMILIARITY_PROFILE (full/gentle/moderate/off),"));
-	writeLine(QStringLiteral("             ULINCORE_SCHEMA_REORDER (1/0), ULINCORE_SCHEMA_EXPOSURE_RATIO (0..1),"));
 	writeLine(QStringLiteral("             ULINCORE_AGENT_MODEL"));
 }
 
@@ -403,6 +379,14 @@ QString defaultSettingsPath()
 		return QDir(fromEnv).absolutePath();
 	return QDir::current().filePath(QStringLiteral("x64/Release/data/ulincore/settings.json"));
 }
+
+QString defaultSchemaIntuitionPath()
+{
+	const QString fromEnv = qEnvironmentVariable("ULINCORE_AGENT_SCHEMA_INTUITION");
+	if (!fromEnv.isEmpty())
+		return QFileInfo(fromEnv).absoluteFilePath();
+	return QFileInfo(defaultIntentsPath()).absoluteDir().filePath(QStringLiteral("schema-intuition.json"));
+}
 }
 
 int runAgentConsole(const QStringList& arguments)
@@ -412,10 +396,16 @@ int runAgentConsole(const QStringList& arguments)
 		return 0;
 	}
 
+	AgentSettings settings;
+	QString error;
+	if (!loadSettings(defaultSettingsPath(), &settings, &error)) {
+		writeError(error + QLatin1Char('\n'));
+		return 2;
+	}
+
 	QString workspacePath;
 	QStringList messageParts;
-	Intuition::SchemaIntuitionConfig schemaConfig = schemaFromEnvironment();
-	bool schemaFromArgs = false;
+	Intuition::SchemaIntuitionConfig schemaConfig = schemaFromTestEnvironment(settings);
 	for (int i = 0; i < arguments.size(); ++i) {
 		const QString argument = arguments.at(i);
 		if (argument == QStringLiteral("--workspace") || argument == QStringLiteral("-w")) {
@@ -423,20 +413,20 @@ int runAgentConsole(const QStringList& arguments)
 				workspacePath = arguments.at(++i);
 			continue;
 		}
-		if (argument == QStringLiteral("--schema") || argument == QStringLiteral("--level")) {
-			Intuition::SchemaIntuitionLevel level;
-			if (i + 1 < arguments.size() && parseLevelToken(arguments.at(i + 1), &level)) {
-				schemaConfig.level = level;
-				schemaFromArgs = true;
-				++i;
+		if (argument == QStringLiteral("--schema")) {
+			Intuition::SchemaIntuitionMode parsedMode;
+			if (i + 1 >= arguments.size() || !parseSchemaModeToken(arguments.at(i + 1), &parsedMode)) {
+				writeError(QStringLiteral("usage: --schema full|alternating|weighted\n"));
+				return 2;
 			}
+			schemaConfig.mode = parsedMode;
+			++i;
 			continue;
 		}
 		if (argument == QStringLiteral("--start")) {
 			bool startWithFull = true;
 			if (i + 1 < arguments.size() && parseStartToken(arguments.at(i + 1), &startWithFull)) {
 				schemaConfig.startWithFull = startWithFull;
-				schemaFromArgs = true;
 				++i;
 			}
 			continue;
@@ -445,21 +435,13 @@ int runAgentConsole(const QStringList& arguments)
 			Intuition::SimplifiedSchemaShape shape;
 			if (i + 1 < arguments.size() && parseShapeToken(arguments.at(i + 1), &shape)) {
 				schemaConfig.simplifiedShape = shape;
-				schemaFromArgs = true;
 				++i;
 			}
 			continue;
 		}
 		messageParts.append(argument);
 	}
-	Q_UNUSED(schemaFromArgs)
 
-	AgentSettings settings;
-	QString error;
-	if (!loadSettings(defaultSettingsPath(), &settings, &error)) {
-		writeError(error + QLatin1Char('\n'));
-		return 2;
-	}
 	if (workspacePath.isEmpty())
 		workspacePath = defaultWorkspacePath();
 	workspacePath = QDir(workspacePath).absolutePath();
@@ -480,6 +462,8 @@ int runAgentConsole(const QStringList& arguments)
 	kernel.setModel(model);
 	const QString intentsPath = defaultIntentsPath();
 	kernel.setIntentsPath(intentsPath);
+	const QString schemaIntuitionPath = defaultSchemaIntuitionPath();
+	kernel.setSchemaIntuitionPath(schemaIntuitionPath);
 	UlinCoreKernel::Options options = kernel.options();
 	options.systemPrompt = settings.systemPrompt.trimmed().isEmpty()
 		? UlinCorePromptBuilder::defaultSystemPrompt()
@@ -503,6 +487,7 @@ int runAgentConsole(const QStringList& arguments)
 		.arg(settings.model, settings.baseUrl).arg(settings.temperature).arg(settings.maxTokens));
 	writeLine(QStringLiteral("workspace: %1").arg(workspacePath));
 	writeLine(QStringLiteral("intents: %1").arg(intentsPath));
+	writeLine(QStringLiteral("schema intuition: %1").arg(schemaIntuitionPath));
 	writeLine(QStringLiteral("permissions: writes=%1 fullAccess=%2 maxSteps=%3 maxToolFailures=%4")
 		.arg(settings.allowWrites ? QStringLiteral("on") : QStringLiteral("off"),
 			settings.allowFullAccess ? QStringLiteral("on") : QStringLiteral("off"))
@@ -604,16 +589,16 @@ int runAgentConsole(const QStringList& arguments)
 			const QStringList parts = command.split(QLatin1Char(' '), Qt::SkipEmptyParts);
 			Intuition::SchemaIntuitionConfig next = kernel.options().schemaIntuition;
 			if (parts.size() >= 2) {
-				Intuition::SchemaIntuitionLevel level;
-				if (!parseLevelToken(parts.at(1), &level)) {
-					writeError(QStringLiteral("usage: /schema [l0|l1 [full|simplified]]\n"));
+				Intuition::SchemaIntuitionMode parsedMode;
+				if (!parseSchemaModeToken(parts.at(1), &parsedMode)) {
+					writeError(QStringLiteral("usage: /schema [full|alternating|weighted [full|simplified]]\n"));
 					return false;
 				}
-				next.level = level;
+				next.mode = parsedMode;
 				if (parts.size() >= 3) {
 					bool startWithFull = true;
 					if (!parseStartToken(parts.at(2), &startWithFull)) {
-						writeError(QStringLiteral("usage: /schema [l0|l1 [full|simplified]]\n"));
+						writeError(QStringLiteral("usage: /schema [full|alternating|weighted [full|simplified]]\n"));
 						return false;
 					}
 					next.startWithFull = startWithFull;

@@ -19,7 +19,7 @@
 
 ### 变量填充
 
-- 定义：当链步骤的 defVar 没有现成值、且 source.kind=reasoning 时，FillRunner 在当前 Turn 内按需履行只读 Intent 调查，最终通过一次独立的 `null` 调用提交 `name` 和 `value`。
+- 定义：链复用或生成期 live 绑定时，当链步骤的 defVar 没有现成值时，FillRunner 在当前 Turn 内按需履行只读 Intent 调查，最终通过一次独立的 `null` 调用提交 `name` 和 `value`。目标携带 `source`：`reasoning` 按描述推理；`step` 指定作为推断证据的源头 `stepId`（可选 `path`）。
 - 边界：用户通过 `/it` 或 Agent 通过工具履行链时都支持填充。只填当前目标，结果进入本次变量池。调查链禁止再次触发填充。
 
 ### 标签
@@ -95,7 +95,7 @@
 ### defVar
 
 - 定义：链步骤 metadata 中的变量数组，元素包含 `name`、`source`、`description`；生成期工具调用可临时带 `value`。
-- 作用：步骤成功后写入变量池；仅当没有 value / 当前步 / prefilled / bound，且 source.kind=reasoning 时才触发变量填充，其它缺值报错。
+- 作用：命名空间 `variables.*` 与 `steps.*` 独立；没有 value / prefilled / bound 时通过 filler 推断并写入本次变量池，不把当前步结果直接当作变量值；没有 filler 时明确报错。
 
 ### DirectExecutionRunner
 

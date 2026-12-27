@@ -110,8 +110,50 @@ inline bool applyLiveConstants(const QJsonObject& metadata, UlinCoreScope* scope
 	return true;
 }
 
-inline bool applyLiveVariables(const IntentCall& call, const IntentResult& result,
-	UlinCoreScope* scope, QString* error)
+inline QJsonObject normalizedVariableSource(const QJsonObject& source, const QString& currentStepId,
+	const QString& currentIntent, QString* error)
+{
+	QString kind = source.value(QStringLiteral("kind")).toString();
+	const QString declaredStep = source.value(QStringLiteral("stepId")).toString();
+	if (kind.isEmpty())
+		kind = QStringLiteral("step");   // 兼容旧定义：省略 kind 时沿用当前/声明步骤
+	if (kind != QStringLiteral("step") && kind != QStringLiteral("reasoning")) {
+		*error = QStringLiteral("defVar source.kind must be step or reasoning");
+		return {};
+	}
+	QJsonObject normalized{ { QStringLiteral("kind"), kind } };
+	if (kind == QStringLiteral("step")) {
+		QString sourceStep = declaredStep;
+		if (sourceStep.isEmpty() && currentIntent != QStringLiteral("null"))
+			sourceStep = currentStepId;
+		if (sourceStep.isEmpty()) {
+			*error = QStringLiteral("defVar source.kind=step requires a source step");
+			return {};
+		}
+		normalized.insert(QStringLiteral("stepId"), sourceStep);
+		const QString path = source.value(QStringLiteral("path")).toString().trimmed();
+		if (!path.isEmpty())
+			normalized.insert(QStringLiteral("path"), path);
+	}
+	return normalized;
+}
+
+inline QJsonObject variableFillRequest(const QString& name, const QJsonValue& type,
+	const QJsonValue& description, const QString& stepId, const QJsonObject& source)
+{
+	QJsonObject request{
+		{ QStringLiteral("name"), name },
+		{ QStringLiteral("type"), type },
+		{ QStringLiteral("description"), description },
+		{ QStringLiteral("step"), stepId }
+	};
+	if (!source.isEmpty())
+		request.insert(QStringLiteral("source"), source);
+	return request;
+}
+
+inline bool applyLiveVariables(const IntentCall& call, const IntentResult&,
+	UlinCoreScope* scope, const UlinCoreIntentRunner::VariableFiller& filler, QString* error)
 {
 	for (const QJsonValue& value : call.metadata.value(QStringLiteral("defVar")).toArray()) {
 		const QJsonObject item = value.toObject();
@@ -121,62 +163,52 @@ inline bool applyLiveVariables(const IntentCall& call, const IntentResult& resul
 			return false;
 		}
 		if (scope->constants.contains(name) || scope->variables.contains(name)) {
-			*error = QStringLiteral("defVar %1 already exists; reuse $ref variables.%1").arg(name);
+			*error = QStringLiteral("同名变量不允许重定义：%1").arg(name);
 			return false;
 		}
 
 		QJsonValue variableValue;
-		QString resolveError;
 		if (item.contains(QStringLiteral("value"))) {
-			variableValue = item.value(QStringLiteral("value"));
+			QString valueError;
+			variableValue = resolveValue(item.value(QStringLiteral("value")), *scope, &valueError);
+			if (!valueError.isEmpty()) {
+				*error = QStringLiteral("live defVar %1 sample value: %2").arg(name, valueError);
+				return false;
+			}
+		} else if (scope->inputs.contains(name)) {
+			variableValue = scope->inputs.value(name);
 		} else {
 			const QJsonObject source = item.value(QStringLiteral("source")).toObject();
-			const QString kind = source.value(QStringLiteral("kind")).toString();
-			const QString sourceStep = source.value(QStringLiteral("stepId")).toString();
-			if (kind == QStringLiteral("step")) {
-				const QString sourceTarget = sourceStep.isEmpty() ? call.stepId : sourceStep;
-				const QString sourcePath = source.value(QStringLiteral("path")).toString().trimmed();
-				if (sourceTarget.isEmpty() || !scope->steps.contains(sourceTarget)) {
-					*error = QStringLiteral("live defVar %1 cannot resolve source step: %2")
-						.arg(name, sourceTarget.isEmpty() ? QStringLiteral("<missing>") : sourceTarget);
+			const QJsonObject normalizedSource = normalizedVariableSource(source, call.stepId, call.name, error);
+			if (normalizedSource.isEmpty())
+				return false;
+			if (normalizedSource.value(QStringLiteral("kind")).toString() == QStringLiteral("step")) {
+				const QString sourceStep = normalizedSource.value(QStringLiteral("stepId")).toString();
+				if (!scope->steps.contains(sourceStep)) {
+					*error = QStringLiteral("live defVar %1 cannot resolve source step: %2").arg(name, sourceStep);
 					return false;
 				}
-				QString stepError;
-				if (!sourcePath.isEmpty()) {
-					const QString fullPath = sourcePath.startsWith(QStringLiteral("steps."))
-						? sourcePath
-						: QStringLiteral("steps.") + sourceTarget + QLatin1Char('.') + sourcePath;
-					variableValue = scope->resolve(fullPath, &stepError);
-					if (stepError.isEmpty() && variableValue.isUndefined())
-						stepError = QStringLiteral("step result path not found: %1").arg(fullPath);
-				} else {
-					// 与回放侧 IntentRunner 的默认口径一致：主值 data.value，
-					// 其次 data.text，最后才退回可读的 content。
-					for (const QString& suffix : { QStringLiteral(".data.value"), QStringLiteral(".data.text"),
-						QStringLiteral(".content") }) {
-						stepError.clear();
-						variableValue = scope->resolve(QStringLiteral("steps.") + sourceTarget + suffix, &stepError);
-						if (stepError.isEmpty() && !variableValue.isUndefined())
-							break;
-						variableValue = QJsonValue(QJsonValue::Undefined);
-					}
-					if (stepError.isEmpty() && variableValue.isUndefined())
-						stepError = QStringLiteral("step result has no main value: %1").arg(sourceTarget);
-				}
-				if (!stepError.isEmpty()) {
-					*error = stepError;
-					return false;
-				}
-			} else if (kind == QStringLiteral("reasoning") && scope->inputs.contains(name)) {
-				variableValue = scope->inputs.value(name);
-			} else if (kind == QStringLiteral("reasoning") && scope->variables.contains(name)) {
-				variableValue = scope->variables.value(name);
-			} else {
-				// Current step result is the normal live binding.
-				variableValue = result.content;
-				if (variableValue.toString().isEmpty() && !result.data.isEmpty())
-					variableValue = result.data;
 			}
+			if (!filler) {
+				*error = QStringLiteral("live defVar %1 requires variable inference, but no filler is available").arg(name);
+				return false;
+			}
+			const QJsonObject request = variableFillRequest(name, item.value(QStringLiteral("type")),
+				item.value(QStringLiteral("description")), call.stepId, normalizedSource);
+			const QJsonObject context{
+				{ QStringLiteral("inputs"), scope->inputs },
+				{ QStringLiteral("constants"), scope->constants },
+				{ QStringLiteral("variables"), scope->variables },
+				{ QStringLiteral("steps"), scope->steps }
+			};
+			QJsonValue filled;
+			QString fillError;
+			if (!filler(request, context, &filled, &fillError)) {
+				*error = fillError.isEmpty()
+					? QStringLiteral("could not fill live variable %1").arg(name) : fillError;
+				return false;
+			}
+			variableValue = filled;
 		}
 		scope->variables.insert(name, variableValue);
 	}

@@ -94,7 +94,7 @@ Item {
                     spacing: 2
 
                     Repeater {
-                        // ulincore 模式下换一套导航：模型列表 / 运行时 / 数据 / Agent / 外观 / 服务
+                        // ulincore 模式下换一套导航：模型列表 / 高级 / 数据 / Agent / 外观 / 服务
                         model: page.ulincoreMode
                             ? [
                                 { label: qsTrId("model_list_title"), icon: "model" },

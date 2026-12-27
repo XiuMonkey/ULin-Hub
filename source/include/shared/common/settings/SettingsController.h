@@ -55,7 +55,7 @@ class SettingsController : public QObject, public VirtualSettingsHost
 		Q_PROPERTY(QVariantList candidates READ candidates NOTIFY candidatesChanged)
 
 		// 导航页下标：通用 0=模型 1=Agent 预设 2=服务端 3=外观；
-		// ulincore 0=提供商 1=模型 2=运行时 3=数据 4=Agent 5=外观 6=服务
+// ulincore 0=提供商 1=模型 2=高级 3=数据 4=Agent 5=外观 6=服务
 		Q_PROPERTY(int page READ page NOTIFY pageChanged)
 
 		// Agent 预设

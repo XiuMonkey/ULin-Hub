@@ -1681,7 +1681,7 @@
         <translation>复制正文</translation>
     </message>
     <message id="ulincore_nav_runtime">
-        <translation>运行时</translation>
+        <translation>高级</translation>
     </message>
     <message id="account_login_title">
         <translation>DeepSeek 登录</translation>
@@ -1856,6 +1856,18 @@
     </message>
     <message id="schedule_datetime_fmt">
         <translation>M月d日 HH:mm</translation>
+    </message>
+    <message id="ulincore_schema_intuition_title">
+        <translation>Schema 直觉（加权）</translation>
+    </message>
+    <message id="ulincore_familiarity_strength">
+        <translation>熟悉度力度</translation>
+    </message>
+    <message id="ulincore_familiarity_strength_hint">
+        <translation>0 = 关闭熟悉度；0.5 ≈ 首次优化；1.0 = 二次优化。数值越高，熟悉度保留越久、影响越强；超过 0.5 后同时收紧完整名额预算。</translation>
+    </message>
+    <message id="ulincore_intent_reordering">
+        <translation>启用 Intent 重排</translation>
     </message>
 </context>
 </TS>

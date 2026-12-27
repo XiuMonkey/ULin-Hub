@@ -309,7 +309,7 @@ description: 构建或生成可复用的 ULinCore Intent，涵盖常量、变量
 - 名字不能和 inputs / constants / variables 冲突。
 - `defVar` 只能引用当前或之前的步骤；推理值用 `source.kind = "reasoning"`，并写 `description`。
 - `defVar.value` 只是本次样例，落盘时删除。
-- 推理变量的 `description` 可用 `{needs:[...],desc:"..."}`；`needs` 只能引用已存在的 inputs/steps/variables。
+- 推理变量的 `description` 可用 `{needs:[...],desc:"..."}`；`needs` 可引用 inputs/constants/variables、前序 steps，也可引用当前非 `null` 步骤自身（`steps.<当前stepId>`），因为该步骤成功返回后其结果才用于变量推理。
 - 同值常量与 inputs 同名冲突时，只有确定它不随参数变化才写 `forceConst: true`。
 
 错误：把输入的当前值复制成常量。正确：`{ "$ref": "inputs.entry" }`。

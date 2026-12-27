@@ -53,7 +53,7 @@ public:
 		QString systemPrompt;
 		QString workflowSkill;
 		QString workflowSkillCore;   // Chat 的轻量规则；完整 skill 留给 Authoring/Generation
-		Intuition::SchemaIntuitionConfig schemaIntuition;   // 默认 L1 交错；可切 L0（全部完整）
+	Intuition::SchemaIntuitionConfig schemaIntuition;   // 默认加权元数据暴露档；完整/交错仅测试工程可切
 		ExecutorContext intentContext;
 	};
 

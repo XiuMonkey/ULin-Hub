@@ -158,13 +158,17 @@ void UlinCoreOpenAiModel::handleReadyRead()
 	if (!m_reply)
 		return;
 
+	const int activeGeneration = m_generation;
 	m_buffer += m_reply->readAll();
 	int newline = -1;
 	while ((newline = m_buffer.indexOf('\n')) >= 0) {
 		const QByteArray line = m_buffer.left(newline);
 		m_buffer.remove(0, newline + 1);
 		handleSseLine(line);
-		if (m_finished)
+
+		// complete()/onComplete 里允许重入 start()（例如生成期立即填充变量）：
+		// 新请求已经替换模型状态时，旧响应不能继续读写新请求的缓冲与回调。
+		if (m_generation != activeGeneration || m_finished)
 			return;
 	}
 }
@@ -237,30 +241,37 @@ void UlinCoreOpenAiModel::handleFinished()
 {
 	if (m_finished || m_cancelled || !m_reply)
 		return;
+	const int activeGeneration = m_generation;
+	QNetworkReply* reply = m_reply;
 
-	if (m_reply->error() != QNetworkReply::NoError) {
-		const QByteArray body = m_reply->readAll();
+	if (reply->error() != QNetworkReply::NoError) {
+		const QByteArray body = reply->readAll();
 		const QString detail = QString::fromUtf8(body.left(500)).trimmed();
-		fail(m_reply->errorString() + (detail.isEmpty() ? QString() : QStringLiteral(": ") + detail));
-		m_reply->deleteLater();
 		m_reply = nullptr;
+		reply->deleteLater();
+		fail(reply->errorString() + (detail.isEmpty() ? QString() : QStringLiteral(": ") + detail));
 		return;
 	}
 
 	// 有些兼容实现不发 [DONE]：把残余缓冲吃完再收尾。
-	m_buffer += m_reply->readAll();
+	m_buffer += reply->readAll();
+
+	// 先摘下旧 reply：onComplete 可能立即发起新请求并设置新的 m_reply。
+	m_reply = nullptr;
+	reply->deleteLater();
 	int newline = -1;
 	while ((newline = m_buffer.indexOf('\n')) >= 0) {
 		const QByteArray line = m_buffer.left(newline);
 		m_buffer.remove(0, newline + 1);
 		handleSseLine(line);
+		if (m_generation != activeGeneration)
+			return;
 		if (m_finished)
 			break;
 	}
+	if (m_generation != activeGeneration)
+		return;
 	complete();
-
-	m_reply->deleteLater();
-	m_reply = nullptr;
 }
 
 void UlinCoreOpenAiModel::complete()
@@ -293,9 +304,16 @@ void UlinCoreOpenAiModel::complete()
 	}
 
 	m_finished = true;
-	if (m_callbacks.onComplete)
-		m_callbacks.onComplete(calls, m_text, m_thinking, m_usage, m_finishReason);
+	const ModelCallbacks callbacks = m_callbacks;
 	m_callbacks = ModelCallbacks();
+
+	// 回调可能重入 start()：参数必须用局部快照，且不清理新请求的 m_callbacks。
+	const QString text = m_text;
+	const QString thinking = m_thinking;
+	const Usage usage = m_usage;
+	const QString finishReason = m_finishReason;
+	if (callbacks.onComplete)
+		callbacks.onComplete(calls, text, thinking, usage, finishReason);
 }
 
 void UlinCoreOpenAiModel::fail(const QString& error)
@@ -303,8 +321,9 @@ void UlinCoreOpenAiModel::fail(const QString& error)
 	if (m_finished)
 		return;
 	m_finished = true;
-	if (m_callbacks.onError)
-		m_callbacks.onError(error);
+	const ModelCallbacks callbacks = m_callbacks;
 	m_callbacks = ModelCallbacks();
+	if (callbacks.onError)
+		callbacks.onError(error);
 }
 } // namespace UlinCore

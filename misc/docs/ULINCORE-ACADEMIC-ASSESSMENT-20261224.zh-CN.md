@@ -178,7 +178,7 @@
 
 ### 5.1 工作区实际支持到哪里
 
-本次以本地工作树为准，基线提交 `a6f0c24b`，包含未提交修改。阅读当前设计哲学、三阶段计划、[指南](ULINCORE-GUIDE.zh-CN.md)、[词典](Dictionary/ULINCORE-DICTIONARY.zh-CN.md)、[实测结果](ULINCORE-EVAL-RESULT-20261220.zh-CN.md)、[复核报告](ULINCORE-EVAL-AUDIT-20261220.zh-CN.md)及必要实现和测试，抽查归档。没有重编译、重跑模型或复现外部论文。旧版表现不用于给假定完工的系统打折。
+本次以本地工作树为准，基线提交 `a6f0c24b`，包含未提交修改。阅读当前设计哲学、三阶段计划、[指南](ULINCORE-GUIDE.zh-CN.md)、[词典](Dictionary/ULINCORE-DICTIONARY.zh-CN.md)、[实测结果](Experiment/ULINCORE-EVAL-RESULT-20261220.zh-CN.md)、[复核报告](Experiment/ULINCORE-EVAL-AUDIT-20261220.zh-CN.md)及必要实现和测试，抽查归档。没有重编译、重跑模型或复现外部论文。旧版表现不用于给假定完工的系统打折。
 
 - [归一化请求](../../source/include/shared/common/agent/ulincore/intent/IntentFulfilmentRequest.h#L18)将名称、参数、标签和定义等并列保存。[生成器](../../source/src/shared/common/agent/ulincore/intent/runner/GenerationRunner.cpp#L384)在回合成功后构造入口链，快照保留原参数，其他捕获路径进行参数化，并检查规则型动态输出。结构检查不能证明输入依赖推断正确。
 - [图校验](../../source/src/shared/common/agent/ulincore/intent/resolve/Binding.cpp#L476)、[跳转实现](../../source/src/shared/common/agent/ulincore/intent/IntentRunner.cpp#L281)和[行为测试](../../tests/src/shared/TestUlinCoreBehavior.cpp#L368)支持已有多分支语义。[待办总览](TODO/README.md)仍称只走入口，与工作区不一致。条件为假且没有跳转目标时当前返回失败，求值错误另行处理。[调查权限](../../source/src/shared/common/agent/ulincore/intent/resolve/IntentPlanner.cpp#L46)遍历分支依赖，[变量提交](../../source/src/shared/common/agent/ulincore/intent/runner/FillRunner.cpp#L21)检查目标和值。已有 Filler 不等于能自动学习填充子链。

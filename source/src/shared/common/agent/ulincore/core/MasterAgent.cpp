@@ -26,6 +26,13 @@ namespace UlinCore
 {
 namespace
 {
+Intuition::SchemaIntuitionConfig schemaConfigFromSettings(const UlinCoreSettings& settings)
+{
+	Intuition::SchemaIntuitionConfig config = Intuition::schemaIntuitionConfigForStrength(settings.familiarityStrength());
+	config.reorderEnabled = settings.intentReordering();
+	return config;
+}
+
 QString normalizedWorkspacePath(const QString& path)
 {
 	if (path.trimmed().isEmpty())
@@ -301,6 +308,7 @@ void UlinCoreMasterAgent::reloadSettings()
 		options.intentContext.allowWrites = settings.allowWrites();
 		options.intentContext.allowFullAccess = settings.allowFullAccess();
 		options.intentContext.allowShell = settings.allowFullAccess();
+		options.schemaIntuition = schemaConfigFromSettings(settings);
 		m_kernel->setOptions(options);
 	}
 	qInfo().noquote() << "[UlinCore] settings reloaded";
@@ -364,6 +372,7 @@ void UlinCoreMasterAgent::ensureKernel()
 	options.toolThreads = UlinCoreSettings::instance().toolThreads();
 	options.maxSteps = UlinCoreSettings::instance().maxSteps();
 	options.maxToolFailures = UlinCoreSettings::instance().maxToolFailures();
+	options.schemaIntuition = schemaConfigFromSettings(UlinCoreSettings::instance());
 	m_kernel->setOptions(options);
 	syncKernelHiddenIntents();
 

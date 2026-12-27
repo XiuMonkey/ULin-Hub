@@ -25,6 +25,8 @@ class UlinCoreSettings : public QObject
 		Q_PROPERTY(int maxToolFailures READ maxToolFailures WRITE setMaxToolFailures NOTIFY changed)
 		Q_PROPERTY(bool allowWrites READ allowWrites WRITE setAllowWrites NOTIFY changed)
 		Q_PROPERTY(bool allowFullAccess READ allowFullAccess WRITE setAllowFullAccess NOTIFY changed)
+		Q_PROPERTY(double familiarityStrength READ familiarityStrength WRITE setFamiliarityStrength NOTIFY changed)
+		Q_PROPERTY(bool intentReordering READ intentReordering WRITE setIntentReordering NOTIFY changed)
 		Q_PROPERTY(QString dataDir READ dataDir NOTIFY changed)
 		Q_PROPERTY(QString settingsPath READ settingsPath NOTIFY changed)
 		Q_PROPERTY(QString status READ status NOTIFY statusChanged)
@@ -55,6 +57,8 @@ public:
 	int maxToolFailures() const { return m_maxToolFailures; }
 	bool allowWrites() const { return m_allowWrites; }
 	bool allowFullAccess() const { return m_allowFullAccess; }
+	double familiarityStrength() const { return m_familiarityStrength; }
+	bool intentReordering() const { return m_intentReordering; }
 	QString status() const { return m_status; }
 	bool busy() const { return m_busy; }
 
@@ -65,6 +69,8 @@ public:
 	void setMaxToolFailures(int value);
 	void setAllowWrites(bool value);
 	void setAllowFullAccess(bool value);
+	void setFamiliarityStrength(double value);
+	void setIntentReordering(bool value);
 
 	void addProvider(const QString& name, const QString& baseUrl, const QString& apiKey);
 	void updateProvider(const QString& id, const QString& name, const QString& baseUrl, const QString& apiKey);
@@ -127,6 +133,8 @@ private:
 	int m_maxToolFailures = 0;   // 0 = 不限制
 	bool m_allowWrites = false;
 	bool m_allowFullAccess = false;
+	double m_familiarityStrength = 1.0;
+	bool m_intentReordering = true;
 	QString m_status;
 	bool m_busy = false;
 	bool m_loaded = false;

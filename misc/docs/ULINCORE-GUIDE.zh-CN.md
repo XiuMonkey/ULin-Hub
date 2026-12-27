@@ -246,7 +246,16 @@ IntentRunner::fulfil
 
 ### 6.1 变量填充
 
-仅当 defVar 没有 `value` / 当前步 / prefilled / bound，且 `source.kind=reasoning` 时：
+`variables.*` 与 `steps.*` 是并列但独立的类型：`steps.*` 是原始步骤结果，
+`variables.*` 是 `defVar` 声明的运行时变量。变量没有现成 `value`、也没有 prefilled /
+bound 时，不能直接把某一步的结果当作变量值；`source.kind` 说明交给 filler 的推断依据：
+
+- `source.kind=reasoning`：按 description 与当前上下文推理；
+- `source.kind=step`：`source.stepId` 是推断该变量的源头步骤（省略时对非 `null` 当前步
+  使用当前 step），filler 会收到 `source.kind`、`stepId` 与可选 `path`，以该步骤结果
+  作为证据推断变量；变量仍不是原始步骤结果的别名。要直接引用原始结果，使用 `steps.*`。
+
+链复用时（`/it`、Agent 工具履行）与生成期 live 绑定遇到缺值变量，按以下路径重新推断：
 
 ```text
 IntentRunner
@@ -260,7 +269,11 @@ IntentRunner
   → 值回到本次变量池，原链继续
 ```
 
-用户通过 `/it`、Agent 通过工具请求履行链式 Intent 时，都可以触发填充。其它缺值直接报错。等待时工作线程让出线程池额度，单线程配置也能执行调查工具。
+生成期模型 `onComplete` 只记录响应；生成期工具调用经 `QTimer::singleShot(0)` 延后到
+回调返回后再处理，因此 live filler 不会在旧回调栈内重入请求同一模型。另将
+`UlinCoreOpenAiModel` 加固为：回调前先摘下并延迟释放旧 reply、清空旧回调，以局部
+快照调用回调。这样 live 与回放都不会把步骤结果或 `result.content` 当变量值。
+等待时工作线程让出线程池额度，单线程配置也能执行调查工具。
 
 - 优先使用已有输入、常量、步骤结果与变量。需要调查时可以直接调用工具或使用统一 `intent` 入口。允许会话可见的 `read_file`、`list_dir`、`search_text`、`web_search`、纯内容 Intent 与符合权限的只读链。`js` 计算沿用 `allowShell` 开关，`output` 仅供链内使用。
 - 按执行器和链依赖检查权限。禁止写入、终端、`ask`、定义或保存 Intent、使用标签和递归填充。调查记录不加入外层对话或生成链。
@@ -527,6 +540,24 @@ launch-root/         默认工作目录
 ```
 
 `settings.json` 的运行时上限：`maxSteps` 与 `maxToolFailures` 均为 `0` 表示不限制；`maxToolFailures` 是单轮连续工具失败上限，成功执行工具后计数清零。工具失败上限默认为 `0`，不写死。
+
+ULinCore 设置页的**高级**页签（原“运行时”）有两个 Schema 直觉设置：
+
+- `intentReordering`（默认 `true`）：是否允许按直觉排序工具。
+- `familiarityStrength`（0..1，默认 `1.0`）：连续控制熟悉度力度。`0` 关闭熟悉度；
+  `0.5` 对应首次优化（`discount=0.15`、`half-life=6000`、`maxLogDiscount=ln2`、
+  `exposureBudgetRatio=0.5`）；`1` 对应二次优化（`discount=0.20`、`half-life=12000`、
+  `maxLogDiscount=ln2.5`、`exposureBudgetRatio=0.4`）。中间值按段线性插值；
+  正力度均使用 `grace=1`、不清空连续使用次数。`0<s<=0.5` 时完整名额预算保持
+  50%，之后随力度线性收紧到 40%。
+
+这些字段保存在 `settings.json`。正式产品固定运行加权 Schema 直觉（最终二次优化参数），
+不再在发布包里包含交错/完整对照切换或旧 profile 实验入口；产品 `MasterAgent` 与测试控制台
+`AgentConsole` 仍使用同一个 `schemaIntuitionConfigForStrength()` 映射。
+`Full` / `Alternating` 对照模式仅由测试工程编译（`ULINCORE_TEST_SCHEMA_VARIANTS`），
+通过测试控制台的 `--schema full|alternating|weighted` 或 `ULINCORE_SCHEMA_MODE`
+选择；测试用的
+`schemaIntuitionWeightedEnabled` 字段只由 `AgentConsole` 读取，不属于产品设置。
 
 `sessions.json` 的关键字段：
 

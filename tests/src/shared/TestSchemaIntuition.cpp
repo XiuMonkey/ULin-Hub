@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <cmath>
 #include <memory>
 
 using namespace UlinCore;
@@ -59,7 +60,15 @@ QJsonArray builtinTools()
 Intuition::SchemaIntuitionConfig weightedConfig()
 {
 	Intuition::SchemaIntuitionConfig config;
-	config.level = Intuition::SchemaIntuitionLevel::L2Weighted;
+	config.mode = Intuition::SchemaIntuitionMode::Weighted;
+
+	// 测试基线显式使用旧的平缓参数，不依赖产品的稳定默认档。
+	config.familiarityDiscount = 0.12;
+	config.familiarityHalfLifeTokens = 6000.0;
+	config.familiarityGrace = 1.0;
+	config.familiarityResetStreakOnNonUse = true;
+	config.familiarityMaxLogDiscount = 1e9;
+	config.exposureBudgetRatio = 0.5;
 	return config;
 }
 
@@ -207,6 +216,87 @@ void TestSchemaIntuition::gentleFamiliarityRequiresRepeatedUse()
 	QVERIFY2(intuition.refresh(tools, config, 0, &error), qPrintable(error));
 	QVERIFY(intuition.exposureRatios().value(save) < beforeRatio);
 	QCOMPARE(intuition.effectiveWeight(QStringLiteral("write_file"), save), beforeWeight);
+	const Intuition::SchemaIntuitionDiagnostics& diagnostics = intuition.diagnostics();
+	QVERIFY(diagnostics.familiarityThresholdHits >= 1);
+	QVERIFY(diagnostics.familiarityReducedItems >= 1);
+	QVERIFY(diagnostics.familiaritySlotsRemoved >= 1);
+	QVERIFY(diagnostics.reducedByItem.value(save) >= 1);
+	QVERIFY(diagnostics.maxStreak >= 2);
+}
+
+void TestSchemaIntuition::optimizedFamiliarityIgnoresUnrelatedCallsAndCaps()
+{
+	const QJsonArray tools = builtinTools();
+	Intuition::SchemaIntuitionConfig config = weightedConfig();
+	config.familiarityDiscount = 0.15;
+	config.familiarityHalfLifeTokens = 6000.0;
+	config.familiarityGrace = 1.0;
+	config.familiarityResetStreakOnNonUse = false;
+	config.familiarityMaxLogDiscount = 0.6931471805599453;
+	Intuition::UlinCoreSchemaIntuition intuition;
+	QString error;
+	QVERIFY2(intuition.refresh(tools, config, 0, &error), qPrintable(error));
+	const QString save = Intuition::schemaTagMetadataKey(QStringLiteral("save"));
+	const double beforeRatio = intuition.exposureRatios().value(save);
+	const QJsonObject metadata{{ QStringLiteral("tags"), QJsonArray{QStringLiteral("save")}} };
+	QVERIFY2(intuition.observeSuccessfulUse(QStringLiteral("write_file"), metadata, 0, &error),
+		qPrintable(error));
+
+	// optimized 下，无关的成功调用不会清零该项的连续使用次数。
+	QVERIFY2(intuition.observeSuccessfulUse(QStringLiteral("read_file"), QJsonObject{}, 0, &error),
+		qPrintable(error));
+	QVERIFY2(intuition.observeSuccessfulUse(QStringLiteral("write_file"), metadata, 0, &error),
+		qPrintable(error));
+	QVERIFY2(intuition.refresh(tools, config, 0, &error), qPrintable(error));
+	QVERIFY(intuition.exposureRatios().value(save) < beforeRatio);
+	QVERIFY(intuition.diagnostics().familiarityReducedItems >= 1);
+
+	for (int i = 0; i < 30; ++i) {
+		QVERIFY2(intuition.observeSuccessfulUse(QStringLiteral("write_file"), metadata, 0, &error),
+			qPrintable(error));
+	}
+	QVERIFY2(intuition.refresh(tools, config, 0, &error), qPrintable(error));
+	const double cappedRatio = intuition.exposureRatios().value(save);
+
+	// 熟悉度影响有上限：最多把约一半的完整名额拿掉，不会把该项压到零。
+	QVERIFY(cappedRatio > 0.0);
+	QVERIFY(cappedRatio < beforeRatio);
+	QVERIFY(cappedRatio >= beforeRatio * 0.4);
+}
+
+void TestSchemaIntuition::exposureBudgetCanBeTightened()
+{
+	const QJsonArray tools = builtinTools();
+	auto countFull = [](const Intuition::UlinCoreSchemaIntuition& intuition, int* total) {
+		int full = 0;
+		*total = 0;
+		for (auto intent = intuition.marks().constBegin(); intent != intuition.marks().constEnd(); ++intent) {
+			for (auto item = intent->metadata.constBegin(); item != intent->metadata.constEnd(); ++item) {
+				++*total;
+				if (item->expose)
+					++full;
+			}
+		}
+		return full;
+	};
+	Intuition::SchemaIntuitionConfig config = weightedConfig();
+	config.familiarityEnabled = false;
+	Intuition::UlinCoreSchemaIntuition half;
+	QString error;
+	QVERIFY2(half.refresh(tools, config, 0, &error), qPrintable(error));
+	int total = 0;
+	const int fullAtHalf = countFull(half, &total);
+	QVERIFY(total > 0);
+	QCOMPARE(fullAtHalf, int(std::ceil(double(total) * 0.5)));
+
+	config.exposureBudgetRatio = 0.4;
+	Intuition::UlinCoreSchemaIntuition tighter;
+	QVERIFY2(tighter.refresh(tools, config, 0, &error), qPrintable(error));
+	int tighterTotal = 0;
+	const int fullAtForty = countFull(tighter, &tighterTotal);
+	QCOMPARE(tighterTotal, total);
+	QCOMPARE(fullAtForty, int(std::ceil(double(total) * 0.4)));
+	QVERIFY(fullAtForty < fullAtHalf);
 }
 
 void TestSchemaIntuition::familiarityCanBeDisabled()
@@ -323,6 +413,12 @@ void TestSchemaIntuition::marksWeightsAndFamiliarityPersistSeparately()
 	QCOMPARE(loaded.lastOrder(), intuition.lastOrder());
 	QCOMPARE(loaded.globalFamiliarity(), intuition.globalFamiliarity());
 	QCOMPARE(loaded.baseWeights(), intuition.baseWeights());
+	QCOMPARE(loaded.consecutiveStreaks(), intuition.consecutiveStreaks());
+	QCOMPARE(loaded.diagnostics().refreshes, intuition.diagnostics().refreshes);
+	QCOMPARE(loaded.diagnostics().weightedRefreshes, intuition.diagnostics().weightedRefreshes);
+	QCOMPARE(loaded.diagnostics().familiarityThresholdHits, intuition.diagnostics().familiarityThresholdHits);
+	QCOMPARE(loaded.diagnostics().familiarityReducedItems, intuition.diagnostics().familiarityReducedItems);
+	QCOMPARE(loaded.diagnostics().reducedByItem, intuition.diagnostics().reducedByItem);
 	QCOMPARE(loaded.usageStats().value(QStringLiteral("custom_a")).value(QStringLiteral("constraints")).fullSeen, 1);
 	QCOMPARE(loaded.marks().value(QStringLiteral("custom_a")).metadata.size(),
 		Intuition::schemaMetadataItemKeys().size());
@@ -344,7 +440,7 @@ void TestSchemaIntuition::kernelPersistsMarksWithoutChangingIntent()
 	UlinCoreKernel kernel;
 	kernel.setModel(model);
 	UlinCoreKernel::Options options = kernel.options();
-	options.schemaIntuition.level = Intuition::SchemaIntuitionLevel::L2Weighted;
+	options.schemaIntuition.mode = Intuition::SchemaIntuitionMode::Weighted;
 	kernel.setOptions(options);
 	kernel.setIntentsPath(dir.filePath(QStringLiteral("intents.json")));
 	kernel.setSchemaIntuitionPath(dir.filePath(QStringLiteral("schema-intuition.json")));
@@ -363,4 +459,33 @@ void TestSchemaIntuition::kernelPersistsMarksWithoutChangingIntent()
 		QVERIFY(!definition.toJson().contains(QStringLiteral("schemaIntuition")));
 	QFile markFile(dir.filePath(QStringLiteral("schema-intuition.json")));
 	QVERIFY(markFile.exists());
+}
+
+void TestSchemaIntuition::familiarityStrengthMapsToOptimizationProfiles()
+{
+	const Intuition::SchemaIntuitionConfig off = Intuition::schemaIntuitionConfigForStrength(0.0);
+	QVERIFY(!off.familiarityEnabled);
+	QCOMPARE(off.exposureBudgetRatio, 0.5);
+
+	const Intuition::SchemaIntuitionConfig first = Intuition::schemaIntuitionConfigForStrength(0.5);
+	QVERIFY(first.familiarityEnabled);
+	QVERIFY(std::abs(first.familiarityDiscount - 0.15) < 1e-12);
+	QCOMPARE(first.familiarityHalfLifeTokens, 6000.0);
+	QCOMPARE(first.familiarityGrace, 1.0);
+	QVERIFY(!first.familiarityResetStreakOnNonUse);
+	QVERIFY(std::abs(first.familiarityMaxLogDiscount - 0.6931471805599453) < 1e-12);
+	QCOMPARE(first.exposureBudgetRatio, 0.5);
+
+	const Intuition::SchemaIntuitionConfig second = Intuition::schemaIntuitionConfigForStrength(1.0);
+	QVERIFY(second.familiarityEnabled);
+	QVERIFY(std::abs(second.familiarityDiscount - 0.20) < 1e-12);
+	QCOMPARE(second.familiarityHalfLifeTokens, 12000.0);
+	QVERIFY(std::abs(second.familiarityMaxLogDiscount - 0.916290731874155) < 1e-12);
+	QCOMPARE(second.exposureBudgetRatio, 0.4);
+
+	const Intuition::SchemaIntuitionConfig mid = Intuition::schemaIntuitionConfigForStrength(0.75);
+	QVERIFY(mid.familiarityEnabled);
+	QVERIFY(mid.familiarityDiscount > first.familiarityDiscount && mid.familiarityDiscount < second.familiarityDiscount);
+	QVERIFY(mid.familiarityHalfLifeTokens > first.familiarityHalfLifeTokens && mid.familiarityHalfLifeTokens < second.familiarityHalfLifeTokens);
+	QVERIFY(mid.exposureBudgetRatio < first.exposureBudgetRatio && mid.exposureBudgetRatio > second.exposureBudgetRatio);
 }

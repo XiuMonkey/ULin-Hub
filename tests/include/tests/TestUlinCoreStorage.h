@@ -37,4 +37,5 @@ private slots:
 	void journalClearRemovesFile();
 	void journalEmptyPathIsNoOp();
 	void settingsToolFailureLimitRoundTrip();
+	void settingsAdvancedSchemaRoundTrip();
 };

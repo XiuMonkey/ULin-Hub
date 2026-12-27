@@ -43,6 +43,7 @@ private slots:
 	void validateRuleDependentSkipsOutputStep();
 
 	void validateIntentReferencesAcceptsPriorStep();
+	void validateIntentReferencesAllowsCurrentStepNeeds();
 	void validateIntentReferencesRejectsUnknownInput();
 	void validateIntentReferencesRejectsForwardStepRef();
 	void validateIntentReferencesRejectsDuplicateStepId();

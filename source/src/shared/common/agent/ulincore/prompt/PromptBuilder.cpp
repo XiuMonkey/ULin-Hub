@@ -142,7 +142,11 @@ QString UlinCorePromptBuilder::buildFillPrompt(const QJsonObject& target, const 
 		"Do not define, save or modify Intents.\n"
 		"Finish with exactly one null tool call, alone. A text answer cannot assign the variable. "
 		"Use {\"__ulincore_meta\":{\"caller\":\"filler\",\"defVar\":[{\"name\":\"<target name>\",\"value\":<typed JSON value>}]}}. "
-		"Match the target name and type. Include value even when false, zero or empty.\n\n"
+		"Match the target name and type. Include value even when false, zero or empty. "
+		"target.source identifies the evidence used to infer the variable. "
+		"source.kind=step means source.stepId is the producing step whose result is evidence "
+		"for inferring this variable; the variable is not an alias for the raw step result. "
+		"source.kind=reasoning means infer from the description and context.\n\n"
 		"Current target:\n%1\n\n"
 		"Context (inputs, constants, steps, prior variables):\n%2\n")
 		.arg(QString::fromUtf8(QJsonDocument(target).toJson(QJsonDocument::Compact)),

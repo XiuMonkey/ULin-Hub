@@ -8,23 +8,30 @@
   可复用 Python 脚本写在自己的工作区，后续继续调用；没有 Intent 库、`$ref`、
   `metadata.constraints`、Filler 或 ULinCore 的生成阶段。
 - **ulincore**：通过测试控制台的通用 `--chat` 入口驱动真实 `UlinCoreKernel`，
-  使用真实的生成/保存/履行/约束/Filler 路径，`schemaDisplay` 默认使用 L1 交替
-  （`--schema l1`，从完整开始 FSFS…；可用 `--schema l0` 手动回到全量对照）。
+  使用真实的生成/保存/履行/约束/Filler 路径；正式产品固定运行加权模式
+  （`Weighted`）。**`Full`/`Alternating`/`Weighted` 的模式区分只在测试工程实现**：
+  测试控制台读取自己的 JSON 字段 `schemaIntuitionWeightedEnabled`
+  （关闭=`Alternating`，开启=`Weighted`），也可用 `ULINCORE_SCHEMA_MODE` 或
+  `--schema` 显式覆盖（`full`/`alternating`/`weighted`；交错模式从完整开始 FSFS…）。
+  `Full`/`Alternating` 对照代码不进入 Release 编译。
   每个 trial 有独立的临时 workspace 和 intents 文件；命令、输出和模型 token
   由通用控制台原样产生（不是每道任务写一个探针）。
 
 两边使用同一模型（默认读取 `x64/Release/data/ulincore/settings.json`）。
+测试控制台同时读取高级设置里的 `familiarityStrength`（0..1，0 关闭）与
+`intentReordering`；不设置 `ULINCORE_SCHEMA_MODE` 时，运行器不会强行传
+`--schema`，而是让这些保存的值生效。旧 profile/数值覆盖环境变量已随死代码清理移除。
 **产品默认不限制输出**：只有显式 `maxOutputTokens > 0` 才限制，缺省/0 时不发送
 `max_tokens`。历史初测和 rerun1 曾用 `--max-tokens 8192` 做受控对照；默认
-unlimited 及跨会话迁移结果见[unlimited 复测报告](../../misc/docs/ULINCORE-USEFULNESS-UNLIMITED-20261224.zh-CN.md)。
+unlimited 及跨会话迁移结果见[unlimited 复测报告](../../misc/docs/Experiment/ULINCORE-USEFULNESS-UNLIMITED-20261224.zh-CN.md)。
 运行器把原始输出、API Key 副本和会话写到 `build/eval-runs/`（被 git 忽略）。
 工程清理时已删除历史运行产物；保留的报告在 `misc/docs/`，运行器可以随时重新生成。
 
 ## 修复后复测（2026-12-24）
 
-第一轮用 `--max-tokens 8192` 的复测见[8192 复测报告](../../misc/docs/ULINCORE-USEFULNESS-RERUN-20261224.zh-CN.md)
+第一轮用 `--max-tokens 8192` 的复测见[8192 复测报告](../../misc/docs/Experiment/ULINCORE-USEFULNESS-RERUN-20261224.zh-CN.md)
 （目录 `...-rerun1`）。随后修正了测试 console/runner 错读旧 `maxTokens` 字段的问题，
-默认无输出上限的复测与跨会话迁移见[unlimited 报告](../../misc/docs/ULINCORE-USEFULNESS-UNLIMITED-20261224.zh-CN.md)
+默认无输出上限的复测与跨会话迁移见[unlimited 报告](../../misc/docs/Experiment/ULINCORE-USEFULNESS-UNLIMITED-20261224.zh-CN.md)
 （目录 `...-rerun2-unlimited`）。两次均 `maxSteps=0`、`maxToolFailures=0`、baseline 无轮次上限。
 
 对照实验不设步数/轮次/工具错误上限：`run_compare.py` 与 `run_gate_compare.py`
@@ -87,7 +94,7 @@ python tests/ulincore-usefulness/run_gate_compare.py `
 
 ## 已观察到的问题（节选）
 
-完整设计与结果见 `misc/docs/ULINCORE-USEFULNESS-20261224.zh-CN.md`。这里的两个
+完整设计与结果见 `misc/docs/Experiment/ULINCORE-USEFULNESS-20261224.zh-CN.md`。这里的两个
 任务均有意选择为高难度而不是空泛问答；本次初测基线在业务文件与守卫上表现更好，
 并暴露了 ULinCore 当前的真实薄弱点：
 
@@ -120,4 +127,21 @@ Intent 由模型自行决定，结果从全新 `intents.json` 中非内置 Inten
 Schema（FSFS）。A/G/C 三个任务各 24 个 paired trials，主实验共 144 次运行、
 **10,007,032 tokens**：两边都 144/144 成功；ULinCore **72/72 都自发保存了 Intent**，
 但总 tokens 7,660,292 对 baseline 2,346,740（约 3.26 倍），wall 1,923,088 对
-1,422,647 ms。报告见 `misc/docs/ULINCORE-USEFULNESS-NATURAL-20261226.zh-CN.md`。
+1,422,647 ms。报告见 `misc/docs/Experiment/ULINCORE-USEFULNESS-NATURAL-20261226.zh-CN.md`。
+
+## 长程重复步骤实验（2026-12-27）
+
+`run_long_compare.py` 构造一个 **32 轮连续结算流水线**：每轮在同一工作区读取新订单，
+按整数分计算等级折扣、优惠券、运费、税，写回执并输出相同 JSON。baseline 保持长
+聊天历史并可写 Python 助手；ULinCore 第1轮生成并保存一个 Intent，后续31轮直接
+`/it` 重放。4 trials/臂（128轮/臂）结果为：
+
+- baseline：128/128，12,554,351 tokens，wall 632.7s；
+- L1：128/128，816,765 tokens，wall 235.1s；
+- 最终版二次优化 L2（weighted=true、strength=1.0、reorder=true）：128/128，
+  856,295 tokens，wall 285.9s。
+
+ULinCore 相对 baseline 省约93% tokens；但本轮 L2 比 L1 多4.8% tokens，原因是
+生成的保存链里 `defVar` 数量不同：无 `defVar` 的 trial 后续重放为0 tokens，而有
+1–3个推理变量的 trial 每轮都会触发 filler 模型调用。报告见
+`misc/docs/Experiment/ULINCORE-LONG-REPEATED-COMPARE-20261227.zh-CN.md`。

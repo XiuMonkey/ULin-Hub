@@ -283,7 +283,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-root", required=True)
     parser.add_argument("--out-dir", default="")
-    parser.add_argument("--exe", default=str(ROOT / "build" / "tests-fixes" / "ULin Hub.Tests.exe"))
+    parser.add_argument("--exe", default=str(ROOT / "build" / "tests" / "ULin Hub.Tests.exe"))
     parser.add_argument("--trials", default="1,2,3")
     parser.add_argument("--timeout-s", type=float, default=420.0)
     args = parser.parse_args()

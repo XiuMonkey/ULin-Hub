@@ -11,6 +11,9 @@ private slots:
 	void tagsAreWeightedAndObservedIndividually();
 	void familiarityLowersExposureAndDecays();
 	void gentleFamiliarityRequiresRepeatedUse();
+	void optimizedFamiliarityIgnoresUnrelatedCallsAndCaps();
+	void familiarityStrengthMapsToOptimizationProfiles();
+	void exposureBudgetCanBeTightened();
 	void familiarityCanBeDisabled();
 	void reorderCanBeDisabled();
 	void fixedExposureRatioOverridesWeightedQuota();

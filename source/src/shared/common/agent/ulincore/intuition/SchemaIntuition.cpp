@@ -15,6 +15,30 @@
 
 namespace UlinCore::Intuition
 {
+SchemaIntuitionConfig schemaIntuitionConfigForStrength(double familiarityStrength)
+{
+	const double strength = std::min(1.0, std::max(0.0, familiarityStrength));
+	SchemaIntuitionConfig config;
+	config.familiarityEnabled = strength > 0.0;
+	config.familiarityGrace = 1.0;
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	config.familiarityResetStreakOnNonUse = false;
+#endif
+	config.familiarityDiscount = 0.10 + 0.10 * strength;
+	config.familiarityHalfLifeTokens = 12000.0 * strength;
+	constexpr double kLn2 = 0.6931471805599453;
+	constexpr double kLn25 = 0.916290731874155;
+	if (strength <= 0.5) {
+		config.familiarityMaxLogDiscount = strength * 2.0 * kLn2;
+		config.exposureBudgetRatio = 0.5;
+	} else {
+		const double between = (strength - 0.5) * 2.0;
+		config.familiarityMaxLogDiscount = kLn2 + between * (kLn25 - kLn2);
+		config.exposureBudgetRatio = 0.5 - between * 0.1;
+	}
+	return config;
+}
+
 namespace
 {
 constexpr double kCustomInitialBaseWeight = 0.8;
@@ -132,6 +156,9 @@ void UlinCoreSchemaIntuition::clear()
 	m_exposureRatios.clear();
 	m_globalFamiliarity.clear();
 	m_familiarityStreak.clear();
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	m_diagnostics = SchemaIntuitionDiagnostics();
+#endif
 	m_familiarityTokenAnchor = 0;
 	m_baseWeights.clear();
 	m_usage.clear();
@@ -224,6 +251,18 @@ bool UlinCoreSchemaIntuition::load(QString* error)
 		if (streak > 0)
 			m_familiarityStreak.insert(it.key(), streak);
 	}
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	const QJsonObject diagnostics = root.value(QStringLiteral("diagnostics")).toObject();
+	m_diagnostics.refreshes = diagnostics.value(QStringLiteral("refreshes")).toInt(0);
+	m_diagnostics.weightedRefreshes = diagnostics.value(QStringLiteral("weightedRefreshes")).toInt(0);
+	m_diagnostics.familiarityThresholdHits = diagnostics.value(QStringLiteral("familiarityThresholdHits")).toInt(0);
+	m_diagnostics.familiarityReducedItems = diagnostics.value(QStringLiteral("familiarityReducedItems")).toInt(0);
+	m_diagnostics.familiaritySlotsRemoved = diagnostics.value(QStringLiteral("familiaritySlotsRemoved")).toInt(0);
+	m_diagnostics.maxStreak = diagnostics.value(QStringLiteral("maxStreak")).toInt(0);
+	const QJsonObject reducedByItem = diagnostics.value(QStringLiteral("reducedByItem")).toObject();
+	for (auto it = reducedByItem.constBegin(); it != reducedByItem.constEnd(); ++it)
+		m_diagnostics.reducedByItem.insert(it.key(), it.value().toInt(0));
+#endif
 	m_familiarityTokenAnchor = root.value(QStringLiteral("familiarityTokenAnchor")).toInt(0);
 	m_order.clear();
 	for (const QJsonValue& value : root.value(QStringLiteral("order")).toArray()) {
@@ -311,8 +350,23 @@ bool UlinCoreSchemaIntuition::save(QString* error) const
 		}
 		usage.insert(intent.key(), items);
 	}
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	QJsonObject reducedByItem;
+	for (auto it = m_diagnostics.reducedByItem.constBegin();
+		it != m_diagnostics.reducedByItem.constEnd(); ++it)
+		reducedByItem.insert(it.key(), it.value());
+	const QJsonObject diagnostics{
+		{ QStringLiteral("refreshes"), m_diagnostics.refreshes },
+		{ QStringLiteral("weightedRefreshes"), m_diagnostics.weightedRefreshes },
+		{ QStringLiteral("familiarityThresholdHits"), m_diagnostics.familiarityThresholdHits },
+		{ QStringLiteral("familiarityReducedItems"), m_diagnostics.familiarityReducedItems },
+		{ QStringLiteral("familiaritySlotsRemoved"), m_diagnostics.familiaritySlotsRemoved },
+		{ QStringLiteral("maxStreak"), m_diagnostics.maxStreak },
+		{ QStringLiteral("reducedByItem"), reducedByItem }
+	};
+#endif
 
-	const QJsonObject root{
+	QJsonObject root{
 		{ QStringLiteral("version"), 2 },
 		{ QStringLiteral("marks"), marksObject },
 		{ QStringLiteral("baseWeights"), baseWeights },
@@ -322,6 +376,9 @@ bool UlinCoreSchemaIntuition::save(QString* error) const
 		{ QStringLiteral("order"), QJsonArray::fromStringList(m_order) },
 		{ QStringLiteral("usage"), usage }
 	};
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	root.insert(QStringLiteral("diagnostics"), diagnostics);
+#endif
 	QSaveFile file(m_filePath);
 	if (!file.open(QIODevice::WriteOnly)) {
 		if (error)
@@ -416,18 +473,31 @@ bool UlinCoreSchemaIntuition::refresh(const QJsonArray& tools, const SchemaIntui
 	m_familiarityDiscount = config.familiarityDiscount;
 	m_familiarityHalfLifeTokens = config.familiarityHalfLifeTokens;
 	m_familiarityGrace = config.familiarityGrace;
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	m_familiarityResetStreakOnNonUse = config.familiarityResetStreakOnNonUse;
+#endif
+	m_familiarityMaxLogDiscount = config.familiarityMaxLogDiscount;
 	if (m_familiarityEnabled)
 		decayFamiliarity(contextTokens);
 	m_order.clear();
 	m_exposureRatios.clear();
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	++m_diagnostics.refreshes;
+#endif
 
-	if (config.level == SchemaIntuitionLevel::L2Weighted) {
-		if (!refreshWeighted(tools, config, error))
-			return false;
-		return save(error);
-	}
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	if (config.mode != SchemaIntuitionMode::Weighted)
+		return refreshAlternating(tools, config, error);
+#endif
+	if (!refreshWeighted(tools, config, error))
+		return false;
+	return save(error);
+}
 
-	// L0：全量完整；L1：保留按整个工具位置交替的旧基线，都是对照档。
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS  // 测试工程专用对照档；Release 不编译 Full/Alternating。
+bool UlinCoreSchemaIntuition::refreshAlternating(const QJsonArray& tools,
+	const SchemaIntuitionConfig& config, QString* error)
+{
 	QStringList eligible;
 	QJsonArray names;
 	for (const QJsonValue& value : tools) {
@@ -449,7 +519,7 @@ bool UlinCoreSchemaIntuition::refresh(const QJsonArray& tools, const SchemaIntui
 		for (const QString& key : schemaMetadataItemKeys())
 			mark.metadata.insert(key, SchemaMetadataMark());
 	}
-	if (config.level == SchemaIntuitionLevel::L1Alternating && eligible.size() > 1) {
+	if (config.mode == SchemaIntuitionMode::Alternating && eligible.size() > 1) {
 		QVector<int> fullIndexes;
 		for (int i = 0; i < eligible.size(); ++i) {
 			const bool full = ((i % 2) == 0) == config.startWithFull;
@@ -483,7 +553,7 @@ bool UlinCoreSchemaIntuition::refresh(const QJsonArray& tools, const SchemaIntui
 	for (const QJsonValue& value : names)
 		m_order.append(value.toString());
 	const double ratio = eligible.isEmpty() ? 0.0 : 1.0;
-	if (config.level == SchemaIntuitionLevel::L1Alternating && eligible.size() > 1) {
+	if (config.mode == SchemaIntuitionMode::Alternating && eligible.size() > 1) {
 		for (const QString& key : schemaMetadataItemKeys())
 			m_exposureRatios.insert(key, config.startWithFull
 				? double((eligible.size() + 1) / 2) / eligible.size()
@@ -495,11 +565,15 @@ bool UlinCoreSchemaIntuition::refresh(const QJsonArray& tools, const SchemaIntui
 	m_marks = next;
 	return save(error);
 }
+#endif
 
 bool UlinCoreSchemaIntuition::refreshWeighted(const QJsonArray& tools,
 	const SchemaIntuitionConfig& config, QString* error)
 {
 	Q_UNUSED(error);
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+	++m_diagnostics.weightedRefreshes;
+#endif
 	const QStringList keys = schemaMetadataItemKeys();
 	const int itemCount = keys.size();
 
@@ -565,8 +639,10 @@ bool UlinCoreSchemaIntuition::refreshWeighted(const QJsonArray& tools,
 			demand[k] += effective[i][k];
 		}
 	}
-	// 总完整展示名额约一半；所有元数据项和适用工具共同分这个名额。
-	const int targetFull = (N * itemCount + 1) / 2;
+	// 加权模式默认总完整展示名额约一半；最终二次优化可把它收紧到 40% 以节省 token。
+	const double budgetRatio = std::min(1.0, std::max(0.0, config.exposureBudgetRatio));
+	const int targetFull = std::min(N * itemCount,
+		int(std::ceil(double(N * itemCount) * budgetRatio - 1e-9)));
 	QVector<int> fullCount(itemCount, 0);
 	int remaining = targetFull;
 	while (remaining > 0) {
@@ -615,11 +691,13 @@ bool UlinCoreSchemaIntuition::refreshWeighted(const QJsonArray& tools,
 			--remaining;
 		}
 	}
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
 	if (config.fixedExposureRatio >= 0.0) {
 		const double ratio = std::min(1.0, std::max(0.0, config.fixedExposureRatio));
 		for (int k = 0; k < itemCount; ++k)
 			fullCount[k] = std::min(N, std::max(0, int(std::floor(N * ratio + 0.5))));
 	}
+#endif
 	if (m_familiarityEnabled) {
 		// 只有连续的多次成功使用（grace 次免费，之后才计数）才降低该项的暴露比；
 		// 权重或“哪些 intent 有权完整暴露”的排序完全不受熟悉度影响。
@@ -632,9 +710,18 @@ bool UlinCoreSchemaIntuition::refreshWeighted(const QJsonArray& tools,
 			const double excess = std::max(0.0, familiarity - m_familiarityGrace);
 			if (excess <= 0.0)
 				continue;
-			const double reduced = (double(fullCount.at(k)) / N)
-				* std::exp(-m_familiarityDiscount * excess);
+			const double logDiscount = std::min(m_familiarityDiscount * excess,
+				std::max(0.0, m_familiarityMaxLogDiscount));
+			const double reduced = (double(fullCount.at(k)) / N) * std::exp(-logDiscount);
+			const int beforeCount = fullCount.at(k);
 			fullCount[k] = std::min(N, std::max(0, int(std::floor(reduced * N + 1e-9))));
+			if (fullCount.at(k) < beforeCount) {
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+				++m_diagnostics.familiarityReducedItems;
+				m_diagnostics.familiaritySlotsRemoved += beforeCount - fullCount.at(k);
+				++m_diagnostics.reducedByItem[keys.at(k)];
+#endif
+			}
 		}
 	}
 
@@ -795,13 +882,25 @@ bool UlinCoreSchemaIntuition::observeSuccessfulUse(const QString& intentName,
 		if (m_familiarityEnabled) {
 			if (used) {
 				m_globalFamiliarity[key] = m_globalFamiliarity.value(key, 0.0) + 1.0;
-				m_familiarityStreak[key] = m_familiarityStreak.value(key, 0) + 1;
+				const int streak = m_familiarityStreak.value(key, 0) + 1;
+				m_familiarityStreak[key] = streak;
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+				m_diagnostics.maxStreak = std::max(m_diagnostics.maxStreak, streak);
+#endif
+				const int threshold = std::max(1, int(std::floor(m_familiarityGrace)) + 1);
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+				if (streak == threshold)
+					++m_diagnostics.familiarityThresholdHits;
+#endif
 				changed = true;
-			} else if (m_familiarityStreak.contains(key)) {
+			}
+#ifdef ULINCORE_TEST_SCHEMA_VARIANTS
+			else if (m_familiarityResetStreakOnNonUse && m_familiarityStreak.contains(key)) {
 				// 连续成功使用才考虑降低暴露比；一次未填写即中断该连续性。
 				m_familiarityStreak.remove(key);
 				changed = true;
 			}
+#endif
 		}
 		if (markIt == m_marks.constEnd())
 			continue;

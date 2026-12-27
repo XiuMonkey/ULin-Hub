@@ -11,7 +11,7 @@
 //   * ctest 与旧的直接调用：ULin Hub.Tests.exe <QTestClass> [QTest options]；
 //   * 测试控制台：--menu / --list-suites / --suite <id> [case] 等长选项。
 // --list 仍输出全部 QTest 类名，供旧脚本解析；--list-suites 输出给人和控制台看的中文目录。
-// 第 4 项是离线 Schema 实验（L0/L1），第 5 项是通用真实模型 Agent 对话；后续接入其他系统时在 runMainMenu() 增加分支并复用 runQTest。
+// 第 4 项是离线 Schema 实验（Full/Alternating），第 5 项是通用真实模型 Agent 对话；后续接入其他系统时在 runMainMenu() 增加分支并复用 runQTest。
 // 行为模块的显示顺序与编号由 behaviorSuites() 顺序决定：第 2/3/4 项依次对应
 // ulincore/plugin-market/schema；新增模块只需追加一条 BehaviorSuite，菜单和 --list-suites
 // 都会自动带出。未写中文标题的 slot 自动退回函数名，不会从菜单消失。
@@ -173,7 +173,9 @@ const QList<BehaviorSuite>& behaviorSuites()
 				{ QStringLiteral("onFalseJumpsBetweenBranches"), QStringLiteral("onFalse 条件跳转、证据与作用域恢复") },
 				{ QStringLiteral("workingCallCannotCarryOnFalse"), QStringLiteral("工作调用不能携带 onFalse") },
 				{ QStringLiteral("fillerReasoningValue"), QStringLiteral("推理变量填充、只读调查与上下文隔离") },
+				{ QStringLiteral("liveReasoningVariableUsesFiller"), QStringLiteral("生成期与非 null 步骤 reasoning 变量通过 filler 推断") },
 				{ QStringLiteral("ruleDependentGenerationReuse"), QStringLiteral("ruleDependent 生成、固化与换样复用") },
+				{ QStringLiteral("duplicateGeneratedDefVarReturnedAsToolError"), QStringLiteral("生成期重复 defVar 返回工具错误并允许模型纠正") },
 				{ QStringLiteral("rawGenAuthoringSave"), QStringLiteral("rawGen 编写、保存与执行") },
 				{ QStringLiteral("invalidDefinitionRejected"), QStringLiteral("非法定义拒绝保存") },
 				{ QStringLiteral("toolFailureLimitIsConfigurable"), QStringLiteral("工具失败上限：默认不限，设置正数后生效") },
@@ -201,9 +203,9 @@ const QList<BehaviorSuite>& behaviorSuites()
 		QStringLiteral("按 intent-元数据逐项暴露、权重与直觉顺序由 SchemaIntuition 生成，协议据此编码"),
 			QStringLiteral("TestSchemaDisplay"),
 			{
-				{ QStringLiteral("l0AllMetadataItemsExposed"), QStringLiteral("L0：所有元数据项完整暴露") },
-				{ QStringLiteral("l1BaselineAlternatesWholeTools"), QStringLiteral("L1：整体工具交错基线") },
-				{ QStringLiteral("l1SkipsDedicatedMetadata"), QStringLiteral("专用 Schema 不参与交错") },
+				{ QStringLiteral("fullMetadataItemsExposed"), QStringLiteral("Full：所有元数据项完整暴露") },
+				{ QStringLiteral("alternatingModeAlternatesWholeTools"), QStringLiteral("Alternating：整体工具交错基线") },
+				{ QStringLiteral("alternatingModeSkipsDedicatedMetadata"), QStringLiteral("专用 Schema 不参与交错") },
 				{ QStringLiteral("encodeHonorsPerItemExposuresAndTags"), QStringLiteral("协议按逐项标记编码，标签单独暴露") },
 				{ QStringLiteral("kernelWeightedRequestCarriesMarksAndOrder"), QStringLiteral("默认加权请求携带逐项标记和顺序") },
 			}
@@ -399,9 +401,9 @@ void printUsage()
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --suite <id> [case]     运行模块或单个行为/测试类"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --ulincore [case]       运行 ULinCore 行为测试"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --plugin-market [case]  运行插件市场行为测试"));
-	writeLine(QStringLiteral("  ULin Hub.Tests.exe --schema [case]         运行工具 Schema 展示实验（L0/L1）"));
+	writeLine(QStringLiteral("  ULin Hub.Tests.exe --schema [case]         运行工具 Schema 展示实验（Full/Alternating）"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat [message]        与真实 ULinCore Agent 通用对话（读取应用设置）"));
-	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --workspace DIR --schema l1 --start simplified"));
+	writeLine(QStringLiteral("  ULin Hub.Tests.exe --chat --workspace DIR --schema alternating --start simplified"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --unit [class]          运行单元测试"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --list                  列出所有 QTest 类（ctest 兼容）"));
 	writeLine(QStringLiteral("  ULin Hub.Tests.exe --list-suites           列出模块与行为用例"));
@@ -494,7 +496,7 @@ int runMainMenu()
 		writeLine(QStringLiteral("  1. 运行单元测试"));
 		writeLine(QStringLiteral("  2. ULinCore 行为测试"));
 		writeLine(QStringLiteral("  3. 插件市场行为测试"));
-		writeLine(QStringLiteral("  4. 工具 Schema 实验（L0/L1）"));
+		writeLine(QStringLiteral("  4. 工具 Schema 实验（Full/Alternating）"));
 		writeLine(QStringLiteral("  5. 与 ULinCore Agent 对话（真实模型）"));
 		writeLine(QStringLiteral("  0. 退出"));
 		QString choice;

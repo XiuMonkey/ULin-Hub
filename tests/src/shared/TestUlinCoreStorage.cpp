@@ -332,3 +332,32 @@ void TestUlinCoreStorage::settingsToolFailureLimitRoundTrip()
 	settings.reload();
 	QCOMPARE(settings.maxToolFailures(), 0);
 }
+
+void TestUlinCoreStorage::settingsAdvancedSchemaRoundTrip()
+{
+	UlinCoreSettings& settings = UlinCoreSettings::instance();
+	settings.setDataDir(m_tempDir.path() + QStringLiteral("/settings-advanced-schema"));
+	QCOMPARE(settings.familiarityStrength(), 1.0);
+	QCOMPARE(settings.intentReordering(), true);
+	settings.setFamiliarityStrength(0.63);
+	settings.setIntentReordering(false);
+	settings.save();
+	QFile file(settings.settingsPath());
+	QVERIFY(file.open(QIODevice::ReadOnly));
+	const QJsonObject stored = QJsonDocument::fromJson(file.readAll()).object();
+	QCOMPARE(stored.value(QStringLiteral("familiarityStrength")).toDouble(), 0.63);
+	QCOMPARE(stored.value(QStringLiteral("intentReordering")).toBool(), false);
+	QVERIFY(!stored.contains(QStringLiteral("schemaIntuitionWeightedEnabled")));
+	file.close();
+	settings.reload();
+	QCOMPARE(settings.familiarityStrength(), 0.63);
+	QCOMPARE(settings.intentReordering(), false);
+
+	settings.setFamiliarityStrength(3.0);
+	QCOMPARE(settings.familiarityStrength(), 1.0);
+	settings.setFamiliarityStrength(-2.0);
+	QCOMPARE(settings.familiarityStrength(), 0.0);
+	settings.resetToDefaults();
+	QCOMPARE(settings.familiarityStrength(), 1.0);
+	QCOMPARE(settings.intentReordering(), true);
+}

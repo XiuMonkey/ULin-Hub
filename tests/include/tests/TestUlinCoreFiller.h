@@ -7,6 +7,7 @@ class TestUlinCoreFiller : public QObject
 	Q_OBJECT
 private slots:
 	void investigateAndFill();
+	void reasoningOnNonNullStepUsesFiller();
 	void rejectUnauthorizedCalls();
 	void restrictCallerAndCapabilities();
 	void requireOneTypedAssignment();

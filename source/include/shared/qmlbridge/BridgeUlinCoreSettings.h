@@ -28,6 +28,8 @@ class UlinCoreSettingsBridge : public QObject
 	Q_PROPERTY(int maxSteps READ maxSteps WRITE setMaxSteps NOTIFY changed)
 	Q_PROPERTY(int maxToolFailures READ maxToolFailures WRITE setMaxToolFailures NOTIFY changed)
 	Q_PROPERTY(bool allowWrites READ allowWrites WRITE setAllowWrites NOTIFY changed)
+	Q_PROPERTY(double familiarityStrength READ familiarityStrength WRITE setFamiliarityStrength NOTIFY changed)
+	Q_PROPERTY(bool intentReordering READ intentReordering WRITE setIntentReordering NOTIFY changed)
 	Q_PROPERTY(QString dataDir READ dataDir NOTIFY changed)
 	Q_PROPERTY(QString settingsPath READ settingsPath NOTIFY changed)
 	Q_PROPERTY(QString status READ status NOTIFY statusChanged)
@@ -55,6 +57,8 @@ public:
 	int maxSteps() const { return UlinCore::UlinCoreSettings::instance().maxSteps(); }
 	int maxToolFailures() const { return UlinCore::UlinCoreSettings::instance().maxToolFailures(); }
 	bool allowWrites() const { return UlinCore::UlinCoreSettings::instance().allowWrites(); }
+	double familiarityStrength() const { return UlinCore::UlinCoreSettings::instance().familiarityStrength(); }
+	bool intentReordering() const { return UlinCore::UlinCoreSettings::instance().intentReordering(); }
 	QString dataDir() const { return UlinCore::UlinCoreSettings::instance().dataDir(); }
 	QString settingsPath() const { return UlinCore::UlinCoreSettings::instance().settingsPath(); }
 	QString status() const { return UlinCore::UlinCoreSettings::instance().status(); }
@@ -65,6 +69,8 @@ public:
 	void setMaxSteps(int value) { UlinCore::UlinCoreSettings::instance().setMaxSteps(value); }
 	void setMaxToolFailures(int value) { UlinCore::UlinCoreSettings::instance().setMaxToolFailures(value); }
 	void setAllowWrites(bool value) { UlinCore::UlinCoreSettings::instance().setAllowWrites(value); }
+	void setFamiliarityStrength(double value) { UlinCore::UlinCoreSettings::instance().setFamiliarityStrength(value); }
+	void setIntentReordering(bool value) { UlinCore::UlinCoreSettings::instance().setIntentReordering(value); }
 
 	Q_INVOKABLE void addProvider(const QString& name, const QString& baseUrl, const QString& apiKey)
 	{

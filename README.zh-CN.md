@@ -4,7 +4,7 @@
 
 ULin Hub 是一个基于 Qt 6 的桌面 Agent 工作台。程序由外壳、扩展接口层、内核三部分组成。外壳提供会话、终端、文件与外观。扩展接口层定义外壳与内核之间的接口。内核执行对话回合与工具调用。内核可以替换。
 
-当前版本 `alpha-0.1.4a`（`source/include/*/common/ClientInfo.h`）。主线平台为 Windows 10/11 x64。Linux x64 具备构建与打包脚本。依赖 Qt 6.5 及以上，Visual Studio 工程固定 Qt 6.11.2 与 MSVC 2022。
+当前版本 `alpha-0.1.6a`（`source/include/*/common/ClientInfo.h`）。主线平台为 Windows 10/11 x64。Linux x64 具备构建与打包脚本。依赖 Qt 6.5 及以上，Visual Studio 工程固定 Qt 6.11.2 与 MSVC 2022。
 
 ## 分层
 
@@ -282,7 +282,7 @@ pwsh -File misc/CI/run-tests.ps1 -Filter TestTerminalVt     # 只跑一个类
 - [扩展（.ext）开发](misc/docs/Archive/EXTENSION_DEV.zh-CN.md)：包结构、`info.json5`、`regulation.json5`、工具注册
 - [UlinCore 架构与使用](misc/docs/ULINCORE-GUIDE.zh-CN.md)、[内核内嵌说明](source/src/shared/common/agent/ulincore/README.md)
 - [UlinCore 名词词典](misc/docs/Dictionary/ULINCORE-DICTIONARY.zh-CN.md)
-- [UlinCore 黑盒实测结果（2026-12-20）](misc/docs/ULINCORE-EVAL-RESULT-20261220.zh-CN.md)：43 轮结果、失败归因、源码落点与检查建议
+- [UlinCore 黑盒实测结果（2026-12-20）](misc/docs/Experiment/ULINCORE-EVAL-RESULT-20261220.zh-CN.md)：43 轮结果、失败归因、源码落点与检查建议
 - [风格包说明与预览](assets/style-packs/README.md)
 - [CI 与检查器](misc/CI/README.md)、[测试工程](tests/README.md)
 - [代码规范](misc/docs/Regulation/CODE-STYLE.md)

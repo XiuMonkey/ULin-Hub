@@ -21,7 +21,7 @@ struct OpenAiModelConfig
 };
 
 // 把 ModelRequest 组装成 /chat/completions 的 JSON body；独立出来便于无网络核对
-// 实际发送的工具 Schema 展示方案（L0/L1）与默认路径是否一致。
+// 实际发送的工具 Schema 对照展示方案（全部完整/交错）与默认路径是否一致。
 QJsonObject buildChatRequestBody(const ModelRequest& request, const OpenAiModelConfig& config);
 
 // OpenAI 兼容的流式模型适配器：/chat/completions + SSE。

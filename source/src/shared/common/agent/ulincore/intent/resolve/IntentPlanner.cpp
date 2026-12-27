@@ -74,10 +74,9 @@ bool UlinCoreIntentPlanner::canInvestigate(const Intent& intent, QSet<QString>& 
 	path.insert(intent.name);
 	for (const ChainBranch& branch : intent.chain.branches) {
 		for (const ChainStep& step : branch.steps) {
-			// 调查链不能再次请求模型填充。
+			// 调查链不能再次请求模型填充；没有内联值的变量（step/reasoning 都算）会触发填充。
 			for (const auto& def : step.metadata.value(QStringLiteral("defVar")).toArray()) {
-				const auto source = def.toObject().value(QStringLiteral("source")).toObject();
-				if (source.value(QStringLiteral("kind")) == QStringLiteral("reasoning"))
+				if (!def.toObject().contains(QStringLiteral("value")))
 					return false;
 			}
 			const auto target = m_store->find(step.intent);

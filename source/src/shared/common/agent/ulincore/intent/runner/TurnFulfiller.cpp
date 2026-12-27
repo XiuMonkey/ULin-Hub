@@ -6,6 +6,7 @@
 #include "common/agent/ulincore/intuition/SchemaIntuition.h"
 #include "common/agent/ulincore/prompt/PromptBuilder.h"
 #include "common/agent/ulincore/prompt/WorkflowSkill.h"
+#include "common/agent/ulincore/intent/runner/FillerRunner.h"
 #include "common/agent/ulincore/intent/runner/RunnerSet.h"
 
 #include <QJsonObject>
@@ -32,6 +33,20 @@ int contextTokenEstimate(const UlinCoreSession* session)
 	for (const Message& message : session->messages())
 		chars += message.text.size() + message.thinking.size();
 	return int(chars / 4);
+}
+
+QString duplicateGeneratedDefVar(const IntentCall& call, const UlinCoreScope& scope)
+{
+	QSet<QString> declared;
+	for (const QJsonValue& value : call.metadata.value(QStringLiteral("defVar")).toArray()) {
+		const QString name = value.toObject().value(QStringLiteral("name")).toString().trimmed();
+		if (name.isEmpty())
+			continue;
+		if (scope.constants.contains(name) || scope.variables.contains(name) || declared.contains(name))
+			return name;
+		declared.insert(name);
+	}
+	return {};
 }
 }
 
@@ -199,6 +214,16 @@ void UlinCoreTurnFulfiller::handleComplete(int generation, const QList<IntentCal
 		return;
 	}
 
+	// 生成期工具调用可能立即触发变量 filler（filler 会再次请求同一模型）。
+	// 先让当前模型 onComplete 回调返回，再开始处理调用，避免在旧回调栈内重入
+	// OpenAI model 的流式状态。
+	if (k->m_generationRunner->m_generationPending) {
+		QTimer::singleShot(0, k, [this, generation, calls]() {
+			if (generation == m_generation && m_running && !m_cancelled)
+				fulfilIntent(generation, calls, 0);
+		});
+		return;
+	}
 	fulfilIntent(generation, calls, 0);
 }
 
@@ -490,6 +515,14 @@ void UlinCoreTurnFulfiller::fulfilIntent(int generation, const QList<IntentCall>
 			completeIntentFulfilment(generation, calls, index, call, IntentResult::failure(liveError));
 			return;
 		}
+		// 同名 defVar 在生成期就是调用错误：在执行工具前返回给模型，避免业务已经
+		// 执行、直到最终固化才因重复定义丢掉整条 Intent。
+		const QString duplicateVariable = duplicateGeneratedDefVar(call, scope);
+		if (!duplicateVariable.isEmpty()) {
+			completeIntentFulfilment(generation, calls, index, call,
+				IntentResult::failure(QStringLiteral("同名变量不允许重定义：%1").arg(duplicateVariable)));
+			return;
+		}
 		k->m_generationRunner->m_pendingConstants = scope.constants;
 		executionArguments = resolveArguments(executionArguments, scope, &liveError);
 		if (!liveError.isEmpty()) {
@@ -625,7 +658,11 @@ void UlinCoreTurnFulfiller::completeIntentFulfilment(int generation, const QList
 			k->m_generationRunner->m_generationScope.steps.insert(stepId, stepResult);
 		}
 		QString liveError;
-		if (!applyLiveVariables(call, result, &k->m_generationRunner->m_generationScope, &liveError))
+		const UlinCoreIntentRunner::VariableFiller liveFiller = [k, generation](const QJsonObject& request,
+			const QJsonObject& context, QJsonValue* value, QString* error) {
+			return k->m_fillerRunner->fill(generation, request, context, value, error);
+		};
+		if (!applyLiveVariables(call, result, &k->m_generationRunner->m_generationScope, liveFiller, &liveError))
 			qWarning().noquote() << "[UlinCore] live defVar failed:" << liveError;
 	}
 

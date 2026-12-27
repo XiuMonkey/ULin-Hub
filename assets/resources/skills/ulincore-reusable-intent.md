@@ -45,10 +45,12 @@ description: Build or generate a reusable ULinCore Intent. Covers constants, var
 
 - `defConst` 在 step 执行前生效；`defVar` 在 step 执行后生效。
 - 名字不能和 inputs / constants / variables 冲突。
-- `defVar` 只能引用当前或之前的 step；推理值用 `source.kind = "reasoning"`，并写 `description`。
-- `defVar` 的 `source.kind = "step"` 默认取该步的主值（`data.value`，其次 `data.text`，最后 `content`）。要取结构化结果里的一个字段，必须写 `source.path`（相对 `steps.<stepId>`）；例如 `{"kind":"step","stepId":"calc","path":"data.value.count"}`、`{"kind":"step","path":"data.text"}`。`write_file` 返回写入状态而不是正文，正文应引用 `inputs.*` 或原始来源。
+- `defVar` 声明的 `variables.*` 与原始步骤结果 `steps.*` 是同级但独立的类型；变量不是某一步结果的别名。生成期或保存后的链复用时，没有现成 `value` 的变量由 filler 根据证据推断产生。
+- `source` 说明推断依据：`source.kind = "reasoning"` 按 description 与上下文推理；`source.kind = "step"` 表示以 `source.stepId`（默认当前非 `null` 步骤）的步骤结果作为推断证据。`source.path` 可指明相关字段（如 `{"kind":"step","stepId":"calc","path":"data.value.count"}`），但变量仍然是推断后的值，不等于原始步骤结果。要直接引用原始结果，请使用 `steps.*`。
+- `defVar.value` 只是当前生成期样例，保存时删除；要逐字复制输入，引用 `inputs.*` 或在 description 中明确由某个 step 证据推导。
+- `write_file` 返回写入状态而不是正文，正文应引用 `inputs.*` 或原始来源。
 - `defVar.value` 只是本次样例，落盘时删除。
-- reasoning 的 `description` 可用 `{needs:[...],desc:"..."}`；`needs` 只能引用已存在的 inputs/steps/variables。
+- reasoning 的 `description` 可用 `{needs:[...],desc:"..."}`；`needs` 可引用 inputs/constants/variables、前序 steps，也可引用当前非 `null` 步骤自身（`steps.<当前stepId>`），因为该步骤成功返回后其结果才用于变量推理。
 - 同值常量与 inputs 同名冲突时，只有确定它不随参数变化才写 `forceConst: true`。
 
 错误：把输入的当前值复制成常量。正确：`{ "$ref": "inputs.entry" }`。

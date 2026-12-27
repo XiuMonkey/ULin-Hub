@@ -555,9 +555,27 @@ void TestUlinCoreBehavior::jsResultsUseDataValue()
 	QVERIFY2(replayed.ok, qPrintable(replayed.error));
 	QCOMPARE(replayed.finalText, QStringLiteral("sum=5 legacy=5 product=6"));
 
+	// step 来源不是步骤结果的别名：回放时必须通过 filler 推断，并告知源头 step。
+	for (const auto& [name, value] : {
+		std::pair<QString, QJsonValue>{ QStringLiteral("sum"), 5 },
+		std::pair<QString, QJsonValue>{ QStringLiteral("product"), 6 } }) {
+		h.model->reply({ modelCall(QStringLiteral("fill-%1").arg(name), QStringLiteral("null"),
+			QJsonObject(), QString(),
+			QJsonObject{
+				{ QStringLiteral("caller"), QStringLiteral("filler") },
+				{ QStringLiteral("defVar"), QJsonArray{ QJsonObject{
+					{ QStringLiteral("name"), name }, { QStringLiteral("value"), value } } } }
+			}) }, QString(), Usage{ 4, 1 });
+	}
 	const TurnResult fields = h.run(QStringLiteral(R"(/it js_step_fields {a:2,b:3})"));
 	QVERIFY2(fields.ok, qPrintable(fields.error));
 	QCOMPARE(fields.finalText, QStringLiteral("sum=5 product=6"));
+	QCOMPARE(h.model->requests.size(), 2);
+	const QString& firstFillPrompt = h.model->requests.at(0).systemPrompt;
+	QVERIFY(firstFillPrompt.contains(QStringLiteral("Fill only the current runtime variable")));
+	QVERIFY(firstFillPrompt.contains(QStringLiteral("\"kind\":\"step\"")));
+	QVERIFY(firstFillPrompt.contains(QStringLiteral("\"stepId\":\"calc\"")));
+	QVERIFY(firstFillPrompt.contains(QStringLiteral("\"path\":\"data.value.sum\"")));
 
 	const TurnResult arrayArg = h.run(QStringLiteral(R"(/it js_array_arg {items:[["A",1],["B",2]]})"));
 	QVERIFY2(arrayArg.ok, qPrintable(arrayArg.error));
@@ -565,7 +583,7 @@ void TestUlinCoreBehavior::jsResultsUseDataValue()
 	QVERIFY(arrayData.value(QStringLiteral("isArray")).toBool());
 	QCOMPARE(arrayData.value(QStringLiteral("length")).toInt(), 2);
 	QCOMPARE(arrayData.value(QStringLiteral("first")).toString(), QStringLiteral("A"));
-	QCOMPARE(h.model->requests.size(), 0);
+	QCOMPARE(h.model->requests.size(), 2);
 }
 
 // 行为：链中带 metadata.constraints 的写步骤只在条件成立时执行。
@@ -828,8 +846,8 @@ void TestUlinCoreBehavior::onFalseJumpsBetweenBranches()
 	QVERIFY(!evalFailed.finalText.contains(QStringLiteral("must-not-run")));
 
 	// 触发步自己的 defConst / defVar 在假跳转时不能泄漏到目标分支；目标分支可以重新声明同名符号。
-	// gate 的 defConst 供自身的 arguments 使用；目标分支 prepare 用 read_file 的结果作为
-	// gateVar 的真实 source（不再依赖保存后被删除的 defVar.value 样例）。
+	// gate 的 defConst 供自身的 arguments 使用；目标分支 prepare 的 read_file 结果是
+	// gateVar 的推断证据（不再依赖保存后被删除的 defVar.value 样例），由 filler 填值。
 	// fallback 引用到 fresh/ok 才算恢复到了进入 gate 前的 scope。
 	QVERIFY(h.writeText(QStringLiteral("scope-ok.txt"), QStringLiteral("ok")));
 	const QJsonObject scoped = QJsonDocument::fromJson(R"json({
@@ -851,9 +869,19 @@ void TestUlinCoreBehavior::onFalseJumpsBetweenBranches()
 	})json").object();
 	const TurnResult scopeSaved = h.run(defineOnlyCommand(scoped));
 	QVERIFY2(scopeSaved.ok, qPrintable(scopeSaved.error));
+	h.model->reply({ modelCall(QStringLiteral("fill-gateVar"), QStringLiteral("null"), QJsonObject(), QString(),
+		QJsonObject{
+			{ QStringLiteral("caller"), QStringLiteral("filler") },
+			{ QStringLiteral("defVar"), QJsonArray{ QJsonObject{
+				{ QStringLiteral("name"), QStringLiteral("gateVar") }, { QStringLiteral("value"), QStringLiteral("ok") } } } }
+		}) }, QString(), Usage{ 4, 1 });
 	const TurnResult scopeResult = h.run(QStringLiteral("/it jump_scope_runtime {}"));
 	QVERIFY2(scopeResult.ok, qPrintable(scopeResult.error));
 	QCOMPARE(scopeResult.finalText, QStringLiteral("fresh:fresh/ok"));
+	QCOMPARE(h.model->requests.size(), 1);
+	const QString& gateFillPrompt = h.model->requests.at(0).systemPrompt;
+	QVERIFY(gateFillPrompt.contains(QStringLiteral("\"kind\":\"step\"")));
+	QVERIFY(gateFillPrompt.contains(QStringLiteral("\"stepId\":\"prepare\"")));
 	QVERIFY(!QFile::exists(QDir(h.workspace).filePath(QStringLiteral("leak.txt"))));
 	const QJsonArray scopeEvidence = lastFulfilmentResult(h).data.value(QStringLiteral("_onFalseEvidence")).toArray();
 	QCOMPARE(scopeEvidence.size(), 1);
@@ -951,6 +979,67 @@ void TestUlinCoreBehavior::fillerReasoningValue()
 		QVERIFY(!message.text.contains(QStringLiteral("YES evidence")));
 }
 
+// 行为：生成期遇到没有样例值的 reasoning 变量时也走 filler；保存的链回放时同样重新推断。
+// 验证：非 null 生产步骤上的变量不会退回 read 的 result.content；两次 filler 各产出一版输出；
+// description.needs 引用当前生产步骤自身（steps.read）可以保存并在回放时作为证据。
+void TestUlinCoreBehavior::liveReasoningVariableUsesFiller()
+{
+	BehaviorHarness h;
+	QVERIFY(h.dir.isValid());
+	QVERIFY(h.writeText(QStringLiteral("note.txt"), QStringLiteral("FIRST")));
+	const QJsonObject metadata{
+		{ QStringLiteral("defVar"), QJsonArray{ QJsonObject{
+			{ QStringLiteral("name"), QStringLiteral("outText") },
+			{ QStringLiteral("type"), QStringLiteral("string") },
+			{ QStringLiteral("description"), QJsonObject{
+				{ QStringLiteral("desc"), QStringLiteral("Return the exact text read from the file.") },
+				{ QStringLiteral("needs"), QJsonArray{
+					QStringLiteral("inputs.path"), QStringLiteral("steps.read")
+				} }
+			} },
+			{ QStringLiteral("source"), QJsonObject{ { QStringLiteral("kind"), QStringLiteral("reasoning") } } }
+		} } }
+	};
+	h.model->reply({
+		modelCall(QStringLiteral("gen-read"), QStringLiteral("read_file"),
+			QJsonObject{ { QStringLiteral("path"), ref(QStringLiteral("inputs.path")) } },
+			QStringLiteral("read"), metadata),
+		modelCall(QStringLiteral("gen-output"), QStringLiteral("output"),
+			QJsonObject{ { QStringLiteral("template"), QJsonArray{ ref(QStringLiteral("variables.outText")) } } })
+	}, QString(), Usage{ 10, 5 });
+	auto replyWithValue = [&h](const QString& text) {
+		h.model->reply({ modelCall(QStringLiteral("fill-outText"), QStringLiteral("null"), QJsonObject(), QString(),
+			QJsonObject{
+				{ QStringLiteral("caller"), QStringLiteral("filler") },
+				{ QStringLiteral("defVar"), QJsonArray{ QJsonObject{
+					{ QStringLiteral("name"), QStringLiteral("outText") }, { QStringLiteral("value"), text } } } }
+			}) }, QString(), Usage{ 4, 1 });
+	};
+	replyWithValue(QStringLiteral("FIRST"));
+	const QJsonObject generationMeta{
+		{ QStringLiteral("tags"), QJsonArray{ QStringLiteral("save") } },
+		{ QStringLiteral("generationMode"), QJsonObject{ { QStringLiteral("allowBareLiterals"), false } } },
+		{ QStringLiteral("prompt"), QStringLiteral("Read the file and return its exact text.") }
+	};
+	const TurnResult generated = h.run(QStringLiteral("/it reasoning_generated {path:\"note.txt\"} -> %1")
+		.arg(compactJson(generationMeta)));
+	QVERIFY2(generated.ok, qPrintable(generated.error));
+	QCOMPARE(generated.finalText, QStringLiteral("FIRST"));
+	QCOMPARE(h.model->requests.size(), 2);
+	const QString& liveFillPrompt = h.model->requests.at(1).systemPrompt;
+	QVERIFY(liveFillPrompt.contains(QStringLiteral("Fill only the current runtime variable")));
+	QVERIFY(liveFillPrompt.contains(QStringLiteral("\"kind\":\"reasoning\"")));
+	QVERIFY(liveFillPrompt.contains(QStringLiteral("\"step\":\"read\"")));
+
+	QVERIFY(h.writeText(QStringLiteral("note.txt"), QStringLiteral("SECOND")));
+	replyWithValue(QStringLiteral("SECOND"));
+	const TurnResult reused = h.run(QStringLiteral(R"(/it reasoning_generated {path:"note.txt"})"));
+	QVERIFY2(reused.ok, qPrintable(reused.error));
+	QCOMPARE(reused.finalText, QStringLiteral("SECOND"));
+	QCOMPARE(h.model->requests.size(), 3);
+	QVERIFY(h.model->requests.at(2).systemPrompt.contains(QStringLiteral("\"step\":\"read\"")));
+}
+
 // 行为：ruleDependent 生成回合捕获两次工具调用并固化为 chain。
 // 验证：$ref 参数、步骤 ID、defVar/defConst 规则、output 的动态引用在固化后保留；
 // 换文件内容后直接复用，结果随输入变化且不再请求模型。
@@ -1005,6 +1094,56 @@ void TestUlinCoreBehavior::ruleDependentGenerationReuse()
 	QVERIFY2(reused.ok, qPrintable(reused.error));
 	QCOMPARE(reused.finalText, QStringLiteral("BETA-9"));
 	QCOMPARE(h.model->requests.size(), 1);
+}
+
+// 行为：生成期某一步已声明 defVar 后，后续步骤再次声明同名变量应作为工具错误
+// 返回给模型，而不是等到最终保存时才拒绝整条 Intent。
+// 验证：模型下一轮收到“同名变量不允许重定义”；模型去掉重复声明后可成功保存并输出。
+// 失败模式：重复只在日志里 warning、业务步骤继续成功，随后整条生成被丢弃。
+void TestUlinCoreBehavior::duplicateGeneratedDefVarReturnedAsToolError()
+{
+	BehaviorHarness h;
+	QVERIFY(h.dir.isValid());
+	QVERIFY(h.writeText(QStringLiteral("note.txt"), QStringLiteral("ALPHA-7")));
+	const QJsonArray duplicateDefVar{ QJsonObject{
+		{ QStringLiteral("name"), QStringLiteral("finalText") },
+		{ QStringLiteral("type"), QStringLiteral("string") },
+		{ QStringLiteral("description"), QStringLiteral("写入后原样返回的文本") },
+		{ QStringLiteral("value"), QStringLiteral("ALPHA-7") }
+	} };
+	const QJsonObject readArguments{
+		{ QStringLiteral("path"), ref(QStringLiteral("inputs.path")) }
+	};
+	const QJsonObject outputArguments{
+		{ QStringLiteral("template"), QJsonArray{ ref(QStringLiteral("variables.finalText")) } }
+	};
+	h.model->reply({
+		modelCall(QStringLiteral("gen-read"), QStringLiteral("read_file"), readArguments,
+			QStringLiteral("read"), QJsonObject{{QStringLiteral("defVar"), duplicateDefVar}}),
+		modelCall(QStringLiteral("gen-output-duplicate"), QStringLiteral("output"), outputArguments,
+			QStringLiteral("render"), QJsonObject{{QStringLiteral("defVar"), duplicateDefVar}})
+	});
+	h.model->reply({
+		modelCall(QStringLiteral("gen-output-corrected"), QStringLiteral("output"), outputArguments,
+			QStringLiteral("render"))
+	});
+
+	const TurnResult result = h.run(QStringLiteral(
+		R"(/it duplicate_var_note {path:"note.txt"} -> {tags:["save"],generationMode:{"allowBareLiterals":false},prompt:"Read the note and expose its text as output."})"));
+	QVERIFY2(result.ok, qPrintable(result.error));
+	QCOMPARE(result.finalText, QStringLiteral("ALPHA-7"));
+	QCOMPARE(h.model->requests.size(), 2);
+	QVERIFY(h.kernel.intents().contains(QStringLiteral("duplicate_var_note")));
+
+	bool sawDuplicateError = false;
+	for (const Message& message : h.model->requests.at(1).messages) {
+		if (message.text.contains(QStringLiteral("同名变量不允许重定义"))
+			&& message.text.contains(QStringLiteral("finalText"))) {
+			sawDuplicateError = true;
+			break;
+		}
+	}
+	QVERIFY2(sawDuplicateError, "duplicate defVar error was not returned to the model");
 }
 
 // 行为：rawGen 纯编写新格式 Intent 并只保存，不执行业务步骤。

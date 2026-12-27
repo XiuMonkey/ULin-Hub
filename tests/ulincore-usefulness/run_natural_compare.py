@@ -194,7 +194,7 @@ def main() -> int:
         "kind": "natural single-message usefulness comparison",
         "tasks": tasks, "trials": args.trials, "arms": arms, "model": public_model,
         "limits": {"maxSteps": 0, "maxToolFailures": 0, "timeout_s": args.timeout_s},
-        "schemaDisplay": "L1 alternating (FSFS...) - product default and console default",
+        "schema": wc.schema_provenance(settings_data),
         "promptPolicy": "same ordinary user request for both arms; no /it, no mention of Intent or tools",
         "score": "A: file+output business correctness; G: file/output/guard; C: exact ids+score JSON",
         "intentUse": "ULinCore: any non-builtin Intent saved in fresh intents.json after the turn",

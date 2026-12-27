@@ -1681,7 +1681,7 @@ Click “New chat” above to start</translation>
         <translation>Copy reply</translation>
     </message>
     <message id="ulincore_nav_runtime">
-        <translation>Runtime</translation>
+        <translation>Advanced</translation>
     </message>
     <message id="account_login_title">
         <translation>DeepSeek sign-in</translation>
@@ -1856,6 +1856,18 @@ Click “New chat” above to start</translation>
     </message>
     <message id="schedule_datetime_fmt">
         <translation>MMM d HH:mm</translation>
+    </message>
+    <message id="ulincore_schema_intuition_title">
+        <translation>Schema intuition (weighted)</translation>
+    </message>
+    <message id="ulincore_familiarity_strength">
+        <translation>Familiarity strength</translation>
+    </message>
+    <message id="ulincore_familiarity_strength_hint">
+        <translation>0 = familiarity off; 0.5 ≈ first optimization; 1.0 = second optimization. Higher values retain familiarity longer and make it stronger; above 0.5 the full-metadata budget is tightened too.</translation>
+    </message>
+    <message id="ulincore_intent_reordering">
+        <translation>Enable intent reordering</translation>
     </message>
 </context>
 </TS>

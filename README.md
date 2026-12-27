@@ -4,7 +4,7 @@
 
 ULin Hub is a desktop workbench for agent workloads built on Qt 6. The program consists of a shell, an extension interface layer and a kernel. The shell provides sessions, terminal, files and appearance. The extension interface layer defines the interface between shell and kernel. The kernel executes conversation turns and tool calls. The kernel is replaceable.
 
-Current version `alpha-0.1.4a` (`source/include/*/common/ClientInfo.h`). The main platform is Windows 10/11 x64. Linux x64 has build and packaging scripts. Requires Qt 6.5 or later; the Visual Studio projects pin Qt 6.11.2 and MSVC 2022.
+Current version `alpha-0.1.6a` (`source/include/*/common/ClientInfo.h`). The main platform is Windows 10/11 x64. Linux x64 has build and packaging scripts. Requires Qt 6.5 or later; the Visual Studio projects pin Qt 6.11.2 and MSVC 2022.
 
 ## Layers
 
@@ -282,7 +282,7 @@ On failure the test step reports the last 8 lines of output as an annotation via
 - [Extension (.ext) development](misc/docs/Archive/EXTENSION_DEV.zh-CN.md): package layout, `info.json5`, `regulation.json5`, tool registration
 - [UlinCore architecture and usage](misc/docs/ULINCORE-GUIDE.zh-CN.md), [kernel notes](source/src/shared/common/agent/ulincore/README.md)
 - [UlinCore dictionary](misc/docs/Dictionary/ULINCORE-DICTIONARY.zh-CN.md)
-- [UlinCore black-box evaluation result (2026-12-20)](misc/docs/ULINCORE-EVAL-RESULT-20261220.zh-CN.md): 43-round results, failure attribution, source locations, and checks
+- [UlinCore black-box evaluation result (2026-12-20)](misc/docs/Experiment/ULINCORE-EVAL-RESULT-20261220.zh-CN.md): 43-round results, failure attribution, source locations, and checks
 - [Style packs and previews](assets/style-packs/README.md)
 - [CI and checkers](misc/CI/README.md), [test project](tests/README.md)
 - [Code style](misc/docs/Regulation/CODE-STYLE.md)

@@ -35,7 +35,20 @@ Changing value → variable. Fixed value → constant.
 {"caller":"chain","defVar":[{"name":"text","type":"string","description":"content of this step","source":{"kind":"step"}}]}
 ```
 
-Rules: no name collision; `defVar` references a prior/current step; reasoning uses `source.kind="reasoning"`; do not bake today’s input values into `defConst`. A step-sourced value is taken from `data.value`, then `data.text`, then `content`; to select one field of a structured result, set `source.path` relative to `steps.<stepId>` (for example `"path":"data.value.count"`). `write_file` returns write status, not the written text.
+Rules: no name collision; do not bake today’s input values into `defConst`.
+`defVar` declares a **variable** (`variables.*`), which is distinct from a raw step result
+(`steps.*`). When a variable has no current `value`, it is produced by inference through
+the filler during generation or chain reuse.
+`source` describes the evidence used to infer it, not an alias:
+- `source.kind="reasoning"`: infer from the variable description and available context.
+- `source.kind="step"`: `source.stepId` names the producing step whose result is evidence
+  (default to the current non-null step). `source.path` may point at a relevant field
+  relative to `steps.<stepId>` (for example `"path":"data.value.count"`), but the variable
+  is still an inferred value, not the raw step result. To use the raw result directly,
+  reference `steps.*` in arguments/output.
+`defVar.value` is only the current generation sample and is removed on save. If exact text
+is required, reference `inputs.*` or a step-sourced variable whose description makes that
+derivation explicit. `write_file` returns write status, not the written text.
 
 ### Step conditions (`when`)
 

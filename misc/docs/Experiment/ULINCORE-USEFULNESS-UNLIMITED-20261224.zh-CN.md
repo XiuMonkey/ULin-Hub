@@ -87,7 +87,7 @@
 
 ## 3. 跨会话迁移测试
 
-测试代码：[run_cross_session_compare.py](../../tests/ulincore-usefulness/run_cross_session_compare.py)。
+测试代码：[run_cross_session_compare.py](../../../tests/ulincore-usefulness/run_cross_session_compare.py)。
 
 ### 方法
 

@@ -18,6 +18,8 @@
 #include <QUrl>
 #include <QVariantMap>
 
+#include <cmath>
+
 namespace UlinCore
 {
 namespace
@@ -178,6 +180,9 @@ void UlinCoreSettings::ensureLoaded()
 	m_maxToolFailures = qMax(0, root.value(QStringLiteral("maxToolFailures")).toInt(0));
 	m_allowWrites = root.value(QStringLiteral("allowWrites")).toBool(m_allowWrites);
 	m_allowFullAccess = root.value(QStringLiteral("allowFullAccess")).toBool(m_allowFullAccess);
+	const double strength = root.value(QStringLiteral("familiarityStrength")).toDouble(m_familiarityStrength);
+	m_familiarityStrength = std::isfinite(strength) ? qBound(0.0, strength, 1.0) : 1.0;
+	m_intentReordering = root.value(QStringLiteral("intentReordering")).toBool(m_intentReordering);
 }
 
 QVariantList UlinCoreSettings::providers() const
@@ -545,7 +550,9 @@ bool UlinCoreSettings::writeFile(QString* error) const
 		{ QStringLiteral("maxSteps"), m_maxSteps },
 		{ QStringLiteral("maxToolFailures"), m_maxToolFailures },
 		{ QStringLiteral("allowWrites"), m_allowWrites },
-		{ QStringLiteral("allowFullAccess"), m_allowFullAccess }
+		{ QStringLiteral("allowFullAccess"), m_allowFullAccess },
+		{ QStringLiteral("familiarityStrength"), m_familiarityStrength },
+		{ QStringLiteral("intentReordering"), m_intentReordering }
 	};
 	file.write(QJsonDocument(body).toJson(QJsonDocument::Indented));
 
@@ -610,6 +617,8 @@ void UlinCoreSettings::resetToDefaults()
 	m_maxToolFailures = 0;
 	m_allowWrites = false;
 	m_allowFullAccess = false;
+	m_familiarityStrength = 1.0;
+	m_intentReordering = true;
 	m_loaded = true;
 	save();
 	emit changed();
@@ -682,6 +691,25 @@ void UlinCoreSettings::setAllowFullAccess(bool value)
 	if (m_allowFullAccess == value)
 		return;
 	m_allowFullAccess = value;
+	emit changed();
+}
+
+void UlinCoreSettings::setFamiliarityStrength(double value)
+{
+	if (!std::isfinite(value))
+		return;
+	const double clamped = qBound(0.0, value, 1.0);
+	if (qFuzzyCompare(m_familiarityStrength + 1.0, clamped + 1.0))
+		return;
+	m_familiarityStrength = clamped;
+	emit changed();
+}
+
+void UlinCoreSettings::setIntentReordering(bool value)
+{
+	if (m_intentReordering == value)
+		return;
+	m_intentReordering = value;
 	emit changed();
 }
 } // namespace UlinCore

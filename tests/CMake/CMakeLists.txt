@@ -238,7 +238,7 @@ target_include_directories(ulinhub_tests PRIVATE
 	# libvterm 只公开 include/ 这一层（src/ 内部头按同目录相对包含）
 	"${ULINHUB_SOURCE_ROOT}/3rdparty/libvterm/include")
 
-target_compile_definitions(ulinhub_tests PRIVATE QT_NO_DEPRECATED_WARNINGS)
+target_compile_definitions(ulinhub_tests PRIVATE QT_NO_DEPRECATED_WARNINGS ULINCORE_TEST_SCHEMA_VARIANTS)
 
 # ExtensionLoader.cpp 用 <QtCore/private/qzipreader_p.h>，与主工程一致地链私有模块。
 if(NOT TARGET Qt6::CorePrivate)

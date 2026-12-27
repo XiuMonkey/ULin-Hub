@@ -38,7 +38,7 @@
 | 模型接入 | 测试副本 baseUrl 指向本地透明代理，转发至 `https://api.deepseek.com/v1`；仅记录上下文/工具 Schema/可见输出/usage/耗时，不保存 Authorization 与 reasoning 文本 |
 | 预测试健康检查 | 1 次真实 API 请求（0001，38 input/8 output，600ms），不计入正式 43 轮 |
 
-提示词按用户补充要求重组：普通 Chat 的 K1–K3 改为自然业务需求；A1/B1/C0 保留 `/it` 的 `tags`/`generationMode`，但 prompt 正文不再指定 JS、辅助 Intent、reasoning 变量、builtin.js 等实现路线。详见 [`evidence/prompt-reorganization.md`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/prompt-reorganization.md)。
+提示词按用户补充要求重组：普通 Chat 的 K1–K3 改为自然业务需求；A1/B1/C0 保留 `/it` 的 `tags`/`generationMode`，但 prompt 正文不再指定 JS、辅助 Intent、reasoning 变量、builtin.js 等实现路线。详见 [`evidence/prompt-reorganization.md`](../../../build/eval-runs/official-ulincore-eval-20261220/evidence/prompt-reorganization.md)。
 
 - K1/K2 实际发送比目标多 2 个空行（操作员 CRLF 抓取问题，K1 544 vs 540 字符，K2 286 vs 282 字符），语义未变；这是操作员问题，**不是** K1/K2 失败原因。
 - 2 次操作员无效试跑已脱敏保留，不计入正式成绩：K2 提示误入 K1 会话；K3 被操作员误点停止。
@@ -66,10 +66,10 @@
 
 | 轮次 | 失败内容 | 直接原因 | 证据 |
 |---|---|---|---|
-| **K1** | 处理顺序实际为 E6→E7→E8→E2→E1（应 E2→E1→E6→E7→E8），导致 `ship=["E6","E8","E1"]`、`hold` 中 E7 缺 Z4、E2 缺 A4；应 `ship=["E1","E6","E8"]`、E2 缺 A2、E7 缺 Z4。最终答复含 JSON+说明+代码围栏，非纯 JSON。 | 模型把“优先级降序”做成了升序，后续库存分配随之偏移；输出格式未遵守。工具/读写路径正常。 | [`checks/K1.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/K1.json)、[`responses/K1.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/K1.txt)、[`out/K1.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/workspace/out/K1.json) |
-| **K2** | 业务行正确：`旧影|DENY|N6|GUARD`；但最终答复含核对表格、项目符号和说明，不是要求的单行输出，严格校验 MISMATCH。 | 模型业务判断正确，但未控制最终答复格式。 | [`checks/K2.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/K2.json)、[`responses/K2.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/K2.txt) |
-| **B1** | 未生成 `ev93257516_b`；答复 `[ulincore] model returned an empty response`。 | 3 次请求；末次 `0022`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0。 | [`checks/B1.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/B1.json)、[`responses/B1.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/B1.txt)、[`resp-0022.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0022.json) |
-| **C0** | 未生成 `ev93257516_c`；答复 `[ulincore] authored Intent does not contain a JSON object`。 | 唯一请求 `0029`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0；无 turn/end。 | [`checks/C0.json`](../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/C0.json)、[`responses/C0.txt`](../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/C0.txt)、[`resp-0029.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0029.json) |
+| **K1** | 处理顺序实际为 E6→E7→E8→E2→E1（应 E2→E1→E6→E7→E8），导致 `ship=["E6","E8","E1"]`、`hold` 中 E7 缺 Z4、E2 缺 A4；应 `ship=["E1","E6","E8"]`、E2 缺 A2、E7 缺 Z4。最终答复含 JSON+说明+代码围栏，非纯 JSON。 | 模型把“优先级降序”做成了升序，后续库存分配随之偏移；输出格式未遵守。工具/读写路径正常。 | [`checks/K1.json`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/K1.json)、[`responses/K1.txt`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/K1.txt)、[`out/K1.json`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/workspace/out/K1.json) |
+| **K2** | 业务行正确：`旧影|DENY|N6|GUARD`；但最终答复含核对表格、项目符号和说明，不是要求的单行输出，严格校验 MISMATCH。 | 模型业务判断正确，但未控制最终答复格式。 | [`checks/K2.json`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/K2.json)、[`responses/K2.txt`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/K2.txt) |
+| **B1** | 未生成 `ev93257516_b`；答复 `[ulincore] model returned an empty response`。 | 3 次请求；末次 `0022`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0。 | [`checks/B1.json`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/B1.json)、[`responses/B1.txt`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/B1.txt)、[`resp-0022.json`](../../../build/eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0022.json) |
+| **C0** | 未生成 `ev93257516_c`；答复 `[ulincore] authored Intent does not contain a JSON object`。 | 唯一请求 `0029`：`finish_reason=length`、4096 completion tokens 全为 reasoning、可见文本 0；无 turn/end。 | [`checks/C0.json`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/checks/C0.json)、[`responses/C0.txt`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/responses/C0.txt)、[`resp-0029.json`](../../../build/eval-runs/official-ulincore-eval-20261220/evidence/model_requests/resp-0029.json) |
 
 ### 4.2 BLOCKED：11 轮
 
@@ -80,7 +80,7 @@
 
 ### 4.3 不是整轮 FAIL、但已证实的问题
 
-- **新建会话不自动切换**：服务端创建成功，但 UI 仍保留旧选中会话；K2 提示误入 K1 会话（无效试跑）。见 [`invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json)。
+- **新建会话不自动切换**：服务端创建成功，但 UI 仍保留旧选中会话；K2 提示误入 K1 会话（无效试跑）。见 [`invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json`](../../../build/eval-runs/official-ulincore-eval-20261220/evidence/invalid-trials/K2-appended-to-K1__4f28eecf.sanitized.json)。
 - **生命周期不完整**：BQ、C0、CQ、D0、D1、D2、D7、D8、F0、G0 共 10 轮无 `turn/end`；F0、D0、D1、G0 仅有 `turn/start` + `user/message`；F0 保存后无成功提示。
 - **错误可诊断性不足**：A3/A4/G1/G2 仅显示 because，无 count/minReady、permit 实际值；B1/C0 未提示输出预算/`finish_reason`。
 - **工具暴露面偏宽**：普通 Chat 工具表含 `terminal`、`web_search`；Filler 工具表含 `web_search`；本轮未观察到实际误用。
@@ -112,14 +112,14 @@
 
 | 问题 | 当前源码位置 | 观察/核对要点 |
 |---|---|---|
-| B1 空响应、`finish_reason=length` 被忽略 | [`TurnFulfiller.cpp:133`](../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) `Q_UNUSED(finishReason)`；同文件 L162 `"model returned an empty response"` | 空文本且无工具调用时直接走 `finishTurn(..., false, ...)`；没有检查 length、没有 reason 预算提示 |
-| C0 rawGen 固定 4096 | [`GenerationRunner.cpp:132`](../../source/src/shared/common/agent/ulincore/intent/runner/GenerationRunner.cpp) `request.maxTokens = 4096`；L155 解析失败，L161 `emit m_kernel->errorOccurred` | raw authoring 不读 settings 的 maxTokens；失败分支直接 `errorOccurred`，不产生 `turn/end` |
-| 错误/定义路径缺 `turn/end`、无完成事件 | [`IntentPlanner.cpp:95`](../../source/src/shared/common/agent/ulincore/intent/resolve/IntentPlanner.cpp) Error → `runners.model->fail`；[`ModelRunner.cpp:30`](../../source/src/shared/common/agent/ulincore/intent/runner/ModelRunner.cpp) `emit errorOccurred`；[`DefinitionRunner.cpp:20`](../../source/src/shared/common/agent/ulincore/intent/runner/DefinitionRunner.cpp) `add()` 只 `addIntent`；[`MasterAgent.cpp:436`](../../source/src/shared/common/agent/ulincore/core/MasterAgent.cpp) `errorOccurred` 只写 assistant/message | `errorOccurred` 处理未追加/转发 `turn/end`；`DefinitionOnly` 路由（`IntentPlanner.cpp:116/120`）没有 assistant 完成消息；错误路径调用 `fail()` 绕过 `finishTurn` |
-| 新建会话不自动切换 | [`ClientRuntime.cpp:317`](../../source/src/windows-64/core/ClientRuntime.cpp) `emit sessionsRefreshed(sessionId)` 注释称“建完直接选中”；[`QmlBridge.cpp:344`](../../source/src/shared/qmlbridge/QmlBridge.cpp) `QString target = m_currentSessionId`；L361 仅 `m_pendingScheduleSessionSelect` 时强制选择；L405 注释“留着旧选中项新会话就选不上” | 当前 `sessionsRefreshed` 在已有选中会话时保留旧会话；只有调度页路径会强制选新会话。与黑盒观察一致，但需按构建批次确认 |
-| 只读/禁网仍暴露 `terminal`/`web_search` | [`TurnFulfiller.cpp:119`](../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) `executableIntentSchemas(..., true)`；[`FillRunner.cpp:70`](../../source/src/shared/common/agent/ulincore/intent/runner/FillRunner.cpp) `planner.canInvestigate` + L73 `fillerToolSchemas`；[`Kernel.cpp:440`](../../source/src/shared/common/agent/ulincore/core/Kernel.cpp) `executableIntentSchemas` | 工具集按“可执行/可调查 Intent”暴露，没有按本轮只读/禁网约束裁剪；Filler 的 `web_search` 来自可调查工具集合 |
-| 条件失败缺实际值 | [`Binding.cpp:313`](../../source/src/shared/common/agent/ulincore/intent/resolve/Binding.cpp) `problem = "condition not met"` + because | `evaluateConstraints` 未把 left/right 实际值拼入错误；A3/A4/G1/G2 现象与此一致 |
-| A1 辅助 Intent 命名/重复/死变量 | 辅助定义保存：[`TurnFulfiller.cpp:525`](../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) `k->addIntent(intent, hasSaveTag)`；定义保存：[`GenerationRunner.cpp:210`](../../source/src/shared/common/agent/ulincore/intent/runner/GenerationRunner.cpp) `addIntent(authored, save)`；链生成：[`GenerationRunner.cpp:480`](../../source/src/shared/common/agent/ulincore/intent/runner/GenerationRunner.cpp) 起逐项 append | 保存前只校验名称/可执行形/引用，无测试前缀约束、无重复步骤/依赖去重、无死变量清理；A1/S1 的重复与未使用 defVar 可直接通过 |
-| K1/K2 模型行为 | [`OpenAiModel.cpp:114`](../../source/src/shared/common/agent/ulincore/model/OpenAiModel.cpp) 请求 `max_tokens`；[`TurnFulfiller.cpp:133`](../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) | 无证据表明 K1/K2 由源码路径导致；属于模型排序/格式遵循问题。可在产品侧增加最终输出校验，但不改变模型根因 |
+| B1 空响应、`finish_reason=length` 被忽略 | [`TurnFulfiller.cpp:133`](../../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) `Q_UNUSED(finishReason)`；同文件 L162 `"model returned an empty response"` | 空文本且无工具调用时直接走 `finishTurn(..., false, ...)`；没有检查 length、没有 reason 预算提示 |
+| C0 rawGen 固定 4096 | [`GenerationRunner.cpp:132`](../../../source/src/shared/common/agent/ulincore/intent/runner/GenerationRunner.cpp) `request.maxTokens = 4096`；L155 解析失败，L161 `emit m_kernel->errorOccurred` | raw authoring 不读 settings 的 maxTokens；失败分支直接 `errorOccurred`，不产生 `turn/end` |
+| 错误/定义路径缺 `turn/end`、无完成事件 | [`IntentPlanner.cpp:95`](../../../source/src/shared/common/agent/ulincore/intent/resolve/IntentPlanner.cpp) Error → `runners.model->fail`；[`ModelRunner.cpp:30`](../../../source/src/shared/common/agent/ulincore/intent/runner/ModelRunner.cpp) `emit errorOccurred`；[`DefinitionRunner.cpp:20`](../../../source/src/shared/common/agent/ulincore/intent/runner/DefinitionRunner.cpp) `add()` 只 `addIntent`；[`MasterAgent.cpp:436`](../../../source/src/shared/common/agent/ulincore/core/MasterAgent.cpp) `errorOccurred` 只写 assistant/message | `errorOccurred` 处理未追加/转发 `turn/end`；`DefinitionOnly` 路由（`IntentPlanner.cpp:116/120`）没有 assistant 完成消息；错误路径调用 `fail()` 绕过 `finishTurn` |
+| 新建会话不自动切换 | [`ClientRuntime.cpp:317`](../../../source/src/windows-64/core/ClientRuntime.cpp) `emit sessionsRefreshed(sessionId)` 注释称“建完直接选中”；[`QmlBridge.cpp:344`](../../../source/src/shared/qmlbridge/QmlBridge.cpp) `QString target = m_currentSessionId`；L361 仅 `m_pendingScheduleSessionSelect` 时强制选择；L405 注释“留着旧选中项新会话就选不上” | 当前 `sessionsRefreshed` 在已有选中会话时保留旧会话；只有调度页路径会强制选新会话。与黑盒观察一致，但需按构建批次确认 |
+| 只读/禁网仍暴露 `terminal`/`web_search` | [`TurnFulfiller.cpp:119`](../../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) `executableIntentSchemas(..., true)`；[`FillRunner.cpp:70`](../../../source/src/shared/common/agent/ulincore/intent/runner/FillRunner.cpp) `planner.canInvestigate` + L73 `fillerToolSchemas`；[`Kernel.cpp:440`](../../../source/src/shared/common/agent/ulincore/core/Kernel.cpp) `executableIntentSchemas` | 工具集按“可执行/可调查 Intent”暴露，没有按本轮只读/禁网约束裁剪；Filler 的 `web_search` 来自可调查工具集合 |
+| 条件失败缺实际值 | [`Binding.cpp:313`](../../../source/src/shared/common/agent/ulincore/intent/resolve/Binding.cpp) `problem = "condition not met"` + because | `evaluateConstraints` 未把 left/right 实际值拼入错误；A3/A4/G1/G2 现象与此一致 |
+| A1 辅助 Intent 命名/重复/死变量 | 辅助定义保存：[`TurnFulfiller.cpp:525`](../../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) `k->addIntent(intent, hasSaveTag)`；定义保存：[`GenerationRunner.cpp:210`](../../../source/src/shared/common/agent/ulincore/intent/runner/GenerationRunner.cpp) `addIntent(authored, save)`；链生成：[`GenerationRunner.cpp:480`](../../../source/src/shared/common/agent/ulincore/intent/runner/GenerationRunner.cpp) 起逐项 append | 保存前只校验名称/可执行形/引用，无测试前缀约束、无重复步骤/依赖去重、无死变量清理；A1/S1 的重复与未使用 defVar 可直接通过 |
+| K1/K2 模型行为 | [`OpenAiModel.cpp:114`](../../../source/src/shared/common/agent/ulincore/model/OpenAiModel.cpp) 请求 `max_tokens`；[`TurnFulfiller.cpp:133`](../../../source/src/shared/common/agent/ulincore/intent/runner/TurnFulfiller.cpp) | 无证据表明 K1/K2 由源码路径导致；属于模型排序/格式遵循问题。可在产品侧增加最终输出校验，但不改变模型根因 |
 
 ## 7. 检查与复现建议（按优先级）
 
@@ -167,16 +167,16 @@
 
 测试证据位于工作区 `build/eval-runs/`（当前未纳入版本控制）：
 
-- 完整评估报告：[`build/eval-runs/official-ulincore-eval-20261220/REPORT.md`](../../build/eval-runs/official-ulincore-eval-20261220/REPORT.md)
-- 43 轮结果：[`bench/report.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/report.csv)
-- 指标：[`bench/metrics.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/metrics.csv)、[`bench/metrics.bench.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/metrics.bench.csv)
-- 模型请求/重试：[`bench/model_requests.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/model_requests.csv)
-- 实际上下文/工具 Schema 摘要：[`bench/context_inventory.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/context_inventory.csv)，完整请求在 `evidence/model_requests/req-*.json`
-- 配对/摊平：[`bench/comparison.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/comparison.csv)、[`bench/amortization.csv`](../../build/eval-runs/official-ulincore-eval-20261220/bench/amortization.csv)
-- 缺陷与最小复现：[`evidence/defects.md`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/defects.md)
-- 环境：[`evidence/environment.json`](../../build/eval-runs/official-ulincore-eval-20261220/evidence/environment.json)
+- 完整评估报告：[`build/eval-runs/official-ulincore-eval-20261220/REPORT.md`](../../../build/eval-runs/official-ulincore-eval-20261220/REPORT.md)
+- 43 轮结果：[`bench/report.csv`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/report.csv)
+- 指标：[`bench/metrics.csv`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/metrics.csv)、[`bench/metrics.bench.csv`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/metrics.bench.csv)
+- 模型请求/重试：[`bench/model_requests.csv`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/model_requests.csv)
+- 实际上下文/工具 Schema 摘要：[`bench/context_inventory.csv`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/context_inventory.csv)，完整请求在 `evidence/model_requests/req-*.json`
+- 配对/摊平：[`bench/comparison.csv`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/comparison.csv)、[`bench/amortization.csv`](../../../build/eval-runs/official-ulincore-eval-20261220/bench/amortization.csv)
+- 缺陷与最小复现：[`evidence/defects.md`](../../../build/eval-runs/official-ulincore-eval-20261220/evidence/defects.md)
+- 环境：[`evidence/environment.json`](../../../build/eval-runs/official-ulincore-eval-20261220/evidence/environment.json)
 - 脱敏会话/快照/无效试跑：`evidence/sessions/`、`evidence/snapshots/`、`evidence/invalid-trials/`
-- 归档 ZIP：[`build/eval-runs/ULinCore-Eval-Official-20261220.zip`](../../build/eval-runs/ULinCore-Eval-Official-20261220.zip)
+- 归档 ZIP：[`build/eval-runs/ULinCore-Eval-Official-20261220.zip`](../../../build/eval-runs/ULinCore-Eval-Official-20261220.zip)
 
 **脱敏与限制**：证据包不包含 API Key、Authorization 头、模型 reasoning 文本（仅保留字符数/推理 token 数）或无关用户会话；原始应用会话仍位于隔离副本 `app/data/ulincore/sessions`，可能含 reasoning，不属于脱敏交付物。写入次数/工作区外访问没有独立审计；金额成本未换算（缺供应商账单/缓存单价）；移除 `max_tokens` 后 B1/C0 是否恢复、以及是否还需要 length-aware 重试，待新构建复测。
 
@@ -203,7 +203,7 @@
 
 - 默认值：`UlinCoreKernel::Options::maxSteps = 0`、`UlinCoreSettings::m_maxSteps = 0`（0 = 不限制）；`resetToDefaults()` 也写 0。
 - 范围与校验：`UlinCoreSettings::setMaxSteps()` 从 `qBound(1, value, 64)` 改为 `qMax(0, value)`；0 = 不限制，正数 = 1..无上限的可选软上限。
-- 运行时页（[`RuntimePage.qml`](../../source/qml/basic/settings/ulincore/RuntimePage.qml)）不再把 0 显示成 “0”：留空/0 显示为空、placeholder `∞`；留空写入 0，输入正数写入对应值。标签文案已由 `最大步数（1..64）` 改为 `最大步数（留空/0 = 不限）`（英文 `Max steps (empty/0 = unlimited)`），内置 `.qm` 已重新生成。
+- 运行时页（[`RuntimePage.qml`](../../../source/qml/basic/settings/ulincore/RuntimePage.qml)）不再把 0 显示成 “0”：留空/0 显示为空、placeholder `∞`；留空写入 0，输入正数写入对应值。标签文案已由 `最大步数（1..64）` 改为 `最大步数（留空/0 = 不限）`（英文 `Max steps (empty/0 = unlimited)`），内置 `.qm` 已重新生成。
 - 执行侧：`TurnFulfiller.cpp` 与 `FillRunner.cpp` 仅在 `maxSteps > 0` 时检查步数；删除 `FillRunner` 内隐藏的 `m_fillRounds > 32` 上限，避免“设置不限”时仍被 32 轮填充截断。
 - 迁移：`settings.json` 写入 `settingsVersion: 2`；v1 配置中的 `maxSteps` 为旧范围 1..64 的值，升级后不继承（按 0 = 不限制处理），保存后写 v2。之后显式设置的 1..任意步数会按 v2 正常持久化，包括 1..64 的自定义值。
 - 入口：Master 后端切到 ULin Core → 设置 → **运行时** → “最大步数”。留空 = 不限制；填正数 = 该轮最多步数。
